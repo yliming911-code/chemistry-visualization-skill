@@ -52,6 +52,12 @@ description: Create clear, interactive chemistry visualizations for learning and
 - Visualize educational chemistry: textbook mechanisms, molecular structures, and experiment phenomena.
 - Do not provide instructions, conditions, or optimization guidance for synthesizing dangerous chemicals, explosives, or controlled substances. A mechanism diagram for a textbook reaction is fine; a practical preparation procedure for a hazardous substance is not.
 
+## Answer questions with a matching visualization
+
+- Give the direct answer first in two to four sentences, then the equation, then the visualization, then key points and one self-test question.
+- Route by question type: mechanism questions get a step animation, structure questions get a rotatable 3D model, comparison questions get side-by-side panels with an energy curve, and why questions visualize the cause such as hydrogen bonding or carbocation stability.
+- See `examples/ai-qa-tool.md` for the full AI Q&A tool specification and roadmap.
+
 ## Reference material
 
 - See `references/mechanisms.md` for the core mechanism library and what each entry must show.
