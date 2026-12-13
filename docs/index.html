@@ -4832,8 +4832,7 @@
        带中间体和弯箭头编号）；AI 没给时退回反应物 → 产物结构图，
        不编弯箭头，并明说箭头看文字。校验失败照画、图上标注。 */
     function mechanismDiagramHTML(data, check) {
-      var raw = data.mechanism_diagram;
-      var steps = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.steps) ? raw.steps : []);
+      var steps = diagramStepsOf(data);
       steps = steps.filter(function (s) {
         return s && typeof s === "object" &&
           (mechSpeciesList(s, ["left", "reactants", "before"]).length ||
@@ -5052,8 +5051,14 @@
         mountViz(slot, { title: viz.title || "反应结构", scenes: structure.scenes,
           stages: Array.isArray(viz.stages) ? viz.stages : [], view: [-0.28, 0.42] });
       } else if (opts.ai) {
-        /* 命中预设就播预设动画；AI 的 stages 只作分步文字讲解，绝不播 AI 编的动态。
+        /* AI 给了机理图步骤就先画平面机理图（结构 + 红色弯箭头 + 中间体）；
+           命中预设再播预设动画；AI 的 stages 只作分步文字讲解，绝不播 AI 编的动态。
            SMILES 结构图静态显示（反应物/产物可手动切换），所以不传 stages。 */
+        var flatDiagram = "";
+        if (data.reacts !== false && diagramStepsOf(data).length) {
+          try { flatDiagram = mechanismDiagramHTML(data, check); } catch (err0) { flatDiagram = ""; }
+        }
+        if (flatDiagram) slot.insertAdjacentHTML("beforeend", flatDiagram);
         if (preset) mountPresetMechanism(slot, preset, !!(structure && structure.scenes));
         if (structure && structure.scenes) {
           if (preset) slot.appendChild(el("h4", null, "本反应的结构（程序按 SMILES 生成）"));
@@ -5068,8 +5073,10 @@
             : "AI 这次没有给出可核对的 SMILES 结构";
           /* 公式/守恒校验失败也先尝试平面图：能解析的结构照画，图上标注校验问题 */
           var flat = "";
-          try { flat = mechanismDiagramHTML(data, check); } catch (err) { flat = ""; }
-          if (flat) {
+          if (!flatDiagram) {
+            try { flat = mechanismDiagramHTML(data, check); } catch (err) { flat = ""; }
+          }
+          if (flatDiagram || flat) {
             slot.insertAdjacentHTML("beforeend", flat + stageTextHTML(viz));
           } else if (!preset && check.vizCheck && check.vizCheck.state === "mismatch") {
             slot.insertAdjacentHTML("beforeend", hiddenVisualizationHTML(check.vizCheck) + stageTextHTML(viz));
@@ -5089,9 +5096,16 @@
     function renderPlain(host, text) {
       host.innerHTML = "";
       var card = el("article", "card");
-      card.innerHTML = '<span class="badge warn">AI 没按结构化格式回答，以下是原文</span>' +
-        '<p class="plain-text"></p><p class="muted small">内容未经守恒校验，请核对后再用。再问一次通常就能拿到带动画的结构化答案。</p>';
-      $(".plain-text", card).textContent = text;
+      if (looksLikeRawJSON(text)) {
+        /* 容错解析也没救回来的 JSON：只说人话提示重试，不把原始 JSON 显示出来 */
+        card.innerHTML = '<span class="badge warn">这次没整理出来</span>' +
+          '<div class="notice" style="margin-top:10px"><b>AI 这次返回的内容格式乱了，</b>' +
+          "没能整理成机理图和讲解。你的题目和填写的内容都还在，再点一次重新生成通常就好。</div>";
+      } else {
+        card.innerHTML = '<span class="badge warn">AI 没按结构化格式回答，以下是原文</span>' +
+          '<p class="plain-text"></p><p class="muted small">内容未经守恒校验，请核对后再用。再问一次通常就能拿到带图的结构化答案。</p>';
+        $(".plain-text", card).textContent = text;
+      }
       host.appendChild(card);
       card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     }
@@ -5446,13 +5460,231 @@
         throw new Error("连不上后端（chemistry-ai.yliming911.workers.dev）。检查网络后再试；如果你是在本地打开文件，浏览器可能拦截了跨域请求。");
       });
     }
+    /* AI 返回的 JSON 容错解析。模型实际出过这些乱法，全部要救回来：
+       主对象后面又拖一个独立的 {"steps":[...]}（截到最后一个 } 就必然解析失败）、
+       包 markdown 代码块、前后带解释文字、visualization 嵌进 mechanism_diagram 里、
+       mechanism_diagram 写成字符串或套两层、尾随逗号、字符串里裸换行和 \Delta 这类
+       非法转义、写到一半被截断。做法是把文本里每个配平的 JSON 对象都提出来，
+       按字段挑主答案，机理图步骤和分步讲解再从尾随/嵌套对象里补齐；
+       对象全坏时至少把结论等文字字段捞回来。原始 JSON 永远不直接给用户看。 */
+    function balancedJSONAt(s, start) {
+      var stack = [], inStr = false, escaped = false;
+      for (var i = start; i < s.length; i++) {
+        var c = s.charAt(i);
+        if (inStr) {
+          if (escaped) escaped = false;
+          else if (c === "\\") escaped = true;
+          else if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') inStr = true;
+        else if (c === "{" || c === "[") stack.push(c);
+        else if (c === "}" || c === "]") {
+          stack.pop(); /* 配错的闭合符在 repairJSONText 里改对 */
+          if (!stack.length) return { end: i + 1, complete: true };
+        }
+      }
+      return { end: s.length, complete: false };
+    }
+    function repairJSONText(raw) {
+      var out = "", stack = [], inStr = false;
+      for (var i = 0; i < raw.length; i++) {
+        var c = raw.charAt(i);
+        if (inStr) {
+          if (c === "\\") {
+            var n = raw.charAt(i + 1);
+            if (n === "u" && /^[0-9a-fA-F]{4}$/.test(raw.slice(i + 2, i + 6))) { out += raw.slice(i, i + 6); i += 5; }
+            else if (n && '"\\/bfnrt'.indexOf(n) >= 0) { out += c + n; i++; }
+            /* \Delta 这类非法转义：丢掉反斜杠，留下文字 */
+            continue;
+          }
+          if (c === '"') { inStr = false; out += c; continue; }
+          if (c === "\n") { out += "\\n"; continue; }
+          if (c === "\t") { out += "\\t"; continue; }
+          if (c < " ") continue;
+          out += c; continue;
+        }
+        if (c === '"') { inStr = true; out += c; }
+        else if (c === "{" || c === "[") { stack.push(c); out += c; }
+        else if (c === "}" || c === "]") {
+          var open = stack.pop();
+          if (!open) continue;
+          out = out.replace(/,\s*$/, "");
+          out += open === "{" ? "}" : "]";
+        } else if (c === ",") {
+          if (!/[{[,]\s*$/.test(out)) out += c;
+        } else out += c;
+      }
+      return { text: out, stack: stack, inString: inStr };
+    }
+    function tryParseJSONCandidate(raw, complete) {
+      try { return JSON.parse(raw); } catch (e) { /* 修一修再试 */ }
+      var r = repairJSONText(raw), t = r.text;
+      if (!complete || r.inString || r.stack.length) {
+        /* 被截断：补上字符串、悬空的键和所有没闭合的括号 */
+        if (r.inString) t += '"';
+        t = t.replace(/,\s*$/, "");
+        t = t.replace(/:\s*(?:t|tr|tru|f|fa|fal|fals|n|nu|nul)$/, ":null");
+        if (/:\s*$/.test(t)) t += "null";
+        else if (r.stack[r.stack.length - 1] === "{" &&
+            /[{,]\s*"(?:\\.|[^"\\])*"\s*$/.test(t)) t += ":null";
+        while (r.stack.length) t += r.stack.pop() === "{" ? "}" : "]";
+      }
+      try { return JSON.parse(t); } catch (e2) { return null; }
+    }
+    /* 机理图步骤认所有放法：mechanism_diagram.steps、数组本身、字符串化、
+       套两层、顶层 steps、嵌在 visualization 里。只认带 left/right 结构的步，
+       纯文字分步不算机理图。 */
+    function isDiagramStep(s) {
+      return !!(s && typeof s === "object" &&
+        ["left", "right", "reactants", "products", "before", "after"].some(function (k) {
+          return Array.isArray(s[k]) && s[k].length;
+        }));
+    }
+    function stepsFromDiagram(raw, depth) {
+      depth = depth || 0;
+      if (!raw || depth > 4) return [];
+      if (typeof raw === "string") {
+        var p = parseAIJSON(raw);
+        return p ? stepsFromDiagram(p.mechanism_diagram || p, depth + 1) : [];
+      }
+      if (Array.isArray(raw)) return raw.filter(isDiagramStep);
+      if (typeof raw !== "object") return [];
+      if (Array.isArray(raw.steps)) {
+        var st = raw.steps.filter(isDiagramStep);
+        if (st.length) return st;
+      }
+      if (isDiagramStep(raw.steps)) return [raw.steps];
+      if (raw.mechanism_diagram) {
+        var inner = stepsFromDiagram(raw.mechanism_diagram, depth + 1);
+        if (inner.length) return inner;
+      }
+      if (raw.visualization && raw.visualization.mechanism_diagram) {
+        var nested = stepsFromDiagram(raw.visualization.mechanism_diagram, depth + 1);
+        if (nested.length) return nested;
+      }
+      return isDiagramStep(raw) ? [raw] : [];
+    }
+    function diagramStepsOf(data) {
+      if (!data || typeof data !== "object") return [];
+      var spots = [data.mechanism_diagram, data.diagram, data.mechanism,
+        data.visualization && data.visualization.mechanism_diagram,
+        Array.isArray(data.steps) ? { steps: data.steps } : null];
+      for (var i = 0; i < spots.length; i++) {
+        var st = stepsFromDiagram(spots[i]);
+        if (st.length) return st;
+      }
+      return [];
+    }
+    function visualizationOf(x) {
+      if (!x || typeof x !== "object") return null;
+      var v = x.visualization;
+      if (typeof v === "string") v = parseAIJSON(v);
+      if (v && Array.isArray(v.stages) && v.stages.length) return v;
+      if (x.mechanism_diagram && typeof x.mechanism_diagram === "object") {
+        var mv = visualizationOf(x.mechanism_diagram);
+        if (mv) return mv;
+      }
+      if (Array.isArray(x.stages) && x.stages.length) {
+        return { type: "mechanism", title: x.title || "", stages: x.stages };
+      }
+      return v && typeof v === "object" ? v : null;
+    }
+    function normalizeAIAnswer(data, extras) {
+      ["result", "answer", "data"].forEach(function (k) {
+        var inner = data[k];
+        if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+          Object.keys(inner).forEach(function (f) { if (data[f] == null) data[f] = inner[f]; });
+        }
+      });
+      var viz = visualizationOf(data);
+      var steps = diagramStepsOf(data);
+      if (!steps.length) {
+        /* 主对象没带机理图时，从尾随的 {"steps":[...]} 等对象里拿最完整的一份 */
+        (extras || []).forEach(function (x) {
+          var st = diagramStepsOf(x);
+          if (!st.length) st = stepsFromDiagram(x);
+          if (st.length > steps.length) steps = st;
+        });
+      }
+      if (!viz || !(Array.isArray(viz.stages) && viz.stages.length)) {
+        (extras || []).forEach(function (x) {
+          if (viz && Array.isArray(viz.stages) && viz.stages.length) return;
+          var v = visualizationOf(x);
+          if (v && ((Array.isArray(v.stages) && v.stages.length) || !viz)) viz = v;
+        });
+      }
+      if (viz) data.visualization = viz;
+      if (steps.length) data.mechanism_diagram = { steps: steps };
+      if (typeof data.key_points === "string" && data.key_points.trim()) data.key_points = [data.key_points];
+      return data;
+    }
+    function aiAnswerScore(o) {
+      if (!o || typeof o !== "object" || Array.isArray(o)) return -1;
+      var s = 0;
+      if (o.direct_answer) s += 6;
+      if (o.recognized_question || o.transcription) s += 3;
+      if (typeof o.reacts === "boolean") s += 3;
+      if (o.equation) s += 2;
+      if (o.visualization) s += 2;
+      if (o.mechanism_diagram) s += 2;
+      if (o.starting_materials || o.reagents || o.requirement) s += 2;
+      if (Array.isArray(o.stages) || Array.isArray(o.steps)) s += 1;
+      ["reactants", "products", "key_points", "self_test", "conditions", "common_mistake"]
+        .forEach(function (k) { if (o[k]) s += 1; });
+      return s;
+    }
+    /* 对象全坏时按字段名捞文字，至少结论和讲解能正常显示 */
+    function salvageAIFields(s) {
+      var out = {};
+      ["recognized_question", "direct_answer", "equation", "conditions", "common_mistake",
+       "confidence_note", "recognition_note", "recognition_confidence", "reaction_type",
+       "transcription"].forEach(function (k) {
+        var m = s.match(new RegExp('"' + k + '"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"'));
+        if (!m || !m[1]) return;
+        try {
+          out[k] = JSON.parse('"' + m[1].replace(/\n/g, "\\n").replace(/\r/g, "").replace(/\t/g, "\\t") + '"');
+        } catch (e) {
+          out[k] = m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+        }
+      });
+      return out;
+    }
     function parseAIJSON(text) {
-      var s = String(text).replace(/```(?:json)?/gi, "").trim();
-      var a = s.indexOf("{"), b = s.lastIndexOf("}");
-      if (a < 0 || b <= a) return null;
-      s = s.slice(a, b + 1);
-      try { return JSON.parse(s); } catch (e) { /* 再试修尾随逗号 */ }
-      try { return JSON.parse(s.replace(/,\s*([}\]])/g, "$1")); } catch (e2) { return null; }
+      var s = String(text == null ? "" : text).trim();
+      if (!s) return null;
+      if (s.charAt(0) === '"') {
+        try { var un = JSON.parse(s); if (typeof un === "string") s = un.trim(); } catch (e) { /* 不是双重编码 */ }
+      }
+      s = s.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```[A-Za-z]*[ \t]*\n?/g, "");
+      var found = [];
+      for (var i = 0; i < s.length; i++) {
+        if (s.charAt(i) !== "{") continue;
+        var span = balancedJSONAt(s, i);
+        var obj = tryParseJSONCandidate(s.slice(i, span.end), span.complete);
+        if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+          found.push({ obj: obj, start: i, end: span.end, score: aiAnswerScore(obj) });
+        }
+      }
+      var salvaged = salvageAIFields(s);
+      if (!found.length) return Object.keys(salvaged).length ? normalizeAIAnswer(salvaged, []) : null;
+      var main = found.slice().sort(function (a, b) {
+        return b.score - a.score || (b.end - b.start) - (a.end - a.start) || a.start - b.start;
+      })[0];
+      var data = main.obj;
+      Object.keys(salvaged).forEach(function (k) { if (!data[k]) data[k] = salvaged[k]; });
+      var outside = found.filter(function (x) {
+        return x !== main && (x.start >= main.end || x.end <= main.start);
+      });
+      var nested = found.filter(function (x) { return x !== main && outside.indexOf(x) < 0; });
+      return normalizeAIAnswer(data, outside.concat(nested).map(function (x) { return x.obj; }));
+    }
+    /* 还解析不出来时判断是不是一坨 JSON：是就只提示重试，绝不把原文糊到页面上；
+       AI 老老实实写的纯文字答案照常显示。 */
+    function looksLikeRawJSON(text) {
+      var s = String(text == null ? "" : text).trim().replace(/^```[A-Za-z]*\s*/, "");
+      if (s.charAt(0) === "{" || s.charAt(0) === "[") return true;
+      return /"(?:direct_answer|mechanism_diagram|recognized_question|visualization|key_points|reactants|products|self_test|steps)"\s*:/.test(s);
     }
     function busy(btn, on, label) {
       btn.disabled = on;
@@ -5464,7 +5696,7 @@
         '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
       callAI(system, user).then(function (text) {
         var data = parseAIJSON(text);
-        if (data && (data.direct_answer || data.equation)) {
+        if (data && (data.direct_answer || data.equation || diagramStepsOf(data).length)) {
           var opts = { ai: true };
           Object.keys(extra || {}).forEach(function (k) { opts[k] = extra[k]; });
           renderResult(host, data, kind, opts);
@@ -5797,15 +6029,17 @@
       var transcript = photoTextValue(src.transcription) || photoTextValue(src.recognized_question) ||
       photoTextValue(src.text);
       var structured = null;
-      if (transcript && transcript.charAt(0) === "{") structured = parseAIJSON(transcript);
+      if (transcript && looksLikeRawJSON(transcript)) structured = parseAIJSON(transcript);
       if (!structured && src.result && typeof src.result === "object") structured = src.result;
       if (!structured && (src.starting_materials || src.reagents || src.requirement)) structured = src;
+      if (!structured && looksLikeRawJSON(transcript)) transcript = "";
       var fields = splitTranscription(transcript);
       var note = photoTextValue(src.recognition_note);
       var confidence = src.recognition_confidence || src.confidence || "";
       if (structured) {
         transcript = photoTextValue(structured.recognized_question) ||
-        photoTextValue(structured.transcription) || transcript;
+        photoTextValue(structured.transcription) ||
+        (looksLikeRawJSON(transcript) ? "" : transcript);
         var aliases = {
           start: ["starting_materials", "starting_material", "substrate", "reactants_text", "structures"],
           reagents: ["reagents", "reagent"],
@@ -5951,7 +6185,7 @@
       callAI(PHOTO_SYSTEM, head + (transcript || "（转述已清空，只按下面字段解题）") + tail)
       .then(function (text) {
           var answer = parseAIJSON(text);
-          if (!answer ||!(answer.direct_answer || answer.equation || answer.visualization)) {
+          if (!answer ||!(answer.direct_answer || answer.equation || answer.visualization || diagramStepsOf(answer).length)) {
             renderPlain(host, text);
             return;
           }
