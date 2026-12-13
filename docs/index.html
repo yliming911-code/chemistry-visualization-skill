@@ -4368,6 +4368,36 @@
       });
       return rings;
     }
+    /* 最小环（每根键找绕开它的最短回路）：排版用的圈基底会把 5-5
+       稠环报成一个八元大环，箭头规则若照它认，饱和环的 CH 也成了
+       「不饱和环碳」、σ 络合物认错人。认环双键和 sp3 环碳只用这个。 */
+    function smallestRings(st) {
+      var adj = st.atoms.map(function () { return []; });
+      st.bonds.forEach(function (b, bi) {
+        adj[b.a].push({ to: b.b, bi: bi });
+        adj[b.b].push({ to: b.a, bi: bi });
+      });
+      var seen = {}, rings = [];
+      st.bonds.forEach(function (b, bi) {
+        var parent = {}, queue = [b.a];
+        parent[b.a] = -1;
+        while (queue.length && parent[b.b] == null) {
+          var u = queue.shift();
+          adj[u].forEach(function (e) {
+            if (e.bi === bi || parent[e.to] != null) return;
+            parent[e.to] = u;
+            queue.push(e.to);
+          });
+        }
+        if (parent[b.b] == null) return;
+        var ring = [], at = b.b;
+        while (at >= 0) { ring.push(at); at = parent[at]; }
+        if (ring.length < 3 || ring.length > 12) return;
+        var key = ring.slice().sort(function (x, y) { return x - y; }).join("-");
+        if (!seen[key]) { seen[key] = 1; rings.push(ring); }
+      });
+      return rings;
+    }
     /* 平面排版：环先摆成正多边形（稠环共用边），侧链逐原子按理想键角
        向外扩展（链自然成锯齿），最后轻松弛修键长键角和重叠。确定性，
        同一个 SMILES 每次画得一样。 */
@@ -4954,14 +4984,14 @@
       /* 这一步是不是夺质子：先看步骤文字和箭头自带的说明，文字没写清
          再看结构（强碱负离子 + 酸性 X–H）。是就先把氢补成显式原子，
          匹配时碱的箭头必须落到 H。 */
-      var protonIntent = null;
+      var protonIntent = null, arrowStepText = opts.stepText || "";
       if (arrowList.length) {
-        protonIntent = protonTransferIntent((opts.stepText || "") + " " +
-          arrowList.map(function (a) {
-            return a && typeof a === "object" ? Object.keys(a).map(function (k) {
-              return typeof a[k] === "string" ? a[k] : "";
-            }).join(" ") : "";
-          }).join(" "));
+        arrowStepText += " " + arrowList.map(function (a) {
+          return a && typeof a === "object" ? Object.keys(a).map(function (k) {
+            return typeof a[k] === "string" ? a[k] : "";
+          }).join(" ") : "";
+        }).join(" ");
+        protonIntent = protonTransferIntent(arrowStepText);
         var parsed = (rawList || []).slice(0, 4).map(function (raw) {
           try {
             return parseSMILES(String(typeof raw === "string" ? raw :
@@ -5000,7 +5030,7 @@
       var width = Math.max.apply(null, rows.map(function (r) {
         return r.reduce(function (t, s) { return t + s.boxW; }, 0) + Math.max(0, r.length - 1) * 28;
       }).concat(70)) + pad * 2;
-      var body = "", y = pad, maps = {}, atomPts = [], arrowAtoms = [], arrowBonds = [];
+      var body = "", y = pad, maps = {}, atomPts = [], arrowAtoms = [], arrowBonds = [], arrowRings = [];
       rows.forEach(function (row) {
         var structH = Math.max.apply(null, row.map(function (s) { return s.h; }).concat(0));
         var capH = Math.max.apply(null, row.map(function (s) { return s.capH; }).concat(0));
@@ -5021,13 +5051,24 @@
               var rec = { x: sp.global[ai].x, y: sp.global[ai].y, labeled: !!sp.labels[ai],
                 el: a.el, charge: a.charge || 0, ar: !!a.ar, map: a.map,
                 h: implicitH(sp.st, ai), radical: isRadicalAtom(sp.st, ai), local: ai,
-                species: species.indexOf(sp), idx: arrowAtoms.length, nbrs: [] };
+                species: species.indexOf(sp), idx: arrowAtoms.length, nbrs: [], rings: [] };
               arrowAtoms.push(rec);
               if (a.map != null && !maps[a.map]) maps[a.map] = rec;
               return rec;
             });
+            /* 环也登记下来：芳香亲电进攻要认环内双键，去质子恢复
+               芳香性要认 σ 络合物里那个 sp3 环碳和环中心 */
+            var localRings = smallestRings(sp.st).map(function (ring) {
+              var rr = ring.map(function (i) { return local[i]; });
+              arrowRings.push(rr);
+              rr.forEach(function (rec) { rec.rings.push(rr); });
+              return rr;
+            });
             sp.st.bonds.forEach(function (b, bi) {
-              var rec = { a: local[b.a], b: local[b.b], order: sp.orders[bi], idx: arrowBonds.length };
+              var rec = { a: local[b.a], b: local[b.b], order: sp.orders[bi], idx: arrowBonds.length,
+                rings: localRings.filter(function (r) {
+                  return r.indexOf(local[b.a]) >= 0 && r.indexOf(local[b.b]) >= 0;
+                }) };
               arrowBonds.push(rec);
               local[b.a].nbrs.push({ atom: local[b.b], order: rec.order, bond: rec });
               local[b.b].nbrs.push({ atom: local[b.a], order: rec.order, bond: rec });
@@ -5053,15 +5094,29 @@
       /* 同一步的箭头共用一个上下文：前一支碰过的原子、断过的键会
          影响后一支的自动匹配（进攻的碳就是随后断键的那根键的一端） */
       var arrowCtx = { maps: maps, atomPts: atomPts, atoms: arrowAtoms, bonds: arrowBonds,
+        rings: arrowRings, stepText: arrowStepText,
         involved: {}, usedBonds: {}, usedSources: {},
         proton: protonIntent, protonTarget: null, protonArrowUsed: false, protonBondUsed: false };
-      arrowList.forEach(function (a) {
-        var drawn = curvedArrowSVG(a, arrowCtx);
-        if (drawn) { arrowOut += drawn.svg; if (drawn.auto) autoArrows++; }
-        else badArrows++;
-      });
+      /* 芳香亲电进攻、去质子恢复芳香性这类基元步的箭头由程序按
+         步类型直接定（见 elementaryArrowPlan），不逐支信 AI 编号；
+         其余步才逐支解析、容错 */
+      var arrowPlan = arrowList.length ? elementaryArrowPlan(arrowCtx, arrowList) : null;
+      if (arrowPlan) {
+        if (arrowPlan.error) errors.push(arrowPlan.error);
+        arrowPlan.arrows.forEach(function (r) {
+          var drawn = curvedArrowSVG({ __resolved: r }, arrowCtx);
+          if (drawn) { arrowOut += drawn.svg; if (drawn.auto) autoArrows++; }
+          else badArrows++;
+        });
+      } else {
+        arrowList.forEach(function (a) {
+          var drawn = curvedArrowSVG(a, arrowCtx);
+          if (drawn) { arrowOut += drawn.svg; if (drawn.auto) autoArrows++; }
+          else badArrows++;
+        });
+      }
       if (autoArrows) {
-        notes.push(autoArrows + " 支弯箭头的 AI 编号对不上结构，已按电子对和反应中心自动匹配到最近的合理原子，请对着下面分步讲解核对一遍");
+        notes.push(autoArrows + " 支弯箭头的 AI 编号对不上结构，已按这一步的基元步类型校正（夺质子指向 H、亲核进攻指向碳、断键指向离去原子、环双键进攻亲电碳），请对着下面分步讲解核对一遍");
       }
       if (badArrows) {
         errors.push(badArrows + " 支弯箭头没有给出可用的起点或终点，没有画出来（文字说明见下面分步讲解）");
@@ -5277,8 +5332,194 @@
       if (x.charge > 0 || y.charge > 0) s += 10;
       return s;
     }
+    /* ============ 基元步箭头硬规则 ============
+       参考公开机理数据集通用的基元步分类（proton transfer 质子转移、
+       nucleophilic attack 亲核进攻、leaving-group departure 离去基团
+       离去、electrophilic aromatic attack 芳香亲电进攻、
+       rearomatization 恢复芳香性）：先认这一步是哪一类，箭头的起点
+       和终点就被步类型定死了，不能靠「最近的合理原子」打分碰运气。
+       被真实错图逼出来的两类整步由程序定箭头：傅-克进攻步 AI 把箭头
+       从吡咯环氮画出去、落到空处（应是环内 C=C 双键 → 酰基碳）；
+       去质子步 AI 让酰胺羰基氧去夺饱和 CH2 的氢（应是 AlCl4- 的 Cl
+       孤对 → σ 络合物 sp3 环碳上的 H，C–H 键 → 环内）。质子转移的
+       硬规则在 resolveCurvedArrow 的夺质子部分，亲核进攻指向碳、
+       断键指向离去原子也在那里逐支校正。 */
+    function isRearomatizationText(t) {
+      t = String(t || "");
+      return /恢复芳香|重新芳香|rearomat/i.test(t) ||
+        (/(?:去质子|脱质子|夺[^。]{0,8}(?:氢|质子)|deprotonat)/i.test(t) &&
+          /σ|sigma|络合物|芳香/i.test(t));
+    }
+    function isAromaticAttackText(t) {
+      t = String(t || "");
+      if (isRearomatizationText(t)) return false;
+      return /芳香亲电|亲电(?:取代)?进攻|傅\s*[-–—]?\s*克|friedel|进攻[^。]{0,12}(?:酰基|亲电|正离子)|(?:环双键|吡咯|苯环|芳香环)[^。]{0,12}进攻/i.test(t);
+    }
+    function arrowExplicitH(a) {
+      var hit = (a.nbrs || []).filter(function (e) { return e.atom.el === "H"; })[0];
+      return hit ? hit.atom : null;
+    }
+    function isAcyliumCarbon(a) {
+      return a.el === "C" && a.charge > 0 && arrowHasNbr(a, function (e) {
+        return e.order >= 2 && e.atom.el === "O";
+      });
+    }
+    /* 亲电碳：酰基正离子最优先，其次其他碳正离子，再次酰氯羰基碳 */
+    function findElectrophileCarbon(ctx) {
+      var best = null;
+      ctx.atoms.forEach(function (a) {
+        if (a.el !== "C") return;
+        var s = isAcyliumCarbon(a) ? 100 : a.charge > 0 ? 82 :
+          isCarbonylCarbon(a) && arrowHasNbr(a, function (e) {
+            return !!ARROW_HALOGENS[e.atom.el];
+          }) ? 68 : 0;
+        if (s && (!best || s > best.score)) best = { atom: a, score: s };
+      });
+      return best ? best.atom : null;
+    }
+    /* 进攻用的环内双键：必须在环上、两端是碳、不在亲电体自己分子里
+       （苯甲酰正离子的苯环不是进攻方）。被进攻的碳留着 H（取代位）、
+       不是稠环共用碳；吡咯/呋喃里紧挨杂原子的那根双键最亲核，
+       AI 编号碰到哪根也算一点线索。 */
+    function ringDoubleBondForAttack(ctx, electrophile, refs) {
+      function atomScore(a) {
+        var s = (a.h > 0 || arrowExplicitH(a) ? 30 : -28) +
+          (a.rings.length === 1 ? 12 : -12) + (a.ar ? 8 : 0);
+        if (a.nbrs.some(function (e) {
+          return (e.atom.el === "N" || e.atom.el === "O" || e.atom.el === "S") &&
+            e.atom.rings.some(function (r) { return a.rings.indexOf(r) >= 0; });
+        })) s += 38;
+        if (a.map != null && refs[a.map]) s += 14;
+        return s;
+      }
+      var best = null;
+      ctx.bonds.forEach(function (b) {
+        if (b.order < 2 || !b.rings.length || b.a.el !== "C" || b.b.el !== "C") return;
+        if (b.a.species === electrophile.species || b.a.charge || b.b.charge) return;
+        var x = atomScore(b.a), y = atomScore(b.b);
+        var s = Math.max(x, y) + Math.min(x, y) * 0.2 + (b.a.ar && b.b.ar ? 12 : 0) +
+          Math.max(0, 12 - Math.hypot((b.a.x + b.b.x) / 2 - electrophile.x,
+            (b.a.y + b.b.y) / 2 - electrophile.y) / 40);
+        if (!best || s > best.score) best = { bond: b, score: s };
+      });
+      return best ? best.bond : null;
+    }
+    /* σ 络合物的标志：不饱和环里一个保留 H 的 sp3 环碳，环外还连着
+       刚装上的取代基（酰基最典型）。饱和环的 CH2、酰胺侧链的 CH
+       都不在不饱和环里，进不了候选；酰基错连到环氮上时根本找不到
+       这个碳，程序宁可不画箭头并明说，也不指错原子。 */
+    function findSigmaComplexCarbon(ctx) {
+      var best = null;
+      ctx.atoms.forEach(function (a) {
+        if (a.el !== "C" || a.ar || a.charge || !a.rings.length) return;
+        var h = arrowExplicitH(a);
+        if (!h) return;
+        a.rings.forEach(function (ring) {
+          var ringBonds = ctx.bonds.filter(function (b) { return b.rings.indexOf(ring) >= 0; });
+          if (!ringBonds.some(function (b) { return b.order >= 2; })) return;
+          if (ringBonds.some(function (b) {
+            return (b.a === a || b.b === a) && b.order >= 2;
+          })) return;
+          var outside = a.nbrs.filter(function (e) {
+            return e.atom.el !== "H" && ring.indexOf(e.atom) < 0;
+          });
+          if (!outside.length) return;
+          var s = (outside.some(function (e) { return isCarbonylCarbon(e.atom); }) ? 60 : 30) +
+            (ring.some(function (x) { return x.charge > 0; }) ? 25 : 0) +
+            ringBonds.filter(function (b) { return b.order >= 2; }).length * 6;
+          var bond = ctx.bonds.filter(function (b) {
+            return (b.a === a && b.b === h) || (b.a === h && b.b === a);
+          })[0] || null;
+          if (bond && (!best || s > best.score)) {
+            best = { atom: a, h: h, ring: ring, bond: bond, score: s };
+          }
+        });
+      });
+      return best;
+    }
+    /* 夺这个氢的碱只能来自另一个分子：AlCl4- 用它的 Cl 孤对（不是
+       Al），其次负离子氧/氮/卤素、水或胺。底物自己的羰基氧不算碱。 */
+    function findExternalBase(ctx, sigma, specs) {
+      var loneNums = (specs || []).map(function (s) { return s.lone; });
+      var best = null;
+      ctx.atoms.forEach(function (a) {
+        if (a.species === sigma.atom.species || a.el === "H" || a.el === "C" ||
+            METALS[a.el] || a.charge > 0) return;
+        var s = 0;
+        if (ARROW_HALOGENS[a.el] && a.nbrs.some(function (e) {
+          return e.atom.el === "Al" || e.atom.el === "B" || e.atom.el === "Fe";
+        })) s = 100;
+        else if (a.charge < 0) s = ARROW_HALOGENS[a.el] ? 90 : 95;
+        else if (a.el === "O" || a.el === "N" || a.el === "S") s = 62;
+        else if (ARROW_HALOGENS[a.el]) s = 34;
+        if (!s) return;
+        /* AI 标对的那个碱原子优先（AlCl4- 四个 Cl 里别换一个还报校正） */
+        if (a.map != null && loneNums.indexOf(a.map) >= 0) s += 25;
+        s -= Math.min(20, Math.hypot(a.x - sigma.h.x, a.y - sigma.h.y) / 22);
+        if (!best || s > best.score) best = { atom: a, score: s };
+      });
+      return best && best.score > 30 ? best.atom : null;
+    }
+    function resolvedElementaryArrow(parts) {
+      var r = { lp: parts.lp || null, fromAtom: null, fromBond: parts.fromBond || null,
+        toAtom: parts.toAtom || null, toBond: null, toPoint: parts.toPoint || null,
+        auto: !!parts.auto, half: false };
+      r.atoms = [r.lp, r.toAtom].filter(Boolean)
+        .concat(r.fromBond ? r.fromBond.atoms : [], r.toPoint ? r.toPoint.atoms : []);
+      return r;
+    }
+    function bondMidpoint(b) {
+      return { x: (b.a.x + b.b.x) / 2, y: (b.a.y + b.b.y) / 2, atoms: [b.a, b.b], bond: b };
+    }
+    /* 整步定箭头：认出是这两类基元步就返回程序定的箭头（或结构不对
+       时的错误说明），认不出返回 null，交回逐支容错。 */
+    function elementaryArrowPlan(ctx, arrowList) {
+      var text = ctx.stepText || "";
+      var specs = (arrowList || []).filter(function (a) {
+        return a && typeof a === "object";
+      }).map(normalizeArrowSpec);
+      function aiBondToAtom(bond, atom) {
+        return specs.some(function (s) {
+          return s.fromBond && bond.a.map != null && bond.b.map != null &&
+            s.fromBond.indexOf(bond.a.map) >= 0 && s.fromBond.indexOf(bond.b.map) >= 0 &&
+            (!atom || s.toAtom === atom.map);
+        });
+      }
+      if (isRearomatizationText(text)) {
+        var sigma = findSigmaComplexCarbon(ctx);
+        if (!sigma) {
+          return { arrows: [], error: "这一步是去质子恢复芳香性，但 σ 络合物里找不到保留 H 的 sp3 环碳" +
+            "（取代基可能错连到环氮上），弯箭头没有画，免得指错原子；请按下面校验把结构改对" };
+        }
+        var arrows = [], base = findExternalBase(ctx, sigma, specs);
+        if (base) {
+          arrows.push(resolvedElementaryArrow({ lp: base, toAtom: sigma.h,
+            auto: !specs.some(function (s) {
+              return s.lone === base.map && base.map != null && s.toAtom === sigma.h.map;
+            }) }));
+        }
+        var cx = 0, cy = 0;
+        sigma.ring.forEach(function (a) { cx += a.x; cy += a.y; });
+        arrows.push(resolvedElementaryArrow({
+          fromBond: bondMidpoint(sigma.bond),
+          toPoint: { x: cx / sigma.ring.length, y: cy / sigma.ring.length, atoms: sigma.ring },
+          auto: !aiBondToAtom(sigma.bond, null) }));
+        return { arrows: arrows };
+      }
+      var electrophile = findElectrophileCarbon(ctx);
+      if (electrophile && (isAromaticAttackText(text) || isAcyliumCarbon(electrophile))) {
+        var bond = ringDoubleBondForAttack(ctx, electrophile, arrowReferencedMaps(arrowList));
+        if (bond) {
+          return { arrows: [resolvedElementaryArrow({
+            fromBond: bondMidpoint(bond), toAtom: electrophile,
+            auto: !aiBondToAtom(bond, electrophile) })] };
+        }
+      }
+      return null;
+    }
     function resolveCurvedArrow(a, ctx) {
       if (!a || typeof a !== "object" || !ctx.atoms.length) return null;
+      if (a.__resolved) return a.__resolved;
       var spec = normalizeArrowSpec(a);
       var half = +a.electrons === 1 || !!a.half;
       var hasSource = spec.lone != null || spec.fromAtom != null || !!spec.fromBond;
@@ -5496,6 +5737,23 @@
               bestAtom(receivingScore, spec.toAtom, { only: [sourceBondRec.a, sourceBondRec.b] });
           }
         }
+        /* 基元步硬规则（离去基团离去）：C–卤素、C–O、C–N 单键断裂，
+           成键电子对跟离去原子走，箭头只能从这根键指向离去原子；
+           C=O、C=N 的 π 电子对落到键上时同理去氧/氮。AI 指到碳或
+           别处也改回来。π 键进攻外部亲电体（C=C → H+）不受影响。 */
+        if (toAtom && !half && !forcedBondTarget) {
+          var bondCarbon = sourceBondRec.a.el === "C" ? sourceBondRec.a :
+            sourceBondRec.b.el === "C" ? sourceBondRec.b : null;
+          var bondHetero = bondCarbon === sourceBondRec.a ? sourceBondRec.b : sourceBondRec.a;
+          if (bondCarbon && bondHetero !== bondCarbon &&
+              (ARROW_HALOGENS[bondHetero.el] || bondHetero.el === "O" ||
+                bondHetero.el === "N" || bondHetero.el === "S") &&
+              (sourceBondRec.order <= 1 || toAtom === bondCarbon || toAtom === bondHetero) &&
+              toAtom !== bondHetero) {
+            toAtom = bondHetero;
+            auto = true;
+          }
+        }
       } else {
         var isLone = spec.lone != null || !hasSource || !!spec.fromBond;
         var srcNum = spec.lone != null ? spec.lone :
@@ -5511,6 +5769,18 @@
             penalty: function (atom) { return ctx.usedSources[atom.idx] ? -20 : 0; } });
         }
         if (!source) return null;
+        /* 酰氯被 AlCl3/BF3 活化：课本画法是酰氯的 Cl 孤对配位到
+           Lewis 酸，AI 常画成羰基氧去配位，改回同一羰基碳上的卤素 */
+        if (isLone && toExact && (toExact.el === "Al" || toExact.el === "B" || toExact.el === "Fe") &&
+            source.el === "O") {
+          var carbonyl = source.nbrs.filter(function (e) {
+            return e.order >= 2 && e.atom.el === "C";
+          })[0];
+          var acylHalogen = carbonyl && carbonyl.atom.nbrs.filter(function (e) {
+            return !!ARROW_HALOGENS[e.atom.el];
+          })[0];
+          if (acylHalogen) { source = acylHalogen.atom; auto = true; }
+        }
         if (isLone) lp = source; else fromAtom = source;
         /* 硬规则：夺质子步里碱的箭头只能落到被夺的 H。AI 编号指到连
            卤素的碳、卤素或羰基碳也改到 H，酸碱步里碱不做 SN2；
@@ -5539,6 +5809,25 @@
           auto = true;
           toAtom = bestAtom(electro, spec.toAtom, { exclude: source, other: source });
         }
+        /* 基元步硬规则（亲核进攻）：孤对电子攻的是缺电子的碳，不是
+           它连着的卤素或羰基氧——截图里吡咯氮负离子箭头指到 Cl
+           就是这类错。夺质子已在上面落到 H，配位到 Al/B 的不动。 */
+        if (toAtom && !half && !protonTarget) {
+          var attackCarbon = null;
+          if (ARROW_HALOGENS[toAtom.el]) {
+            var haloCarbon = toAtom.nbrs.filter(function (e) { return e.atom.el === "C"; })[0];
+            if (haloCarbon) attackCarbon = haloCarbon.atom;
+          } else if (toAtom.el === "O") {
+            var carbonylC = toAtom.nbrs.filter(function (e) {
+              return e.order >= 2 && e.atom.el === "C";
+            })[0];
+            if (carbonylC) attackCarbon = carbonylC.atom;
+          }
+          if (attackCarbon && attackCarbon !== source) {
+            toAtom = attackCarbon;
+            auto = true;
+          }
+        }
       }
       if (!(lp || fromBond || fromAtom) || !(toAtom || toBond)) return null;
       return { lp: lp, fromAtom: fromAtom, fromBond: fromBond, toAtom: toAtom, toBond: toBond,
@@ -5553,7 +5842,7 @@
       var r = resolveCurvedArrow(a, ctx);
       if (!r) return null;
       var lp = r.lp, fromAtom = r.fromAtom, toAtom = r.toAtom;
-      var start0 = lp || r.fromBond || fromAtom, end0 = toAtom || r.toBond;
+      var start0 = lp || r.fromBond || fromAtom, end0 = toAtom || r.toBond || r.toPoint;
       var vx = end0.x - start0.x, vy = end0.y - start0.y, len = Math.hypot(vx, vy);
       if (len < 12) return null;
       vx /= len; vy /= len;
@@ -5886,6 +6175,49 @@
       });
       return out;
     }
+    /* 校验用的环信息：和画图同一套找环 + Kekulé 单双键，
+       基元步校验才能认环内双键和 σ 络合物的 sp3 环碳 */
+    function structRingInfo(st) {
+      var adj = st.atoms.map(function () { return []; });
+      st.bonds.forEach(function (b, bi) {
+        adj[b.a].push({ to: b.b, order: b.order, bi: bi });
+        adj[b.b].push({ to: b.a, order: b.order, bi: bi });
+      });
+      return { rings: smallestRings(st), orders: kekuleOrders(st, adj).orders };
+    }
+    function structSigmaCarbon(st) {
+      if (!st) return null;
+      var info = structRingInfo(st), best = null;
+      st.atoms.forEach(function (a, i) {
+        if (a.el !== "C" || a.ar || a.charge || stProtonCount(st, i) < 1) return;
+        info.rings.forEach(function (ring) {
+          if (ring.indexOf(i) < 0) return;
+          var ringBonds = st.bonds.map(function (b, bi) { return bi; }).filter(function (bi) {
+            return ring.indexOf(st.bonds[bi].a) >= 0 && ring.indexOf(st.bonds[bi].b) >= 0;
+          });
+          if (!ringBonds.some(function (bi) { return info.orders[bi] >= 2; })) return;
+          if (ringBonds.some(function (bi) {
+            return (st.bonds[bi].a === i || st.bonds[bi].b === i) && info.orders[bi] >= 2;
+          })) return;
+          var outside = stNbrs(st, i).filter(function (e) {
+            return st.atoms[e.i].el !== "H" && ring.indexOf(e.i) < 0;
+          });
+          if (!outside.length) return;
+          var s = (outside.some(function (e) { return stIsCarbonylC(st, e.i); }) ? 60 : 30) +
+            (ring.some(function (x) { return st.atoms[x].charge > 0; }) ? 25 : 0);
+          if (!best || s > best.score) best = { i: i, ring: ring, score: s };
+        });
+      });
+      return best;
+    }
+    function structIsRingDoubleBond(st, x, y) {
+      var info = structRingInfo(st);
+      return st.bonds.some(function (b, bi) {
+        return ((b.a === x && b.b === y) || (b.a === y && b.b === x)) &&
+          info.orders[bi] >= 2 && st.atoms[x].el === "C" && st.atoms[y].el === "C" &&
+          info.rings.some(function (r) { return r.indexOf(x) >= 0 && r.indexOf(y) >= 0; });
+      });
+    }
     /* 每一步单独校验（分段答题靠它决定要不要让 AI 重答这一步，最后
        呈现时也标在每一步下面）：先清理旁观物，再查左右 SMILES 合不合法、
        价态、本步原子和电荷守恒、每支箭头编号在不在且断的键真的相连、
@@ -6015,14 +6347,17 @@
           });
         }
       }
-      var intent = protonTransferIntent(
-        String(step.label || step.title || "") + " " +
-        String(step.note || step.description || "") + " " + String(step.conditions || "")) ||
+      var stepKindText = String(step.label || step.title || "") + " " +
+        String(step.note || step.description || "") + " " + String(step.conditions || "") +
+        " " + String((context.plan && context.plan.label) || "") +
+        " " + String((context.plan && context.plan.task) || "");
+      var intent = protonTransferIntent(stepKindText) ||
         structuralProtonIntent(left.map(function (r) { return r.st; }));
-      var missing = {}, loneChecked = false;
+      var missing = {}, loneChecked = false, arrowSpecs = [];
       arrows.forEach(function (a, ai) {
         if (!a || typeof a !== "object") return;
         var spec = normalizeArrowSpec(a);
+        arrowSpecs.push(spec);
         [spec.lone, spec.fromAtom, spec.toAtom]
           .concat(spec.fromBond || [], spec.toBond || []).forEach(function (n) {
             if (n != null && !maps[n]) missing[n] = 1;
@@ -6046,9 +6381,100 @@
             addIssue("夺质子箭头没有指向 H（指到 " + target.atom.el + "）", 20);
           }
         }
+        /* 基元步方向：亲核进攻指向碳（不指卤素、羰基氧），
+           C–卤素断键箭头从键指向离去卤素 */
+        var toRec = spec.toAtom != null ? maps[spec.toAtom] : null;
+        if (src && toRec && !intent) {
+          if (isHalogenEl(toRec.atom.el) && stNbrs(toRec.st, toRec.local).some(function (e) {
+            return toRec.st.atoms[e.i].el === "C";
+          })) {
+            addIssue("第 " + (ai + 1) + " 支亲核进攻箭头指向卤素 " + toRec.atom.el +
+              "，应指向它连着的碳", 20);
+          } else if (toRec.atom.el === "O" && stNbrs(toRec.st, toRec.local).some(function (e) {
+            return e.order >= 2 && toRec.st.atoms[e.i].el === "C";
+          })) {
+            addIssue("第 " + (ai + 1) + " 支亲核进攻箭头指向羰基氧，应指向羰基碳", 20);
+          }
+        }
+        if (spec.fromBond && toRec && maps[spec.fromBond[0]] && maps[spec.fromBond[1]]) {
+          var ends = [maps[spec.fromBond[0]], maps[spec.fromBond[1]]];
+          var halogen = ends.filter(function (r) { return isHalogenEl(r.atom.el); })[0];
+          if (halogen && ends.some(function (r) { return r.atom.el === "C"; }) &&
+              (toRec.species !== halogen.species || toRec.local !== halogen.local)) {
+            addIssue("第 " + (ai + 1) + " 支断键箭头应从 C–" + halogen.atom.el +
+              " 键指向离去的 " + halogen.atom.el, 20);
+          }
+        }
       });
       if (Object.keys(missing).length) {
         addIssue("弯箭头编号 " + Object.keys(missing).join("、") + " 在左边结构里不存在", 25);
+      }
+      /* 基元步整步校验（截图里 Step 4、5 的错法）：芳香亲电进攻
+         必须有「环内 C=C 双键 → 亲电碳」一支，且右边的 σ 络合物
+         取代基连在保留 H 的 sp3 环碳上、不许连环氮；去质子恢复
+         芳香性必须找得到那个 sp3 环碳，碱的孤对指它的 H，另一支
+         从那根 C–H 键出发进环内。不对就带具体改法让 AI 重答这一步。 */
+      function mappedIs(n, species, local) {
+        var r = n != null ? maps[n] : null;
+        return !!r && r.species === species && r.local === local;
+      }
+      if (arrows.length && isAromaticAttackText(stepKindText)) {
+        var hasRingAttack = arrowSpecs.some(function (s) {
+          if (!s.fromBond) return false;
+          var p = maps[s.fromBond[0]], q = maps[s.fromBond[1]];
+          var t = s.toAtom != null ? maps[s.toAtom] : null;
+          return p && q && t && p.species === q.species &&
+            structIsRingDoubleBond(p.st, p.local, q.local) &&
+            t.atom.el === "C" && (t.atom.charge > 0 || stIsCarbonylC(t.st, t.local));
+        });
+        if (!hasRingAttack) {
+          addIssue("芳香亲电进攻的箭头应从环内 C=C 双键（from_bond 写双键两个碳）" +
+            "指向酰基碳（正电荷碳），不许从环氮孤对出发、也不许指到环外", 24);
+        }
+        if (right.some(function (r) { return r.st; }) &&
+            !right.some(function (r) { return structSigmaCarbon(r.st); })) {
+          addIssue("σ 络合物结构不对：酰基（取代基）应连在被进攻的环碳上，" +
+            "该碳变 sp3 并保留它原来的 H，正电荷在环上；不许把酰基连到环氮上", 35);
+        }
+      }
+      if (arrows.length && isRearomatizationText(stepKindText)) {
+        var sigmaRec = null;
+        left.forEach(function (r, si) {
+          if (sigmaRec || !r.st) return;
+          var s = structSigmaCarbon(r.st);
+          if (s) sigmaRec = { species: si, st: r.st, i: s.i };
+        });
+        if (!sigmaRec) {
+          addIssue("去质子恢复芳香性的左边找不到 σ 络合物保留 H 的 sp3 环碳：" +
+            "取代基应连在被进攻的环碳上、该碳 sp3 且留着 H，不许连到环氮上，" +
+            "也不要把全图氢都写成显式", 35);
+        } else {
+          var hNbr = stNbrs(sigmaRec.st, sigmaRec.i).filter(function (e) {
+            return sigmaRec.st.atoms[e.i].el === "H";
+          })[0];
+          if (!hNbr) {
+            addIssue("σ 络合物 sp3 环碳上被夺的氢要写成显式 [H:编号] 并标映射号", 22);
+          } else {
+            if (!arrowSpecs.some(function (s) {
+              return s.fromBond &&
+                ((mappedIs(s.fromBond[0], sigmaRec.species, sigmaRec.i) &&
+                  mappedIs(s.fromBond[1], sigmaRec.species, hNbr.i)) ||
+                 (mappedIs(s.fromBond[1], sigmaRec.species, sigmaRec.i) &&
+                  mappedIs(s.fromBond[0], sigmaRec.species, hNbr.i)));
+            })) {
+              addIssue("恢复芳香性要有一支箭头从 σ 络合物那根 C–H 键出发进环内" +
+                "（from_bond 写 sp3 环碳和它的 H，to_bond 写该碳和相邻环原子）", 22);
+            }
+            if (left.length > 1 && !arrowSpecs.some(function (s) {
+              var base = s.lone != null ? maps[s.lone] : null;
+              return base && base.species !== sigmaRec.species &&
+                mappedIs(s.toAtom, sigmaRec.species, hNbr.i);
+            })) {
+              addIssue("碱的孤对箭头必须指向 σ 络合物 sp3 环碳上的 H" +
+                "（AlCl4- 用它的一个 Cl 孤对），不许用底物自己的羰基氧夺氢", 22);
+            }
+          }
+        }
       }
       function checkJoin(recs, others, message, weight) {
         if (!recs.length || !others.length) return;
@@ -7076,6 +7502,7 @@
       "每步写完 arrows 必须逐支自检：arrows 里出现的每个编号都必须以 :编号 的形式真实出现在这一步 left 的某个 SMILES 里，from_bond 的两个原子必须在 SMILES 里直接相连，left 每个结构都被箭头碰到；缺哪个编号就回头给那个原子补上，不许引用没标过的编号，也不许沿用上一步的编号。" +
       "arrows 每支三选一起点、二选一终点：{\"from_lone_pair\":11,\"to_atom\":12,\"electrons\":2} 是孤对电子进攻；{\"from_bond\":[12,13],\"to_atom\":13,\"electrons\":2} 是成键电子对断键、跟离去原子走；{\"from_bond\":[11,12],\"to_bond\":[12,13],\"electrons\":2} 是电子对移去形成新键或双键；自由基单电子用 from_atom 且 electrons 填 1。" +
       "箭头永远从电子对出发，不许从正电荷或空轨道出发；这一步所有箭头列全，进攻和断键通常同时有两支，质子转移也有两支。" +
+      "基元步箭头硬规则（程序按步类型逐支校验，先认这一步是哪一类再写编号，不许混）：（1）夺质子/质子转移：碱孤对 to_atom 必须是显式 [H:编号] 本身，另一支从那根 X-H 键出发到 X 或正在形成的键。（2）亲核进攻：亲核试剂孤对 to_atom 是缺电子的碳（连卤素的碳、羰基碳、碳正离子），绝对不许指卤素或羰基氧。（3）离去基团离去：from_bond 是正在断的键（如 C-Cl），to_atom 是离去原子本身（如 Cl），不许指回碳。（4）芳香亲电进攻（傅-克等）：只有一支箭头，from_bond 写环内被进攻碳所在 C=C 双键的两个碳，to_atom 写酰基碳（正电荷碳）；不许从环氮孤对出发。右边 σ 络合物里酰基连在被进攻的环碳上，该碳变 sp3、保留它原来的 H（写 [CH] 或带显式 [H]），正电荷在环上；绝对不许把酰基连到环氮上、也不许让那个环碳丢氢或仍写芳香 c。（5）去质子恢复芳香性：两支箭头——碱孤对指向 σ 络合物 sp3 环碳上的显式 H（AlCl4- 给一个 Cl 标号，如 [Al-]([Cl:11])(Cl)(Cl)Cl，用 Cl 孤对，不用 Al、更不用底物自己的羰基氧），另一支 from_bond 写那根 C-H 键、to_bond 写该环碳和相邻环原子，表示电子对进环内恢复芳香性；只把被夺的那个氢写成显式 [H:编号]，不许把全图氢都画出来。" +
       "涉及氢的箭头必须把那个氢写成显式 [H:编号] 连在结构上（如碱夺吡咯 N-H：结构写 [H:14][n:11]1cccc1 后接侧链，碱孤对 to_atom 14，N-H 键 from_bond [11,14]、to_atom 11），不许指向没画出来的氢。结构规则里「不写映射号、不写显式 [H]」只指 reactants/products 总清单，机理图 left 必须写映射号和箭头涉及的显式氢，这条优先。" +
       "电荷写进 SMILES（[n-]、[OH-]、[Cl-]），带电原子按实际氢数明写（有 1H 的碳正离子写 [CH+]、无 H 才写 [C+]，质子化氧同理），中间体的电荷位置必须正确；自由基写 [CH3]、[OH]，卤素自由基写 [Cl•:11]。题目中的 R 仍以甲基代替。图里结构必须和文字机理是同一个反应，不许为了好画换底物或简化掉侧链。" +
       "transition_state 可选：只有协同一步（SN2、E2、周环）且你确定部分键时才给一个结构，正在形成和断裂的键照常连上、并在 dashed_bonds 里用原子编号列出，如 {\"label\":\"过渡态\",\"smiles\":\"C[C:12]([OH:11])[Cl:13]\",\"dashed_bonds\":[[11,12],[12,13]]}；拿不准就填 []，多步机理以中间体为主，不许硬编过渡态。";
