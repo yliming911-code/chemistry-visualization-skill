@@ -656,6 +656,27 @@
       .photo-chips .chip[aria-pressed="true"]::before { content: "✓ "; color: var(--accent-text); font-weight: 800; }
       .photo-review-msg { color: var(--bad); font-size: 13.5px; font-weight: 650; margin: 10px 0 0; }
       .photo-review-msg:empty { display: none; }
+      /* DECIMER 结构核对：预览图和 SMILES 一一对应，不属于这题的行删掉即可 */
+      .decimer-review { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+      .decimer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+      .decimer-head h4 { margin: 0; }
+      .decimer-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+        gap: 9px; margin-top: 11px;
+      }
+      .decimer-item {
+        min-width: 0; margin: 0; padding: 9px 11px 11px;
+        border: 1px solid var(--line); border-radius: 13px; background: rgba(255, 255, 255, 0.04);
+      }
+      .decimer-item b { color: var(--accent-text); font-family: var(--mono); font-size: 13px; }
+      .decimer-item code {
+        display: block; margin-top: 7px; color: var(--muted); font-family: var(--mono);
+        font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere;
+      }
+      .decimer-unparsed { display: block; margin-top: 6px; color: #fcd34d; font-size: 12px; line-height: 1.5; }
+      #photoDecimerSmiles { min-height: 84px; font-family: var(--mono); font-size: 13px; line-height: 1.65; }
+      .photo-recognize-state { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
+      #photoSkipDecimerBtn { margin-top: 14px; }
       #practiceStep { scroll-margin-top: 92px; }
       #practiceDetail > .diagram { max-width: 780px; margin-inline: auto; }
       @media (max-width: 560px) {
@@ -767,7 +788,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 只识别转述题目，你核对修改起始物、试剂、条件和要求；点确认后才生成课本式平面机理图：结构、红色弯箭头和中间体横向摆，文字讲解在图后面。解锁后多步反应会一步一步答：大纲先定死每步参与物，每步只画键在变的结构（旁观物和反离子不带进来）、单独校验守恒与 SMILES 合法性，不过就重答，最后一起呈现，所以会慢一点；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，失败或没检出会自动回退原流程），你核对结构、起始物、试剂、条件和要求；解题时 AI 必须用核对过的 DECIMER 结构，不许自己重猜骨架；点确认后才生成课本式平面机理图：结构、红色弯箭头和中间体横向摆，文字讲解在图后面。解锁后多步反应会一步一步答：大纲先定死每步参与物，每步只画键在变的结构（旁观物和反离子不带进来）、单独校验守恒与 SMILES 合法性，不过就重答，最后一起呈现，所以会慢一点；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -7029,9 +7050,13 @@
     });
 
     /* --- 拍照解题：两步走，结果只用平面形式 ---
-       第一步把压缩到最长边 1280px 的 JPEG data URL 以 mode:"transcribe"
-       交 Worker，视觉模型只转述题目、不解题；转述和起始物/试剂/条件/要求
-       四个字段都可编辑，用户核对修改、点「确认题目，开始解题」后，
+       第一步两路并行：压缩到最长边 1280px 的 JPEG data URL 以
+       mode:"transcribe" 交 Worker，视觉模型只转述题目文字、不解题；
+       最长边 2048px 的一份交 DECIMER 服务认图里的结构、拿 SMILES
+       清单（失败/没检出/超时回退纯转述）。结构清单、转述和
+       起始物/试剂/条件/要求四个字段都可编辑，用户核对修改、
+       点「确认题目，开始解题」后，核对过的 SMILES 作为题目结构
+       传给 AI 并锁死骨架（见 DECIMER_RULE），
        第二步才发纯文本请求生成和问答同结构的答案 JSON（和 AI 问答共用
        试用/解锁，后端是最终裁判）。
        结果不画球棍模型：先给课本式平面机理图（骨架式 + 红色弯箭头 +
@@ -7060,6 +7085,12 @@
       "机理图不许重新凭印象画结构：参与物逐键复制 reactants 或前面中间体的对应 SMILES，终步产物逐键复制 products 的对应 SMILES，只可加映射号、弯箭头需要的显式 [H] 并去掉反离子；中间体只能在参与物上改本步形成或断裂的键、电荷和离去/加入的片段，未反应的环、连接点、侧链 CH2 数和 N(C)C 原样保留。每步写完核对重原子，除明确离去或加入的片段外不得增减，R 仍是已代替的甲基、不许变回 R。" +
       "完整例子（氯乙烷 SN2）：steps=[{\"label\":\"背面进攻，Cl 离去\",\"left\":[{\"label\":\"氢氧根\",\"smiles\":\"[OH-:11]\"},{\"label\":\"氯乙烷\",\"smiles\":\"C[C:12][Cl:13]\"}],\"arrows\":[{\"from_lone_pair\":11,\"to_atom\":12,\"electrons\":2},{\"from_bond\":[12,13],\"to_atom\":13,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"乙醇\",\"smiles\":\"CCO\"},{\"label\":\"氯离子\",\"smiles\":\"[Cl-]\"}],\"right_label\":\"产物\",\"conditions\":\"\",\"note\":\"背面进攻，构型翻转\"}]。" +
       "只问概念或计算、没有机理可画时 mechanism_diagram 填 {\"steps\":[]}，不要编反应。mechanism_diagram 只给 SMILES 和编号，绝对不要给坐标。";
+    /* DECIMER 是专用结构识别模型：转述最容易错的就是环、连接点和侧链，
+       所以清单一出现，画出结构的骨架就锁死，转述只剩定角色和条件的份 */
+    var DECIMER_RULE =
+      "DECIMER 结构硬规则（用户消息带【DECIMER 认出的题目结构】时最高优先级，覆盖结构规则里先写 connectivity 再翻译、按转述认结构等说法）：这些 SMILES 是专用化学结构识别模型从原图读出、又经用户核对的题目结构，图上画出的底物、试剂和给定产物必须用对应 SMILES，你绝对不许自己重新猜骨架，不许按转述、名称、熟悉的药物或课本结构改环大小、杂原子位置、连接点、侧链 CH2 数、取代基、官能团、键级、电荷或立体化学；转述和字段只用来定每串的角色、条件和所问范围，与 SMILES 冲突时结构以 SMILES 为准。" +
+      "编号只是识别顺序，不代表反应顺序，按转述、字段和补充说明对角色；图片有多道题或无关结构时只用所问范围对应的串，无关的不要硬塞进反应。对 DECIMER 结构先锁死原 SMILES：reactants/products 对应项逐字复制它，connectivity 只能从这串 SMILES 反写、atom_count 只能数这串，绝不许先凭印象写 connectivity 再改结构；机理图里只可加映射号和弯箭头需要的显式 [H]，并按参与物规则去掉反离子。" +
+      "图上没画、只用文字写的试剂、溶剂和副产物才用确切的常用 SMILES；题目没给的中间体和产物只能在 DECIMER 底物上改机理真正形成或断裂的键、电荷和离去/加入片段，未反应部分逐键保留。串里 *、[R]、R 等通用基团按硬规则（5）换甲基、其余不动；只有 SMILES 语法明显坏了（环没闭合、括号不配平）才做不改连接的最小语法修复，并在 recognition_note 说明。输出前逐串核对：所问范围每个画出结构都在总清单或机理参与物中有对应项且骨架没被改，答案里没有清单外凭空猜出的底物。";
     var PHOTO_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "用户拍了一道化学题（多半是画机理），视觉模型转述后用户已经核对修改。用户消息里就是确认后的题目（转述全文、起始物/试剂/条件/要求字段和补充说明），" +
@@ -7080,7 +7111,7 @@
       "分步规则：stages 按机理实际步数给 1 到 6 步（SN2、E2 就是一步，不要硬拆；酯化、内酯化给全五步），" +
       "每步 electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，箭头永远从电子对出发；" +
       "中间体、过渡态、电荷位置和立体化学在 description 里讲清。visualization 只写标题和分步文字，绝对不要给原子坐标。" +
-      MECHANISM_DIAGRAM_RULE + STRUCTURE_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
+      MECHANISM_DIAGRAM_RULE + STRUCTURE_RULE + DECIMER_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
 
     /* 分段答题（解锁后）：先让 AI 只给总反应和分步大纲，再一步一个
        请求单独答，每步程序单独校验（守恒、价态、箭头编号、衔接），
@@ -7110,7 +7141,7 @@
       "每步 label 要说清这一步的化学（如「t-BuO- 夺吡咯 N-H」「分子内 SN2 关环」「吡咯进攻苯甲酰正离子」「去质子恢复芳香性」），task 写清进攻位点、离去基团和中间体电荷位置，后面逐步答题只按这份大纲走。" +
       "只问概念或计算、没有机理可画时 step_plan 填 []，把讲解写进 visualization.stages（每项 label、description、electron_flow），不要编反应。" +
       "确认内容规则：确认内容里没有的官能团、结构、条件和数字绝对不要编造（R 以甲基代替除外，见结构规则硬规则（5））；结构仍不确定时 recognition_confidence 填中或低并在 recognition_note 写明，但含 R、R2、NR2、CONR2 不算不确定，必须以甲基代替并给出 SMILES。" +
-      STRUCTURE_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
+      STRUCTURE_RULE + DECIMER_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     var PHOTO_STEP_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "这是分段答题的其中一步：用户消息里有分步大纲、可用结构池（总反应物和前面已通过解析的中间体，SMILES 是确切的）、总产物和现在要答的那一步及它唯一的参与物清单。你只答指定的这一步，不许答其他步、不许改大纲、不许提前生成后面的中间体。可用池是「手边有的结构」，不是这一步要画的：池里没被本步参与物清单点名的结构一律不写进 left 或 right。" +
@@ -7125,21 +7156,32 @@
       CONDITION_RULE + SAFETY_RULE;
 
     var photoDataUrl = "";
+    /* DECIMER 单独留一份最长边 2048px 的图：结构切割吃分辨率，
+       给视觉模型的 1280px 压缩图拿去认小结构容易糊掉键和杂原子 */
+    var photoDecimerBlob = null;
     function compressPhoto(file) {
       return new Promise(function (resolve, reject) {
         var url = URL.createObjectURL(file);
         var img = new Image();
         img.onload = function () {
           URL.revokeObjectURL(url);
-          var scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
-          var cv = document.createElement("canvas");
-          cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
-          cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
-          var ctx = cv.getContext("2d");
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.drawImage(img, 0, 0, cv.width, cv.height);
-          resolve(cv.toDataURL("image/jpeg", 0.86));
+          function render(maxEdge) {
+            var scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+            var cv = document.createElement("canvas");
+            cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            var ctx = cv.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.drawImage(img, 0, 0, cv.width, cv.height);
+            return cv;
+          }
+          var dataUrl = render(1280).toDataURL("image/jpeg", 0.86);
+          var big = render(2048);
+          if (!big.toBlob) { resolve({ dataUrl: dataUrl, decimerBlob: null }); return; }
+          big.toBlob(function (blob) {
+            resolve({ dataUrl: dataUrl, decimerBlob: blob || null });
+          }, "image/jpeg", 0.92);
         };
         img.onerror = function () {
           URL.revokeObjectURL(url);
@@ -7156,18 +7198,20 @@
         return;
       }
       status.textContent = "正在压缩图片…";
-      compressPhoto(file).then(function (dataUrl) {
-        photoDataUrl = dataUrl;
+      compressPhoto(file).then(function (photo) {
+        photoDataUrl = photo.dataUrl;
+        photoDecimerBlob = photo.decimerBlob;
         $("#photoReview").innerHTML = "";
         $("#photoResult").innerHTML = "";
         var img = $("#photoPreview");
-        img.src = dataUrl;
+        img.src = photo.dataUrl;
         img.hidden = false;
         $("#photoSolveBtn").disabled = false;
         $("#photoClearBtn").hidden = false;
-        status.textContent = "图片已准备好（已压缩到最长边 1280px）。题目占满画面、字迹清楚，识别最准。";
+        status.textContent = "图片已准备好。题目占满画面、字迹清楚，识别最准。";
       }).catch(function (err) {
         photoDataUrl = "";
+        photoDecimerBlob = null;
         $("#photoSolveBtn").disabled = true;
         status.textContent = err.message;
       });
@@ -7182,6 +7226,7 @@
     $("#photoUploadBtn").addEventListener("click", function () { $("#photoUpload").click(); });
     $("#photoClearBtn").addEventListener("click", function () {
       photoDataUrl = "";
+      photoDecimerBlob = null;
       $("#photoPreview").hidden = true;
       $("#photoPreview").removeAttribute("src");
       $("#photoSolveBtn").disabled = true;
@@ -7190,6 +7235,121 @@
       $("#photoReview").innerHTML = "";
       $("#photoResult").innerHTML = "";
     });
+
+    /* --- DECIMER 结构识别（Hugging Face 上的 Gradio 服务） ---
+       三步照 Gradio 的规矩来：图片先 POST /upload 拿到服务端路径，
+       再 POST /call/recognize 拿到 event_id，最后读
+       /call/recognize/{event_id} 的事件流等 complete，里面是
+       {structures: [SMILES, ...]}（服务端出错时回 {error: ...}）。
+       任何一步失败、没检出结构或超时都由调用方回退原流程，
+       这里只管把 SMILES 清单拿回来或抛错。 */
+    var DECIMER_URL = "https://neal0712-chemistry-decimer.hf.space/gradio_api";
+    function photoImageBlob() {
+      if (photoDecimerBlob) return photoDecimerBlob;
+      /* toBlob 不可用时的兜底：把给视觉模型的那份 data URL 解回 Blob */
+      var comma = photoDataUrl.indexOf(",");
+      var bin = atob(photoDataUrl.slice(comma + 1));
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: "image/jpeg" });
+    }
+    /* 一块 SSE 事件：complete 给结果，error 抛错，心跳和进度返回 undefined */
+    function decimerEventResult(block) {
+      var name = "", data = [];
+      String(block || "").split(/\r?\n/).forEach(function (line) {
+        if (line.indexOf("event:") === 0) name = line.slice(6).trim();
+        else if (line.indexOf("data:") === 0) data.push(line.slice(5).replace(/^ /, ""));
+      });
+      if (name === "error") throw new Error("DECIMER 服务报错");
+      if (name !== "complete") return undefined;
+      try { return JSON.parse(data.join("\n")); }
+      catch (err) { throw new Error("DECIMER 回包看不懂"); }
+    }
+    function readDecimerEvents(resp) {
+      if (!resp.body || !resp.body.getReader) {
+        return resp.text().then(function (text) {
+          var blocks = String(text || "").split(/\r?\n\r?\n/);
+          for (var i = 0; i < blocks.length; i++) {
+            var out = decimerEventResult(blocks[i]);
+            if (out !== undefined) return out;
+          }
+          throw new Error("DECIMER 事件流提前结束");
+        });
+      }
+      var reader = resp.body.getReader();
+      var decoder = new TextDecoder();
+      var buffer = "";
+      function pump() {
+        return reader.read().then(function (chunk) {
+          if (chunk.done) {
+            buffer += decoder.decode();
+            var last = decimerEventResult(buffer);
+            if (last !== undefined) return last;
+            throw new Error("DECIMER 事件流提前结束");
+          }
+          buffer += decoder.decode(chunk.value, { stream: true });
+          var blocks = buffer.split(/\r?\n\r?\n/);
+          buffer = blocks.pop();
+          for (var i = 0; i < blocks.length; i++) {
+            var out = decimerEventResult(blocks[i]);
+            if (out !== undefined) {
+              if (reader.cancel) reader.cancel().catch(function () {});
+              return out;
+            }
+          }
+          return pump();
+        });
+      }
+      return pump();
+    }
+    function recognizeWithDecimer(control, onState) {
+      function opts(extra) {
+        if (control.controller) extra.signal = control.controller.signal;
+        return extra;
+      }
+      function check(resp, what) {
+        if (!resp.ok) throw new Error("DECIMER " + what + "返回了 " + resp.status);
+        return resp;
+      }
+      onState("DECIMER：正在上传图片认结构…");
+      var form = new FormData();
+      form.append("files", photoImageBlob(), "question.jpg");
+      return fetch(DECIMER_URL + "/upload", opts({ method: "POST", body: form }))
+        .then(function (resp) { return check(resp, "上传").json(); })
+        .then(function (uploaded) {
+          var first = Array.isArray(uploaded) ? uploaded[0] : uploaded;
+          var path = typeof first === "string" ? first : first && (first.path || first.name);
+          if (!path) throw new Error("DECIMER 上传没拿到文件路径");
+          onState("DECIMER：图片已上传，正在切割并识别结构，CPU 上跑可能要几分钟…");
+          return fetch(DECIMER_URL + "/call/recognize", opts({
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: [{
+              path: path, orig_name: "question.jpg", mime_type: "image/jpeg",
+              meta: { _type: "gradio.FileData" }
+            }] })
+          }));
+        })
+        .then(function (resp) { return check(resp, "调用").json(); })
+        .then(function (queued) {
+          if (!queued || !queued.event_id) throw new Error("DECIMER 没给出任务编号");
+          return fetch(DECIMER_URL + "/call/recognize/" + encodeURIComponent(queued.event_id),
+            opts({ headers: { "Accept": "text/event-stream" } }));
+        })
+        .then(function (resp) { return readDecimerEvents(check(resp, "结果")); })
+        .then(function (payload) {
+          var out = Array.isArray(payload) ? payload[0] : payload;
+          if (!out || out.error) throw new Error("DECIMER 识别出错");
+          var list = Array.isArray(out.structures) ? out.structures : [];
+          return list.map(function (item) {
+            if (typeof item === "string") return item.trim();
+            if (item && typeof item === "object") {
+              return String(item.smiles || item.SMILES || item.smi || "").trim();
+            }
+            return "";
+          }).filter(Boolean);
+        });
+    }
 
     function renderPhotoResult(host, data) {
       host.innerHTML = "";
@@ -7403,6 +7563,58 @@
       input.value = segments.join("；");
       syncPhotoChips(card, chip.dataset.field);
     }
+    /* 核对卡里的 DECIMER 结构：预览图对照原图，SMILES 每行一串可删改，
+       删掉的行解题时就不会传给 AI。没认出/失败时只留一行回退说明 */
+    function decimerLines(card) {
+      var box = $("#photoDecimerSmiles", card);
+      if (!box) return [];
+      return box.value.split(/\r?\n/).map(function (line) {
+        return line.trim();
+      }).filter(Boolean);
+    }
+    function decimerReviewHTML(decimer) {
+      if (!decimer) return "";
+      if (decimer.status !== "ok") {
+        var why = {
+          empty: "DECIMER 没从这张图里检出结构",
+          timeout: "DECIMER 等太久没回来",
+          skipped: "已跳过 DECIMER",
+          failed: "DECIMER 连不上或识别出错"
+        }[decimer.status] || "DECIMER 没给出结构";
+        return '<div class="notice" style="margin:12px 0 2px"><b>' + esc(why) + "。</b>" +
+          "已回退原流程：按下面的 AI 转述核对题目，结构在字段里写清（名称或 SMILES 都行）。</div>";
+      }
+      return '<div class="decimer-review"><div class="decimer-head"><h4>DECIMER 认出的结构</h4>' +
+        '<span class="badge good">' + decimer.structures.length + ' 个结构 · 解题时以此为准</span></div>' +
+        '<p class="muted" style="margin-top:6px">对照原图逐个看：不属于这道题、重复或认错的，把下面对应那一行删掉；' +
+        "AI 解题时只定每串是底物、试剂还是产物，骨架必须照抄这些 SMILES，不会自己重猜。</p>" +
+        '<div class="decimer-grid" id="photoDecimerGrid"></div>' +
+        '<label class="field" for="photoDecimerSmiles">题目结构 SMILES（每行一个，可删改）</label>' +
+        '<textarea id="photoDecimerSmiles" spellcheck="false" autocomplete="off">' +
+        esc(decimer.structures.join("\n")) + "</textarea></div>";
+    }
+    function paintDecimerStructures(card) {
+      var grid = $("#photoDecimerGrid", card);
+      if (!grid) return;
+      var lines = decimerLines(card);
+      grid.innerHTML = lines.map(function (_, i) {
+        return '<figure class="decimer-item"><b>S' + (i + 1) + "</b></figure>";
+      }).join("");
+      drawSmiles2D(grid, lines.map(function (smiles, i) {
+        return { smiles: smiles, name: "S" + (i + 1) };
+      }));
+      lines.forEach(function (smiles, i) {
+        var item = grid.children[i];
+        if (!item) return;
+        var code = el("code", null, esc(smiles));
+        item.appendChild(code);
+        try { parseSMILES(smiles); }
+        catch (err) {
+          item.appendChild(el("span", "decimer-unparsed",
+            "本页预览画不出这串（含 R、* 或语法有问题），对照原图核对后再留。"));
+        }
+      });
+    }
     function renderPhotoReview(rec) {
       var host = $("#photoReview");
       host.innerHTML = "";
@@ -7423,6 +7635,7 @@
         "对照原图核对一遍再确认：认错的官能团删掉，看不清的按原题补上。四个字段填了就以字段为准，留空就按转述全文理解。</p>";
         if (rec.note) html += '<div class="notice" style="margin:10px 0 2px">' + esc(rec.note) + "</div>";
       }
+      html += decimerReviewHTML(rec.decimer);
       html += '<label class="field" for="photoTranscript">AI 转述全文（可直接改）</label>' +
       '<textarea id="photoTranscript">' + esc(rec.transcript) + "</textarea>" +
       '<button class="btn primary big" type="button" id="photoDirectBtn">识别基本正确，直接解题</button>' +
@@ -7446,6 +7659,11 @@
       html += '<p class="photo-review-msg" role="status"></p><div style="height:12px"></div>' +
       '<button class="btn primary big" type="button" id="photoConfirmBtn">确认题目，开始解题</button>';
       card.innerHTML = html;
+      paintDecimerStructures(card);
+      var decimerBox = $("#photoDecimerSmiles", card);
+      if (decimerBox) {
+        decimerBox.addEventListener("change", function () { paintDecimerStructures(card); });
+      }
       $$(".photo-chip", card).forEach(function (chip) {
         chip.addEventListener("click", function () { togglePhotoChip(card, chip); });
       });
@@ -7766,18 +7984,37 @@
         msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
         return;
       }
+      var decimer = decimerLines(card);
+      if (decimer.length > 20 || decimer.join("\n").length > 3500) {
+        msg.textContent = "DECIMER 结构太多了（多半拍进了整页题）。只留下这道题的结构、删掉其余行，再确认。";
+        msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
+        return;
+      }
       msg.textContent = "";
       var fieldLines = values.map(function (v) {
           return "【" + v.label + "】" + (v.value || "（未单独填写，按转述全文理解）");
         }).join("\n");
-      var tail = "\n" + fieldLines +
+      /* 结构清单放进 tail：一次答完和分段大纲（包括大纲重答）都带着它，
+         转述过长时先截转述，SMILES 一串都不截 */
+      var decimerBlock = decimer.length
+        ? "\n【DECIMER 认出的题目结构（用户已核对；画出结构必须用这些 SMILES，不许自己猜）】\n" +
+          decimer.map(function (smiles, i) { return "S" + (i + 1) + ": " + smiles; }).join("\n")
+        : "";
+      var tail = decimerBlock + "\n" + fieldLines +
       (note ? "\n【用户补充说明】" + note : "") +
-      "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。";
+      (decimer.length
+        ? "\n字段与转述冲突时以字段为准，但图上画出结构的骨架以 DECIMER SMILES 为准，转述和字段只定角色、条件和所问范围。只按以上确认内容解题，清单外不许凭空猜底物（题目中的 R、R2、NR2、CONR2 和 SMILES 里的 * 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。"
+        : "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。");
       var head = "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n";
       var budget = 7600 - head.length - tail.length;
       if (transcript.length > budget) transcript = transcript.slice(0, Math.max(0, budget - 20)) + "…（转述过长已截断，字段为准）";
       var summary = values.filter(function (v) { return v.value;})
       .map(function (v) { return v.label + "：" + v.value;}).join("\n") || transcript;
+      if (decimer.length) {
+        summary += "\nDECIMER 结构：" + decimer.map(function (smiles, i) {
+          return "S" + (i + 1) + " " + smiles;
+        }).join("；");
+      }
       if (note) summary += "\n补充说明：" + note;
       buttons.forEach(function (b) { b.disabled = true; });
       /* 解锁后分段答题（大纲 + 一步一个请求 + 每步单独校验）；免费试用
@@ -7816,10 +8053,64 @@
         if (!photoDataUrl) { renderNotice(host, "先拍照或上传一道题的图片。"); return;}
         var note = $("#photoNote").value.trim();
         btn.disabled = true;
-        btn.textContent = "AI 识别题目中，通常十几秒…";
+        btn.textContent = "识别题目中，DECIMER 认结构可能要几分钟…";
         $("#photoResult").innerHTML = "";
-        host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在识别转述题目。这一步不解题，转述出来先让你核对修改…</p>' +
-        '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+        host.innerHTML = '<div class="card"><p class="loading-text" id="photoTranscribeState" role="status">AI 正在转述题目文字。这一步不解题，识别出来先让你核对修改…</p>' +
+        '<p class="photo-recognize-state" id="photoDecimerState" role="status"></p>' +
+        '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>' +
+        '<button class="btn" type="button" id="photoSkipDecimerBtn">不等 DECIMER，按原流程继续</button></div>';
+        function setState(id, text) {
+          var node = $("#" + id, host);
+          if (node) node.textContent = text;
+        }
+        /* DECIMER 和转述并行跑：认结构慢，不能让它排在转述后面白等。
+           DECIMER 这一路永远不抛错——失败、没检出、超时或用户跳过，
+           都变成一个状态带进核对卡，原流程照走 */
+        var control = {
+          controller: window.AbortController ? new AbortController() : null,
+          reason: "", finish: null
+        };
+        function stopDecimer(reason) {
+          if (!control.reason) control.reason = reason;
+          if (control.controller) control.controller.abort();
+        }
+        var decimerPromise = new Promise(function (resolve) {
+          var settled = false;
+          var timer = setTimeout(function () {
+            stopDecimer("timeout");
+            setState("photoDecimerState", "DECIMER 等太久没回来，已回退原流程。");
+            control.finish({ status: "timeout", structures: [] });
+          }, 480000);
+          control.finish = function (result) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(result);
+          };
+          recognizeWithDecimer(control, function (text) {
+            setState("photoDecimerState", text);
+          }).then(function (structures) {
+            setState("photoDecimerState", structures.length
+              ? "DECIMER 认出了 " + structures.length + " 个结构。"
+              : "DECIMER 没检出结构，已回退原流程。");
+            control.finish({
+              status: structures.length ? "ok" : "empty", structures: structures
+            });
+          }, function () {
+            var status = control.reason === "skipped" ? "skipped"
+              : control.reason === "timeout" ? "timeout" : "failed";
+            if (status === "failed") {
+              setState("photoDecimerState", "DECIMER 连不上或识别出错，已回退原流程。");
+            }
+            control.finish({ status: status, structures: [] });
+          });
+        });
+        $("#photoSkipDecimerBtn", host).addEventListener("click", function (e) {
+          e.currentTarget.disabled = true;
+          stopDecimer("skipped");
+          setState("photoDecimerState", "已跳过 DECIMER，按 AI 转述继续。");
+          control.finish({ status: "skipped", structures: [] });
+        });
         fetch(WORKER_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json"},
@@ -7852,11 +8143,20 @@
                 if (!rec.transcript &&!Object.keys(rec.fields).some(function (k) { return rec.fields[k];})) {
                   throw new Error("没识别出题目，请拍清楚一点重试（正对、光线足、只拍这一题）");
                 }
-                renderPhotoReview(rec);
+                return rec;
               });
           }, function () {
             throw new Error("连不上后端（chemistry-ai.yliming911.workers.dev）。检查网络后再试。");
+          }).then(function (rec) {
+            setState("photoTranscribeState", "题目文字已转述好，正在等 DECIMER 认结构；不想等可以点下面跳过。");
+            return decimerPromise.then(function (decimer) {
+              rec.decimer = decimer;
+              renderPhotoReview(rec);
+            });
           }).catch(function (err) {
+            /* 转述这条路断了就别再等结构：停掉 DECIMER，报错和原来一样 */
+            stopDecimer("cancelled");
+            if (control.finish) control.finish({ status: "failed", structures: [] });
             renderError(host, err.message || "请求失败，稍后再试");
             handleAccessError(err);
           }).then(function () {
