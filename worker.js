@@ -5,12 +5,8 @@
 // this Worker only forwards the request (browser cannot call the
 // Cloudflare API directly due to CORS). Token is never stored or logged.
 
-const ALLOWED_ORIGINS = [
-  "https://yliming911-code.github.io",
-];
-
 function corsHeaders(origin) {
-  const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const allow = origin || "*";
   return {
     "Access-Control-Allow-Origin": allow,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -63,7 +59,7 @@ export default {
               { role: "system", content: system || "" },
               { role: "user", content: user },
             ],
-            max_tokens: 2000,
+            max_tokens: 4000,
             temperature: 0.3,
           }),
         }
@@ -73,7 +69,8 @@ export default {
         const data = await resp.json();
         const text =
           data?.choices?.[0]?.message?.content ?? "";
-        return json({ text, model }, 200, origin);
+        if (text.trim()) return json({ text, model }, 200, origin);
+        continue; // empty content: try next model
       }
       if (resp.status === 401 || resp.status === 403) {
         return json(
