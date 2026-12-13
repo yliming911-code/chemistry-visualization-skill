@@ -5089,6 +5089,47 @@
       sp.h = Math.max(66, Math.max.apply(null, ys) - sp.minY + 56);
       return sp;
     }
+    /* 标签是横着的矩形，裁剪要看键的方向：竖键只让出字高、横键
+       让出字宽。旧版一律按字数裁 11/16/20，水合氢 OH2–H 两端裁
+       掉 31、键只剩 3，图上就像少了一根键。 */
+    function labelBondTrim(text, charge, vx, vy) {
+      if (!text) return 0;
+      var w = String(text).split("").reduce(function (sum, ch) {
+        return sum + (/[⁰¹²³⁴⁵⁶⁷⁸⁹*]/.test(ch) ? 7 : /\d/.test(ch) ? 8 : 13);
+      }, charge ? 9 : 0);
+      var halfW = w / 2 + 3, halfH = 11.5;
+      var tx = Math.abs(vx) > 0.01 ? halfW / Math.abs(vx) : Infinity;
+      var ty = Math.abs(vy) > 0.01 ? halfH / Math.abs(vy) : Infinity;
+      return Math.min(tx, ty);
+    }
+    /* 一根键真正画出来的那段（两端让出标签之后剩下的黑线）。
+       画键和定弯箭头起点共用这一份，两边永远对得上。 */
+    function visibleBondSegment(p, q) {
+      var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
+      vx /= len; vy /= len;
+      var t1 = labelBondTrim(p.label, p.charge, vx, vy);
+      var t2 = labelBondTrim(q.label, q.charge, vx, vy);
+      /* 再兜一层：每根键至少露出 23，标签宁可贴近一点也不能把
+         键吃没（OH2–H 这种两端都是字、还压着箭头的最容易消失） */
+      if (t1 + t2 > len - 23 && t1 + t2 > 0) {
+        var shrink = Math.max(0, len - 23) / (t1 + t2);
+        t1 *= shrink; t2 *= shrink;
+      }
+      return { x1: p.x + vx * t1, y1: p.y + vy * t1,
+        x2: q.x - vx * t2, y2: q.y - vy * t2 };
+    }
+    /* 弯箭头碰到一根已有的键时，落点是看得见的那段键的正中间，
+       不是两个原子中心的中间：OH2+–H 两端标签一宽一窄，裁剪后
+       露出的黑线整体偏向 H，中心中点就落在黑线靠 OH2 的三成处，
+       看起来像箭头从键端出发。还没形成的键（bond 为空）图上没有
+       黑线可对，照旧取两原子中间。 */
+    function bondArrowMid(x, y, bond) {
+      if (!bond) {
+        return { x: (x.x + y.x) / 2, y: (x.y + y.y) / 2, atoms: [x, y], bond: null };
+      }
+      var s = visibleBondSegment(x, y);
+      return { x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2, atoms: [x, y], bond: bond };
+    }
     function speciesSVG(sp, ox, oy) {
       if (!sp.st) {
         return '<rect x="' + mechNum(ox + 6) + '" y="' + mechNum(oy + 10) + '" width="' + (sp.w - 12) +
@@ -5099,20 +5140,6 @@
       var dx = ox + (sp.w - (Math.max.apply(null, sp.P.map(function (p) { return p.x; })) - sp.minX)) / 2 - sp.minX;
       var dy = oy + (sp.h - (Math.max.apply(null, sp.P.map(function (p) { return p.y; })) - sp.minY)) / 2 - sp.minY;
       sp.global = sp.P.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
-      /* 标签是横着的矩形，裁剪要看键的方向：竖键只让出字高、横键
-         让出字宽。旧版一律按字数裁 11/16/20，水合氢 OH2–H 两端裁
-         掉 31、键只剩 3，图上就像少了一根键。 */
-      function trim(i, vx, vy) {
-        var t = sp.labels[i];
-        if (!t) return 0;
-        var w = String(t).split("").reduce(function (sum, ch) {
-          return sum + (/[⁰¹²³⁴⁵⁶⁷⁸⁹*]/.test(ch) ? 7 : /\d/.test(ch) ? 8 : 13);
-        }, sp.st.atoms[i].charge ? 9 : 0);
-        var halfW = w / 2 + 3, halfH = 11.5;
-        var tx = Math.abs(vx) > 0.01 ? halfW / Math.abs(vx) : Infinity;
-        var ty = Math.abs(vy) > 0.01 ? halfH / Math.abs(vy) : Infinity;
-        return Math.min(tx, ty);
-      }
       function line(x1, y1, x2, y2, w, dash) {
         return '<line x1="' + mechNum(x1) + '" y1="' + mechNum(y1) + '" x2="' + mechNum(x2) +
           '" y2="' + mechNum(y2) + '" stroke="#141414" stroke-width="' + w + '" stroke-linecap="round"' +
@@ -5135,15 +5162,10 @@
         var p = sp.global[b.a], q = sp.global[b.b];
         var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
         vx /= len; vy /= len;
-        var t1 = trim(b.a, vx, vy), t2 = trim(b.b, vx, vy);
-        /* 再兜一层：每根键至少露出 23，标签宁可贴近一点也不能把
-           键吃没（OH2–H 这种两端都是字、还压着箭头的最容易消失） */
-        if (t1 + t2 > len - 23 && t1 + t2 > 0) {
-          var shrink = Math.max(0, len - 23) / (t1 + t2);
-          t1 *= shrink; t2 *= shrink;
-        }
-        var x1 = p.x + vx * t1, y1 = p.y + vy * t1;
-        var x2 = q.x - vx * t2, y2 = q.y - vy * t2;
+        var seg = visibleBondSegment(
+          { x: p.x, y: p.y, label: sp.labels[b.a], charge: sp.st.atoms[b.a].charge },
+          { x: q.x, y: q.y, label: sp.labels[b.b], charge: sp.st.atoms[b.b].charge });
+        var x1 = seg.x1, y1 = seg.y1, x2 = seg.x2, y2 = seg.y2;
         var px = -vy, py = vx, order = sp.orders[bi], dash = !!sp.dashed[bi];
         var stereo = !dash && order <= 1 && sp.stereo && sp.stereo[bi];
         if (stereo) {
@@ -5274,6 +5296,7 @@
             var local = sp.st.atoms.map(function (a, ai) {
               atomPts.push(sp.global[ai]);
               var rec = { x: sp.global[ai].x, y: sp.global[ai].y, labeled: !!sp.labels[ai],
+                label: sp.labels[ai],
                 el: a.el, charge: a.charge || 0, ar: !!a.ar, map: a.map,
                 h: implicitH(sp.st, ai), radical: isRadicalAtom(sp.st, ai), local: ai,
                 species: species.indexOf(sp), idx: arrowAtoms.length, nbrs: [], rings: [] };
@@ -5716,7 +5739,7 @@
       return r;
     }
     function bondMidpoint(b) {
-      return { x: (b.a.x + b.b.x) / 2, y: (b.a.y + b.b.y) / 2, atoms: [b.a, b.b], bond: b };
+      return bondArrowMid(b.a, b.b, b);
     }
     function arrowBondBetween(x, y) {
       if (!x || !y) return null;
@@ -5724,8 +5747,7 @@
       return e ? e.bond : null;
     }
     function arrowMidOf(x, y) {
-      return { x: (x.x + y.x) / 2, y: (x.y + y.y) / 2, atoms: [x, y],
-        bond: arrowBondBetween(x, y) };
+      return bondArrowMid(x, y, arrowBondBetween(x, y));
     }
     /* 这个原子上最可能断的离去键：卤素最优先，其次质子化的水/胺
        （酯化脱水就是 –OH2+），环氧的 C–O、硫、氧、氮依次靠后。
@@ -6122,8 +6144,7 @@
           })[0] || null;
         }
         function mid(x, y) {
-          return x && y ? { x: (x.x + y.x) / 2, y: (x.y + y.y) / 2,
-            atoms: [x, y], bond: bondRec(x, y) } : null;
+          return x && y ? bondArrowMid(x, y, bondRec(x, y)) : null;
         }
         var exactLp = exact(spec.lone), exactFrom = exact(spec.fromAtom);
         var exactFromBond = spec.fromBond
@@ -6217,7 +6238,7 @@
         return best ? best.bond : null;
       }
       function midOf(x, y, bond) {
-        return { x: (x.x + y.x) / 2, y: (x.y + y.y) / 2, atoms: [x, y], bond: bond || null };
+        return bondArrowMid(x, y, bond || null);
       }
       function electro(atom) { return electrophileScore(atom, half); }
       /* 夺质子硬规则：在显式氢里挑被夺的那个。文字指明 N–H 就只认氮上
