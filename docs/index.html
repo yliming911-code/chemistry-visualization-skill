@@ -679,7 +679,7 @@
       .decimer-unparsed { display: block; margin-top: 6px; color: #fcd34d; font-size: 12px; line-height: 1.5; }
       #photoDecimerSmiles { min-height: 84px; font-family: var(--mono); font-size: 13px; line-height: 1.65; }
       .photo-recognize-state { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
-      #photoSkipDecimerBtn { margin-top: 14px; }
+      #photoRetryDecimerBtn { margin-top: 14px; }
       #practiceStep { scroll-margin-top: 92px; }
       #practiceDetail > .diagram { max-width: 780px; margin-inline: auto; }
       @media (max-width: 560px) {
@@ -791,7 +791,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，失败或没检出会自动回退原流程），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只给每步弯箭头和讲解，每步底物和中间体由程序按箭头生成，环大小和连接点改不了，箭头执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。没认出结构时回退原流程，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -914,7 +914,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只给弯箭头，中间体由本页程序生成，产物另交 Hugging Face 逆合成模型核验；校验失败时图上会标注。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另交 Hugging Face 逆合成模型核验；校验失败时图上会标注。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
 
     <script>
     "use strict";
@@ -5377,6 +5377,9 @@
     function isAromaticAttackText(t) {
       t = String(t || "");
       if (isRearomatizationText(t)) return false;
+      /* 吡咯氮负离子分子内 SN2 关环的说明里也有「吡咯…进攻」，
+         那是亲核取代，不是环双键进攻亲电体 */
+      if (/SN2|SN1|关环|背面进攻/i.test(t)) return false;
       return /芳香亲电|亲电(?:取代)?进攻|傅\s*[-–—]?\s*克|friedel|硝化|磺化|溴代|氯代|进攻[^。]{0,12}(?:酰基|亲电|正离子|硝酰)|(?:环双键|吡咯|苯环|芳香环)[^。]{0,12}进攻/i.test(t);
     }
     function arrowExplicitH(a) {
@@ -5911,6 +5914,19 @@
         var exactToBond = spec.toBond
           ? mid(exact(spec.toBond[0]), exact(spec.toBond[1])) : null;
         var exactTo = exactToBond ? null : exact(spec.toAtom);
+        /* 正在形成的新键（环双键进攻酰基碳、C=C 夺质子、迁移）课本
+           画法是箭头落到被进攻的原子上，不是两分子中间的空处；已经
+           存在的键（C–H 电子对进环内双键）才落到键中点 */
+        if (exactToBond && !exactToBond.bond && exactFromBond) {
+          var shared = exactToBond.atoms.filter(function (a) {
+            return exactFromBond.atoms.indexOf(a) >= 0;
+          })[0];
+          if (shared) {
+            exactTo = exactToBond.atoms[0] === shared
+              ? exactToBond.atoms[1] : exactToBond.atoms[0];
+            exactToBond = null;
+          }
+        }
         if (!(exactLp || exactFrom || exactFromBond) || !(exactTo || exactToBond)) return null;
         return { lp: exactLp, fromAtom: exactFrom, fromBond: exactFromBond,
           toAtom: exactTo, toBond: exactToBond, auto: false, half: half,
@@ -6786,7 +6802,13 @@
         String(step.note || step.description || "") + " " + String(step.conditions || "") +
         " " + String((context.plan && context.plan.label) || "") +
         " " + String((context.plan && context.plan.task) || "");
-      var intent = protonTransferIntent(stepKindText) ||
+      /* 程序模板生成的步自带步类型，校验不许再按文字猜（SN2 关环的
+         说明里有「吡咯…进攻」，猜就会误报芳香亲电） */
+      var programType = step._type || null;
+      var intent = programType &&
+          ["proton_transfer", "enolate_formation", "e2", "e1_deprotonation",
+           "rearomatization"].indexOf(programType) < 0 ? null :
+        protonTransferIntent(stepKindText) ||
         structuralProtonIntent(left.map(function (r) { return r.st; }));
       var missing = {}, loneChecked = false, arrowSpecs = [];
       arrows.forEach(function (a, ai) {
@@ -6805,7 +6827,7 @@
           if (!bondedPair) addIssue("第 " + (ai + 1) + " 支箭头断的键两端并不相连", 20);
         }
         var src = spec.lone != null ? maps[spec.lone] : null;
-        if (src && (src.atom.el === "H" || src.atom.charge > 0)) {
+        if (src && ((src.atom.el === "H" && src.atom.charge >= 0) || src.atom.charge > 0)) {
           addIssue("第 " + (ai + 1) + " 支箭头从" + (src.atom.el === "H" ? "氢" : "正电荷") +
             "出发，箭头应从电子对出发", 18);
         }
@@ -6853,7 +6875,7 @@
         var r = n != null ? maps[n] : null;
         return !!r && r.species === species && r.local === local;
       }
-      if (arrows.length && isAromaticAttackText(stepKindText)) {
+      if (arrows.length && (programType ? programType === "aromatic_attack" : isAromaticAttackText(stepKindText))) {
         var hasRingAttack = arrowSpecs.some(function (s) {
           if (!s.fromBond) return false;
           var p = maps[s.fromBond[0]], q = maps[s.fromBond[1]];
@@ -6879,7 +6901,7 @@
             "该碳变 sp3 并保留它原来的 H，正电荷在环上；不许把酰基连到环氮上", 35);
         }
       }
-      if (arrows.length && isRearomatizationText(stepKindText)) {
+      if (arrows.length && (programType ? programType === "rearomatization" : isRearomatizationText(stepKindText))) {
         var sigmaRec = null;
         left.forEach(function (r, si) {
           if (sigmaRec || !r.st) return;
@@ -6941,17 +6963,17 @@
     }
     /* ============ 骨架锁定机理引擎（DECIMER/RDKit 结构在场时） ============
     旧流程把清洗后的 SMILES 写进提示词、要求 AI 逐字照抄，可 AI 还是
-    把吡咯五元环改写成四元环、σ 络合物写出五价碳，事后校验只能报错、
-    改不回结构。所以这里换分工，AI 不再有写结构的权力：程序把
-    DECIMER/RDKit 清洗后的 SMILES 和程序自备的常用试剂编成原子表
-    （原子带稳定编号，如 S1.2 是 S1 的 2 号原子，S1.2H 是它身上一个
-    氢），AI 只回每步的弯箭头（哪对电子到哪里）和讲解；每步底物由
-    程序从结构池里按箭头碰到的原子取出，中间体由程序按弯箭头在图
-    结构上改键、改电荷生成。骨架从头到尾没经过 AI 的手，环大小、
-    连接点、侧链不可能被改写；芳香亲电进攻时环双键降为单键和新键
-    形成是同一支箭头的两面，被进攻的碳自动变 sp3 并留着原来的氢，
-    写不出五价碳。箭头本身写错（键不存在、碳超四价、产物对不上图上
-    给定产物）就带具体问题让 AI 重答箭头，结构始终不重猜。 */
+    把吡咯五元环改写成四元环、σ 络合物写出五价碳；后来改成 AI 只报
+    原子编号的弯箭头，编号照样错：Step 4 环双键的箭头被指到环氮，
+    程序照执行就生成了不存在的中间体。所以现在 AI 既不写结构、也
+    不报编号，只定每个结构的角色、每步的基元步类型和参与结构 id；
+    哪根键断、哪对电子到哪里全由基元步模板在结构池里找（见
+    lockedTemplateArrows），每步底物从池里取，中间体由程序改键、
+    算电荷生成。骨架从头到尾没经过 AI 的手，环大小、连接点、侧链
+    不可能被改写；芳香亲电进攻时环双键降为单键和新键形成是同一支
+    箭头的两面，被进攻的碳自动变 sp3 并留着原来的氢，写不出五价碳。
+    计划本身不对（步序缺活化步、角色定错、生成物对不上给定产物）
+    就带具体问题让 AI 改计划，结构和箭头始终不重猜。 */
     function normalizeSmilesFragment(raw) {
     /* 服务或用户手改可能带 S1: 前缀、引号、反引号或行尾标点，
     先剥掉这些包装再认结构，免得有结构却触发不了锁定 */
@@ -7013,7 +7035,7 @@
     return {
     label: label || id,
     atoms: st.atoms.map(function (a, i) {
-    return { id: id + "." + i, el: a.el, charge: a.charge || 0,
+    return { id: id + "." + i, el: a.el, charge: a.charge || 0, ar: !!a.ar,
     h: a.el === "H"? 0: implicitH(st, i), radical:!!a.radical};
     }),
     bonds: st.bonds.map(function (b, bi) {
@@ -7123,19 +7145,6 @@
     ["ANHYDRIDE", "乙酸酐", "CC(=O)OC(C)=O"], ["CO2", "二氧化碳", "O=C=O"],
     ["PYRIDINE", "吡啶", "c1ccncc1"], ["ET3N", "三乙胺", "CCN(CC)CC"]
     ];
-    function graphAtomTable(id, g) {
-    var atoms = g.atoms.map(function (a) {
-    var n = a.id.slice(id.length + 1);
-    return n + a.el + (a.h? "(H" + (a.h > 1? a.h: "") + ")": "") +
-    (a.charge? "(" + (a.charge > 0? "+": "") + a.charge + ")": "") +
-    (a.radical? "•": "");
-    }).join(" ");
-    var bonds = g.bonds.map(function (b) {
-    return b.a.slice(id.length + 1) + (b.order >= 3? "#": b.order >= 2? "=": "-") +
-    b.b.slice(id.length + 1);
-    }).join(" ");
-    return "原子 " + atoms + "｜键 " + bonds;
-    }
     /* 锁定上下文：清洗后能解析的 DECIMER 结构（编号和核对卡一致）+
     程序试剂表。解析不了的行记进 rejected 交调用方拦下让用户改对或
     删掉——有 DECIMER 结构时绝不静默丢行、更不回退让 AI 自己写
@@ -7159,13 +7168,11 @@
     return { structures: structures, reagents: reagents, byId: byId, rejected: rejected};
     }
     function lockedContextText(ctx) {
-    return "【锁定结构表（DECIMER/RDKit 清洗后的题目结构，程序已编好原子号；你只能按编号引用原子，如 S1.2，绝对不要写任何 SMILES 或结构）】\n" +
-    ctx.structures.map(function (x) {
-    return x.id + " SMILES " + x.smiles + "\n " + graphAtomTable(x.id, x.graph);
-    }).join("\n") +
-    "\n【程序试剂表（图上没画、只用文字写的试剂从这里点名，编号用法相同；HYDRIDE 是 NaH/LiAlH4/NaBH4 的氢负离子；需要第二分子同一试剂写如 H2O_2.0）】\n" +
+    return "【锁定结构表（DECIMER/RDKit 清洗后的题目结构；你只能按 S 编号引用整个结构，不要写任何 SMILES、结构或原子编号）】\n" +
+    ctx.structures.map(function (x) { return x.id + " " + x.smiles;}).join("\n") +
+    "\n【程序试剂表（图上没画、只用文字写的试剂从这里按 id 点名；HYDRIDE 是 NaH/LiAlH4/NaBH4 的氢负离子；需要第二分子同一试剂写如 H2O_2）】\n" +
     ctx.reagents.map(function (x) {
-    return x.id + " " + x.label + " " + x.smiles + "｜" + graphAtomTable(x.id, x.graph);
+    return x.id + " " + x.label + " " + x.smiles;
     }).join("\n");
     }
     function lockedAtomRef(v) {
@@ -7273,6 +7280,7 @@
     } else if (changeBond(source, arrow.toAtom, 1)) {
     charge(source, 1); charge(arrow.toAtom, -1);
     }
+    if (half && src) src.radical = false;
     return;
     }
     if (!arrow.fromBond) return;
@@ -7291,7 +7299,10 @@
     if (changeBond(arrow.toBond[0], arrow.toBond[1], 1)) {
     charge(arrow.toBond[0], -1); charge(arrow.toBond[1], -1);
     }
-    } else charge(arrow.toAtom, -2);
+    } else {
+    charge(arrow.toAtom, -2);
+    if (half && atom(arrow.toAtom)) atom(arrow.toAtom).radical = true;
+    }
     }
     function splitGraph(g) {
     var seen = {}, parts = [];
@@ -7316,180 +7327,1117 @@
     });
     return parts.sort(function (p, q) { return graphHeavyCount(q) - graphHeavyCount(p);});
     }
-    /* 执行 AI 的箭头清单：结构池从被点名的锁定结构和试剂开始，每步
-    底物按箭头碰到的原子从池里取（旁观物自然进不来），中间体程序
-    生成后回池。回 {data, issues, score}，issues 给重答用。 */
+    /* ============ 基元步模板（箭头全部由程序生成，不靠 AI 编号） ============
+       上一版让 AI 报原子编号，Step 4 它把环双键的箭头指到环氮、程序
+       照着执行就生成了不存在的乙烯基正离子，Step 5 再也找不到 σ
+       络合物的 sp3 环碳。编号本来就是 AI 最容易错的东西，所以分工
+       再收一层：AI 只定角色、每步的基元步类型（step_type）和参与结构
+       （species，只有结构 id、没有原子号），哪根键断、哪对电子到哪里
+       全由下面的模板在当前结构池里找。每个模板把化学上可能的位点
+       都列成候选，逐个真的执行一遍：价态不过的扔掉，能生成图上给定
+       中间体/产物的位点最高分（芳香进攻先试遍每个环碳、生成 σ 络合物
+       再在心里去一次质子，哪一版对上给定产物就选哪一版），没有给定
+       产物时按课本规则打分（吡咯 α 位、定位效应、Markovnikov、五六
+       元环关环、碳正离子稳定性）。模板认不出的步就报错让 AI 改步类型
+       和步序，绝不退回去信 AI 编的编号。 */
+    function graphNbrs(g, id) {
+      var out = [];
+      g.bonds.forEach(function (b) {
+        if (b.order <= 0) return;
+        var other = b.a === id ? b.b : b.b === id ? b.a : null;
+        var atom = other && graphAtom(g, other);
+        if (atom) out.push({ atom: atom, bond: b, order: b.order });
+      });
+      return out;
+    }
+    function graphRings(g) {
+      /* 池里的图键不会原地改（改键都在合并副本上），环算一次就够 */
+      if (g._rings) return g._rings;
+      var index = {};
+      g.atoms.forEach(function (a, i) { index[a.id] = i; });
+      var st = { atoms: g.atoms.map(function (a) {
+          return { el: a.el, x: 0, y: 0, charge: a.charge, ar: !!a.ar, h: a.h };
+        }),
+        bonds: g.bonds.filter(function (b) { return b.order > 0; })
+          .map(function (b) { return { a: index[b.a], b: index[b.b], order: b.order }; }) };
+      g._rings = smallestRings(st).map(function (ring) {
+        return ring.map(function (i) { return g.atoms[i].id; });
+      });
+      return g._rings;
+    }
+    function graphDistance(g, x, y) {
+      var seen = {}, queue = [[x, 0]];
+      seen[x] = 1;
+      while (queue.length) {
+        var cur = queue.shift();
+        if (cur[0] === y) return cur[1];
+        graphNbrs(g, cur[0]).forEach(function (e) {
+          if (!seen[e.atom.id]) { seen[e.atom.id] = 1; queue.push([e.atom.id, cur[1] + 1]); }
+        });
+      }
+      return 99;
+    }
+    function atomOriginId(id) { return String(id || "").split(".")[0]; }
+    function graphHydrogenId(g, a) {
+      var ex = graphNbrs(g, a.id).filter(function (e) { return e.atom.el === "H"; })[0];
+      if (ex) return ex.atom.id;
+      return a.h > 0 ? a.id + "H" : null;
+    }
+    function graphProtonCount(g, a) {
+      return a.h + graphNbrs(g, a.id).filter(function (e) { return e.atom.el === "H"; }).length;
+    }
+    function loneArrowTo(from, to) {
+      return { lone: lockedAtomRef(from), fromAtom: null, fromBond: null,
+        toAtom: lockedAtomRef(to), toBond: null, electrons: 2 };
+    }
+    function loneArrowToBond(from, x, y) {
+      return { lone: lockedAtomRef(from), fromAtom: null, fromBond: null,
+        toAtom: null, toBond: [lockedAtomRef(x), lockedAtomRef(y)], electrons: 2 };
+    }
+    function bondArrowTo(x, y, to, electrons) {
+      return { lone: null, fromAtom: null,
+        fromBond: [lockedAtomRef(x), lockedAtomRef(y)],
+        toAtom: lockedAtomRef(to), toBond: null, electrons: electrons || 2 };
+    }
+    function bondArrowToBond(x, y, p, q) {
+      return { lone: null, fromAtom: null,
+        fromBond: [lockedAtomRef(x), lockedAtomRef(y)],
+        toAtom: null, toBond: [lockedAtomRef(p), lockedAtomRef(q)], electrons: 2 };
+    }
+    /* 在结构池的副本上真的执行一遍箭头：模板挑候选和正式执行共用
+       这一份，挑的时候价态不过的候选直接淘汰，不会出现「挑的时候
+       好好的、画出来超价」两套口径。被点名的隐含氢先补成真原子。 */
+    function simulateLockedArrows(pool, arrows) {
+      var clones = pool.map(cloneGraph), issues = [];
+      arrows.forEach(function (a) {
+        lockedArrowRefs(a).forEach(function (r) {
+          if (!r.hydrogen) return;
+          if (clones.some(function (g) { return graphAtom(g, r.id); })) return;
+          var hostId = r.origin + "." + r.index, host = null, owner = null;
+          clones.forEach(function (g) {
+            var hit = graphAtom(g, hostId);
+            if (hit) { host = hit; owner = g; }
+          });
+          if (!host || host.h <= 0) { issues.push("原子 " + hostId + " 上没有可用的氢"); return; }
+          host.h -= 1;
+          owner.atoms.push({ id: r.id, el: "H", charge: 0, h: 0, radical: false });
+          owner.bonds.push({ a: hostId, b: r.id, order: 1 });
+        });
+      });
+      var refIds = {};
+      arrows.forEach(function (a) {
+        lockedArrowRefs(a).forEach(function (r) { refIds[r.id] = r; });
+      });
+      Object.keys(refIds).forEach(function (id) {
+        if (!clones.some(function (g) { return graphAtom(g, id); })) {
+          issues.push("原子 " + id + " 不在当前结构池里");
+        }
+      });
+      var indexes = [];
+      clones.forEach(function (g, i) {
+        if (g.atoms.some(function (a) { return refIds[a.id]; })) indexes.push(i);
+      });
+      if (issues.length || !indexes.length) {
+        return { issues: issues.length ? issues : ["这一步没有碰到池里任何结构"],
+          left: [], right: [], indexes: indexes, refIds: refIds };
+      }
+      var left = indexes.map(function (i) { return clones[i]; })
+        .sort(function (a, b) { return graphHeavyCount(b) - graphHeavyCount(a); });
+      var merged = { label: "", atoms: [], bonds: [] };
+      left.forEach(function (g) {
+        var c = cloneGraph(g);
+        merged.atoms = merged.atoms.concat(c.atoms);
+        merged.bonds = merged.bonds.concat(c.bonds);
+      });
+      var broken = {};
+      arrows.forEach(function (a) { applyLockedArrow(merged, a, issues, broken); });
+      merged.bonds = merged.bonds.filter(function (b) { return b.order > 0; });
+      issues = issues.concat(graphValenceIssues(merged));
+      return { issues: issues, left: left, right: splitGraph(merged),
+        indexes: indexes, refIds: refIds };
+    }
+    /* 步类型先看步骤标题和一句话说明（SN2、恢复芳香性、AlCl3 活化
+       这类话说死了就是哪一类），认不出才用 AI 填的 step_type */
+    function inferLockedStepType(text) {
+      var t = String(text || "");
+      if (isRearomatizationText(t)) return "rearomatization";
+      if (/diels|狄尔斯|环加成/i.test(t)) return "diels_alder";
+      if (/(?:AlCl3|FeBr3|FeCl3|BF3|路易斯酸|Lewis)[^。]{0,10}(?:活化|配位|电离)|活化[^。]{0,10}(?:酰氯|酰基|溴|氯)|生成[^。]{0,6}(?:酰基正离子|酰基阳离子|亲电体)/i.test(t)) return "lewis_acid_activation";
+      if (/芳香亲电|亲电取代|傅\s*[-–—]?\s*克|friedel|硝化|磺化|(?:环|吡咯|苯|呋喃|噻吩|酚)[^。]{0,14}进攻[^。]{0,10}(?:酰基|亲电|正离子|硝酰|Br|碳正)|进攻[^。]{0,8}(?:酰基正离子|硝酰正离子)|σ\s*络合物|sigma/i.test(t) &&
+          !/SN2|关环/i.test(t)) return "aromatic_attack";
+      if (/均裂|homolysis|引发/i.test(t)) return "radical_homolysis";
+      if (/自由基[^。]{0,10}(?:加成|进攻)/.test(t)) return "radical_addition";
+      if (/自由基|夺氢|抽氢|摘氢/.test(t)) return "radical_abstraction";
+      if (/重排|氢迁移|甲基迁移|烷基迁移|迁移到|shift/i.test(t)) return "rearrangement";
+      if (/(?:^|[^A-Za-z])E2(?![A-Za-z])|β\s*-?\s*H[^。]{0,10}消除|消除[^。]{0,6}(?:HBr|HCl|HI|卤化氢)/i.test(t)) return "e2";
+      if (/生成烯醇负离子|烯醇负离子生成|enolate\s*formation|夺[^。]{0,6}α|α\s*-?\s*H/i.test(t)) return "enolate_formation";
+      if (/SN2|分子内[^。]{0,8}(?:关环|取代)|关环|背面进攻|亲核取代/i.test(t)) return "sn2";
+      if (/SN1[^。]{0,10}(?:电离|离去)|电离[^。]{0,10}(?:碳正离子|离去)|离去基团[^。]{0,6}(?:离去|脱离)|C\s*[-–—]\s*(?:Cl|Br|I)[^。]{0,8}断裂[^。]{0,10}碳正离子/i.test(t)) return "sn1_ionization";
+      if (/四面体[^。]{0,8}(?:塌陷|崩塌|消除|脱)|塌陷|重新形成[^。]{0,4}(?:C\s*=\s*O|羰基)|脱水[^。]{0,8}(?:羰基|酯)|离去[^。]{0,6}(?:水|醇|氯离子)[^。]{0,10}羰基/i.test(t)) return "tetrahedral_collapse";
+      if (/烯烃[^。]{0,8}(?:质子化|进攻|加成)|C\s*=\s*C[^。]{0,10}(?:H|质子|Br)|亲电加成|质子化[^。]{0,6}(?:烯|双键)|加成[^。]{0,6}(?:HBr|HCl|HI|Br2|Cl2)/i.test(t)) return "electrophilic_addition";
+      if (/(?:碳正离子|正离子)[^。]{0,10}(?:旁|β|相邻)[^。]{0,10}(?:氢|质子)|E1[^。]{0,10}(?:去质子|消除)|去质子[^。]{0,10}(?:烯烃|双键)/i.test(t)) return "e1_deprotonation";
+      if (/进攻[^。]{0,8}(?:羰基|醛|酮|酯|酰氯|腈|亚胺)|亲核加成|加成到[^。]{0,4}羰基|羰基[^。]{0,8}(?:被进攻|加成)/i.test(t)) return "carbonyl_addition";
+      if (/捕获|进攻[^。]{0,6}碳正离子|碳正离子[^。]{0,8}(?:被|与)[^。]{0,8}(?:水|醇|卤|进攻)/i.test(t)) return "nucleophilic_capture";
+      if (/夺|去质子|脱质子|质子转移|质子化|酸碱|拔氢|摘下|proton/i.test(t)) return "proton_transfer";
+      if (/配位|coordination/i.test(t)) return "coordination";
+      return null;
+    }
+    var LOCKED_STEP_TYPES = { proton_transfer: 1, enolate_formation: 1, sn2: 1,
+      sn1_ionization: 1, nucleophilic_capture: 1, carbonyl_addition: 1,
+      tetrahedral_collapse: 1, e2: 1, e1_deprotonation: 1,
+      electrophilic_addition: 1, lewis_acid_activation: 1, aromatic_attack: 1,
+      rearomatization: 1, rearrangement: 1, diels_alder: 1,
+      radical_homolysis: 1, radical_abstraction: 1, radical_addition: 1,
+      coordination: 1 };
+    /* 文字里点名了、结构表里却没画的常用试剂（AI 漏填 species 时兜底；
+       已经在池里的来历不会重复进池，脱水这类话也不误认成加了水） */
+    function lockedReagentsFromText(text) {
+      var t = String(text || ""), out = [];
+      [[/t\s*-?\s*BuO|叔丁氧/i, "TBUO"], [/AlCl3|三氯化铝/i, "ALCL3"],
+       [/FeBr3|三溴化铁/i, "FEBR3"], [/BF3|三氟化硼/i, "BF3"],
+       [/LiAlH4|NaBH4|NaH|氢负离子/i, "HYDRIDE"], [/H3O|水合氢/i, "H3O"],
+       [/NaOH|KOH|氢氧根/i, "OH"], [/H2SO4|浓硫酸/i, "H2SO4"],
+       [/HNO3|硝酸/i, "HNO3"], [/SO3|三氧化硫/i, "SO3"],
+       [/(?:^|[^A-Za-z])Br2(?![A-Za-z])|液溴/i, "BR2"],
+       [/(?:^|[^A-Za-z])Cl2(?![A-Za-z])|氯气/i, "CL2"],
+       [/HBr|溴化氢/i, "HBR"], [/HCl|氯化氢/i, "HCL"],
+       [/H2O|水进攻|水捕获|水解|加水/i, "H2O"], [/甲醇|MeOH/i, "MEOH"],
+       [/乙醇|EtOH/i, "ETOH"], [/氰根|NaCN|KCN/i, "CYANIDE"],
+       [/吡啶/i, "PYRIDINE"], [/三乙胺|Et3N/i, "ET3N"],
+       [/乙酰氯/i, "ACETYL_CL"], [/苯甲酰氯/i, "BENZOYL_CL"]]
+      .forEach(function (pair) { if (pair[0].test(t)) out.push(pair[1]); });
+      return out;
+    }
+    /* 程序认得的小分子和离子直接给名字，名字也不靠 AI 编号对片段 */
+    var lockedKnownLabels = null;
+    function knownGraphLabel(g) {
+      if (!lockedKnownLabels) {
+        lockedKnownLabels = {};
+        LOCKED_REAGENTS.concat([
+          ["CLM", "氯离子", "[Cl-]"], ["BRM", "溴离子", "[Br-]"],
+          ["IM", "碘离子", "[I-]"], ["FM", "氟离子", "[F-]"],
+          ["ALCL4", "四氯铝酸根", "Cl[Al-](Cl)(Cl)Cl"],
+          ["FEBR4", "四溴铁酸根", "Br[Fe-](Br)(Br)Br"],
+          ["HP", "质子", "[H+]"], ["HSO4", "硫酸氢根", "O[S](=O)(=O)[O-]"]
+        ]).forEach(function (r) {
+          var fp = smilesIdentity(r[2]);
+          if (fp && !lockedKnownLabels[fp]) lockedKnownLabels[fp] = r[1];
+        });
+      }
+      return lockedKnownLabels[identityFingerprint(graphToStruct(g))] || "";
+    }
+    function lockedTemplateArrows(env, type) {
+      var pool = env.pool, text = env.text || "", candidates = [];
+      function hint(g) {
+        return g.atoms.some(function (a) { return env.hints[atomOriginId(a.id)]; }) ? 45 : 0;
+      }
+      function add(arrows, score, flow, label, lookahead) {
+        if (arrows && arrows.length && arrows.every(Boolean)) {
+          candidates.push({ arrows: arrows, score: score || 0, flow: flow || "",
+            label: label || "", lookahead: lookahead || null });
+        }
+      }
+      function entries() {
+        var out = [];
+        pool.forEach(function (g) { g.atoms.forEach(function (a) { out.push({ g: g, a: a }); }); });
+        return out;
+      }
+      function isCarbonyl(g, a) {
+        return a.el === "C" && graphNbrs(g, a.id).some(function (e) {
+          return e.order >= 2 && e.atom.el === "O";
+        });
+      }
+      function inUnsaturatedRing(g, a) {
+        return graphRings(g).some(function (ring) {
+          return ring.indexOf(a.id) >= 0 && g.bonds.some(function (b) {
+            return b.order >= 2 && ring.indexOf(b.a) >= 0 && ring.indexOf(b.b) >= 0;
+          });
+        });
+      }
+      function cationScore(g, a) {
+        var n = graphNbrs(g, a.id);
+        var carbons = n.filter(function (e) { return e.atom.el === "C"; }).length;
+        var s = carbons * 34;
+        if (n.some(function (e) {
+          return e.atom.el === "C" && graphNbrs(g, e.atom.id).some(function (f) {
+            return f.order >= 2 && f.atom.id !== a.id;
+          });
+        })) s += 55;
+        if (n.some(function (e) { return e.atom.el === "O" || e.atom.el === "N"; })) s += 30;
+        return s;
+      }
+      /* 亲核试剂：酰胺氮、吡咯 NH、羰基氧的孤对都锁着，排不上号 */
+      function nucleophileScore(g, a) {
+        if (a.charge > 0) return 0;
+        var n = graphNbrs(g, a.id);
+        if (a.el === "H") return a.charge < 0 ? 125 : 0;
+        if (isHalogenEl(a.el)) return a.charge < 0 ? 92 : 0;
+        if (a.el === "C") return a.charge < 0 ? 118 : 0;
+        if (a.el === "N") {
+          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 0;
+          if (a.charge < 0) return 128;
+          if (graphProtonCount(g, a) > 0 && inUnsaturatedRing(g, a)) return 22;
+          if (n.some(function (e) { return e.order >= 2; })) return 58;
+          return 90;
+        }
+        if (a.el === "O") {
+          if (a.charge < 0) {
+            return n.some(function (e) { return isCarbonyl(g, e.atom); }) ? 76 : 122;
+          }
+          if (n.some(function (e) { return e.order >= 2; })) return 16;
+          return graphProtonCount(g, a) > 0 ? 74 : 52;
+        }
+        if (a.el === "S") return a.charge < 0 ? 118 : 82;
+        if (a.el === "P") return 80;
+        return 0;
+      }
+      /* 碱：恢复芳香性时 AlCl4- 的 Cl 最高（傅-克就是它夺氢、放出
+         AlCl3），池里躺着的游离 Cl- 和上一步的叔丁醇抢不走 */
+      function baseScore(g, a, rearom) {
+        if (a.charge > 0) return 0;
+        var n = graphNbrs(g, a.id);
+        if (isHalogenEl(a.el)) {
+          if (n.some(function (e) { return ["Al", "B", "Fe"].indexOf(e.atom.el) >= 0; })) {
+            return rearom ? 155 : 58;
+          }
+          return a.charge < 0 ? (rearom ? 72 : 36) : 0;
+        }
+        if (a.el === "H") return a.charge < 0 ? 132 : 0;
+        if (a.el === "C") return a.charge < 0 ? 120 : 0;
+        if (a.el === "N") {
+          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 12;
+          if (a.charge < 0) return 132;
+          if (graphProtonCount(g, a) > 0 && inUnsaturatedRing(g, a)) return 20;
+          return 92;
+        }
+        if (a.el === "O") {
+          if (a.charge < 0) {
+            return n.some(function (e) { return isCarbonyl(g, e.atom); }) ? 96 : 132;
+          }
+          if (n.some(function (e) { return e.order >= 2; })) {
+            return /羰基/.test(text) ? 92 : 50;
+          }
+          return graphProtonCount(g, a) > 0 ? 70 : 40;
+        }
+        if (a.el === "S") return a.charge < 0 ? 100 : 60;
+        return 0;
+      }
+      function acidScore(g, a) {
+        if (!graphHydrogenId(g, a) || a.charge < 0) return 0;
+        var n = graphNbrs(g, a.id);
+        if (a.charge > 0) return a.el === "C" ? 0 : 138;
+        if (isHalogenEl(a.el)) return 132;
+        if (a.el === "O") {
+          if (n.some(function (e) { return isCarbonyl(g, e.atom) || e.atom.el === "S" || e.atom.el === "P"; })) return 126;
+          if (n.some(function (e) { return e.atom.el === "C" && inUnsaturatedRing(g, e.atom); })) return 106;
+          return 80;
+        }
+        if (a.el === "N") {
+          if (inUnsaturatedRing(g, a)) return 114;
+          if (n.some(function (e) { return isCarbonyl(g, e.atom) || e.atom.el === "S"; })) return 98;
+          return 58;
+        }
+        if (a.el === "S") return 102;
+        if (a.el === "C") {
+          if (n.some(function (e) { return e.order >= 3; })) return 92;
+          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 74;
+          return 14;
+        }
+        return 0;
+      }
+      /* 碳上能断的离去键：卤素、质子化的水/胺、对甲苯磺酸酯、环氧 */
+      function leavingBonds(g, c) {
+        var out = [];
+        graphNbrs(g, c.id).forEach(function (e) {
+          if (e.order > 1) return;
+          var a = e.atom, s = 0;
+          if (isHalogenEl(a.el)) s = { I: 118, Br: 112, Cl: 102, F: 34 }[a.el];
+          else if (a.charge > 0 && (a.el === "O" || a.el === "N" || a.el === "S")) s = 112;
+          else if (a.el === "O" && graphNbrs(g, a.id).some(function (f) { return f.atom.el === "S"; })) s = 110;
+          else if (a.el === "O" && graphRings(g).some(function (r) {
+            return r.length === 3 && r.indexOf(c.id) >= 0 && r.indexOf(a.id) >= 0;
+          })) s = 88;
+          if (s) out.push({ atom: a, bond: e.bond, score: s });
+        });
+        return out;
+      }
+      function saturatedCarbon(g, a) {
+        return a.el === "C" && !a.charge && graphNbrs(g, a.id).every(function (e) {
+          return e.order <= 1;
+        });
+      }
+      /* 分子内进攻只认能关出三到七元环的，五六元环最高分 */
+      function approachScore(g, fromId, toId) {
+        if (!g) return 22;
+        var size = graphDistance(g, fromId, toId) + 1;
+        if (size < 3 || size > 7) return -999;
+        return size === 5 || size === 6 ? 78 : 18;
+      }
+      if (type === "proton_transfer" || type === "enolate_formation" ||
+          type === "e1_deprotonation") {
+        pool.forEach(function (bg) {
+          bg.atoms.forEach(function (base) {
+            var bs = baseScore(bg, base, false);
+            if (bs < 40) return;
+            pool.forEach(function (ag) {
+              if (ag === bg) return;
+              ag.atoms.forEach(function (host) {
+                var h = graphHydrogenId(ag, host);
+                if (!h) return;
+                var score = bs + hint(bg) + hint(ag);
+                if (type === "enolate_formation") {
+                  if (host.el !== "C" || !saturatedCarbon(ag, host)) return;
+                  var carb = graphNbrs(ag, host.id).filter(function (e) {
+                    return isCarbonyl(ag, e.atom);
+                  })[0];
+                  if (!carb) return;
+                  var oxy = graphNbrs(ag, carb.atom.id).filter(function (e) {
+                    return e.order >= 2 && e.atom.el === "O";
+                  })[0];
+                  add([loneArrowTo(base.id, h),
+                    bondArrowToBond(host.id, h, host.id, carb.atom.id),
+                    bondArrowTo(carb.atom.id, oxy.atom.id, oxy.atom.id)],
+                    score + 80,
+                    "碱的孤对夺 α-H，C–H 电子对形成 C=C，C=O 的 π 电子对移到氧上，生成烯醇负离子。");
+                  return;
+                }
+                if (type === "e1_deprotonation") {
+                  if (host.el !== "C") return;
+                  var cat = graphNbrs(ag, host.id).filter(function (e) {
+                    return e.atom.el === "C" && e.atom.charge > 0;
+                  })[0];
+                  if (!cat) return;
+                  add([loneArrowTo(base.id, h),
+                    bondArrowToBond(host.id, h, host.id, cat.atom.id)],
+                    score + cationScore(ag, host),
+                    "碱的孤对夺碳正离子相邻碳上的氢，C–H 电子对形成 C=C 双键。");
+                  return;
+                }
+                var as = acidScore(ag, host);
+                if (as < 50) return;
+                score += as;
+                if (/N\s*[-–—]\s*H|氮上的氢|吡咯[^。]{0,6}氢/.test(text) && host.el === "N") score += 65;
+                if (/O\s*[-–—]\s*H|氧上的氢|羟基氢/.test(text) && host.el === "O") score += 65;
+                if (/羰基氧[^。]{0,6}质子化|质子化[^。]{0,6}羰基/.test(text) &&
+                    base.el === "O" && graphNbrs(bg, base.id).some(function (e) { return e.order >= 2; })) score += 75;
+                add([loneArrowTo(base.id, h), bondArrowTo(host.id, h, host.id)], score,
+                  "碱的孤对电子夺走 " + host.el + " 上的氢，" + host.el +
+                  "–H 键的电子对回到 " + host.el + " 上。");
+              });
+            });
+          });
+        });
+      } else if (type === "sn2" || type === "nucleophilic_capture") {
+        entries().forEach(function (nu) {
+          var ns = nucleophileScore(nu.g, nu.a);
+          if (ns < 54) return;
+          pool.forEach(function (g) {
+            g.atoms.forEach(function (c) {
+              if (type === "nucleophilic_capture") {
+                if (c.el !== "C" || c.charge <= 0 || c.id === nu.a.id) return;
+                var cap = nu.g === g ? approachScore(g, nu.a.id, c.id) : 22;
+                if (cap < -100) return;
+                add([loneArrowTo(nu.a.id, c.id)],
+                  ns + cap + hint(nu.g) + hint(g) - (isCarbonyl(g, c) ? 35 : 0),
+                  "亲核试剂的孤对电子进攻碳正离子，形成新键。");
+                return;
+              }
+              if (!saturatedCarbon(g, c) || c.id === nu.a.id) return;
+              var carbons = graphNbrs(g, c.id).filter(function (e) { return e.atom.el === "C"; }).length;
+              if (carbons >= 3) return;
+              leavingBonds(g, c).forEach(function (lg) {
+                if (lg.atom.id === nu.a.id) return;
+                var near = nu.g === g ? approachScore(g, nu.a.id, c.id) : 22;
+                if (near < -100) return;
+                add([loneArrowTo(nu.a.id, c.id), bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
+                  ns + lg.score + near + hint(nu.g) + hint(g) +
+                    (carbons <= 1 ? 52 : 18) +
+                    (graphNbrs(g, c.id).some(function (e) {
+                      return e.atom.el === "C" && graphNbrs(g, e.atom.id).some(function (f) {
+                        return f.order >= 2 && f.atom.id !== c.id;
+                      });
+                    }) ? 32 : 0),
+                  "亲核试剂的孤对电子从背面进攻连离去基团的碳，C–" + lg.atom.el +
+                    " 键的电子对跟离去基团走，成键与断键同时发生。");
+              });
+            });
+          });
+        });
+      } else if (type === "sn1_ionization") {
+        pool.forEach(function (g) {
+          g.atoms.forEach(function (c) {
+            if (!saturatedCarbon(g, c)) return;
+            leavingBonds(g, c).forEach(function (lg) {
+              add([bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
+                lg.score + cationScore(g, c) + hint(g),
+                "C–" + lg.atom.el + " 键的电子对跟离去基团走，生成碳正离子。");
+            });
+          });
+        });
+      } else if (type === "carbonyl_addition") {
+        function carbonylTargets(g) {
+          var out = [];
+          g.atoms.forEach(function (c) {
+            if (c.el !== "C") return;
+            graphNbrs(g, c.id).forEach(function (e) {
+              if (e.order < 2 || ["O", "N", "S"].indexOf(e.atom.el) < 0) return;
+              var n = graphNbrs(g, c.id), s = 96;
+              if (e.atom.charge > 0) s = 155;
+              else if (n.some(function (f) { return isHalogenEl(f.atom.el); })) s = 132;
+              else if (graphProtonCount(g, c) > 0 && e.atom.el === "O") s = 118;
+              else if (n.some(function (f) { return f.atom.el === "N" && f.order <= 1; })) s = 58;
+              else if (n.some(function (f) { return f.atom.el === "O" && f.order <= 1; })) s = 84;
+              out.push({ c: c, hetero: e.atom, score: s });
+            });
+          });
+          return out;
+        }
+        entries().forEach(function (nu) {
+          var ns = nucleophileScore(nu.g, nu.a);
+          pool.forEach(function (g) {
+            carbonylTargets(g).forEach(function (t) {
+              if (ns >= 54 && nu.a.id !== t.c.id && nu.a.id !== t.hetero.id &&
+                  !(nu.g === g && graphBond(g, nu.a.id, t.c.id))) {
+                var near = nu.g === g ? approachScore(g, nu.a.id, t.c.id) : 22;
+                if (near > -100) {
+                  add([loneArrowTo(nu.a.id, t.c.id),
+                    bondArrowTo(t.c.id, t.hetero.id, t.hetero.id)],
+                    ns + t.score + near + hint(nu.g) + hint(g),
+                    "亲核试剂的孤对电子进攻羰基碳，C=O 的 π 电子对移到氧上，生成四面体中间体。");
+                }
+              }
+            });
+          });
+        });
+        /* 烯醇负离子用 α 碳进攻：C=C 出手的同时 O- 恢复 C=O */
+        pool.forEach(function (eg) {
+          eg.atoms.forEach(function (oxy) {
+            if (oxy.el !== "O" || oxy.charge >= 0) return;
+            graphNbrs(eg, oxy.id).forEach(function (e) {
+              if (e.order > 1 || e.atom.el !== "C") return;
+              graphNbrs(eg, e.atom.id).filter(function (f) {
+                return f.order >= 2 && f.atom.el === "C";
+              }).forEach(function (alpha) {
+                pool.forEach(function (g) {
+                  if (g === eg) return;
+                  carbonylTargets(g).forEach(function (t) {
+                    add([bondArrowToBond(alpha.atom.id, e.atom.id, alpha.atom.id, t.c.id),
+                      loneArrowToBond(oxy.id, oxy.id, e.atom.id),
+                      bondArrowTo(t.c.id, t.hetero.id, t.hetero.id)],
+                      210 + t.score + hint(eg) + hint(g),
+                      "烯醇负离子 α 碳的 C=C 电子对进攻羰基碳，氧负离子孤对恢复 C=O，被进攻羰基的 π 电子对移到氧上。");
+                  });
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "tetrahedral_collapse") {
+        pool.forEach(function (g) {
+          g.atoms.forEach(function (c) {
+            if (!saturatedCarbon(g, c)) return;
+            var heteros = graphNbrs(g, c.id).filter(function (e) {
+              return ["O", "N", "S", "Cl", "Br"].indexOf(e.atom.el) >= 0;
+            });
+            if (heteros.length < 2) return;
+            heteros.forEach(function (donor) {
+              var d = donor.atom;
+              if (d.el !== "O" && d.el !== "N") return;
+              var ds = d.charge < 0 ? 135 : d.charge > 0 ? 0 : 82;
+              if (!ds) return;
+              heteros.forEach(function (lg) {
+                if (lg.atom.id === d.id) return;
+                var ls = lg.atom.charge > 0 ? 135 : isHalogenEl(lg.atom.el) ? 118 :
+                  lg.atom.el === "O" ? 82 : 58;
+                add([loneArrowToBond(d.id, d.id, c.id),
+                  bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
+                  ds + ls + hint(g),
+                  "四面体中间体里 " + d.el + " 的孤对电子重新形成 C=" + d.el +
+                    "，C–" + lg.atom.el + " 键的电子对跟离去基团走。");
+              });
+            });
+          });
+        });
+      } else if (type === "e2") {
+        entries().forEach(function (b) {
+          var bs = baseScore(b.g, b.a, false);
+          if (bs < 66) return;
+          pool.forEach(function (g) {
+            if (g === b.g) return;
+            g.atoms.forEach(function (host) {
+              var h = host.el === "C" && graphHydrogenId(g, host);
+              if (!h || !saturatedCarbon(g, host)) return;
+              graphNbrs(g, host.id).filter(function (e) {
+                return e.atom.el === "C" && saturatedCarbon(g, e.atom);
+              }).forEach(function (e) {
+                leavingBonds(g, e.atom).forEach(function (lg) {
+                  var substituted = graphNbrs(g, host.id).concat(graphNbrs(g, e.atom.id))
+                    .filter(function (f) { return f.atom.el === "C"; }).length;
+                  var bulky = b.a.el === "O" && graphNbrs(b.g, b.a.id).some(function (f) {
+                    return graphNbrs(b.g, f.atom.id).filter(function (x) {
+                      return x.atom.el === "C";
+                    }).length >= 3;
+                  });
+                  add([loneArrowTo(b.a.id, h),
+                    bondArrowToBond(host.id, h, host.id, e.atom.id),
+                    bondArrowTo(e.atom.id, lg.atom.id, lg.atom.id)],
+                    bs + lg.score + hint(b.g) + hint(g) +
+                      (bulky ? (6 - substituted) * 9 : substituted * 9),
+                    "碱夺 β-H，C–H 电子对形成 C=C，C–" + lg.atom.el +
+                      " 键的电子对跟离去基团走，三支箭头同时发生。");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "electrophilic_addition") {
+        pool.forEach(function (g) {
+          g.bonds.filter(function (b) {
+            var x = graphAtom(g, b.a), y = graphAtom(g, b.b);
+            if (b.order < 2 || x.el !== "C" || y.el !== "C") return false;
+            /* 芳香环里的双键不做普通亲电加成；环己烯那一根可以 */
+            return graphRings(g).every(function (r) {
+              return r.indexOf(b.a) < 0 || r.indexOf(b.b) < 0 ||
+                g.bonds.filter(function (f) {
+                  return f.order >= 2 && r.indexOf(f.a) >= 0 && r.indexOf(f.b) >= 0;
+                }).length < 2;
+            });
+          }).forEach(function (b) {
+            [b.a, b.b].forEach(function (siteId) {
+              var other = graphAtom(g, siteId === b.a ? b.b : b.a);
+              pool.forEach(function (eg) {
+                if (eg === g) return;
+                eg.atoms.forEach(function (a) {
+                  var h = (isHalogenEl(a.el) || a.charge > 0) && graphHydrogenId(eg, a);
+                  if (h && a.el !== "C") {
+                    add([bondArrowToBond(b.a, b.b, siteId, h), bondArrowTo(a.id, h, a.id)],
+                      150 + cationScore(g, other) + hint(g) + hint(eg),
+                      "C=C 的 π 电子对夺走质子，H–" + a.el +
+                        " 键的电子对回到 " + a.el + "，正电荷留在较稳定的碳上。");
+                  }
+                  if (isHalogenEl(a.el)) {
+                    graphNbrs(eg, a.id).filter(function (e) {
+                      return isHalogenEl(e.atom.el);
+                    }).forEach(function (e) {
+                      add([bondArrowToBond(b.a, b.b, siteId, a.id),
+                        bondArrowTo(a.id, e.atom.id, e.atom.id)],
+                        145 + cationScore(g, other) + hint(g) + hint(eg),
+                        "C=C 的 π 电子对进攻 " + a.el + "，" + a.el + "–" + e.atom.el +
+                          " 键的电子对跟另一个卤素走。");
+                    });
+                  }
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "lewis_acid_activation" || type === "coordination") {
+        entries().forEach(function (m) {
+          if (["Al", "Fe", "B"].indexOf(m.a.el) < 0 || m.a.charge) return;
+          pool.forEach(function (g) {
+            if (g === m.g) return;
+            g.atoms.forEach(function (a) {
+              if (type === "lewis_acid_activation" && isHalogenEl(a.el)) {
+                graphNbrs(g, a.id).forEach(function (e) {
+                  var s = isCarbonyl(g, e.atom) ? 230 :
+                    e.atom.el === "C" ? 150 + cationScore(g, e.atom) :
+                    isHalogenEl(e.atom.el) ? 190 : 0;
+                  if (!s) return;
+                  add([loneArrowTo(a.id, m.a.id), bondArrowTo(e.atom.id, a.id, a.id)],
+                    s + hint(g) + hint(m.g),
+                    isCarbonyl(g, e.atom)
+                      ? "酰氯的 Cl 孤对配位到 " + m.a.el + "，C–Cl 键的电子对跟 Cl 走，生成酰基正离子和四氯铝酸根。"
+                      : a.el + " 的孤对配位到 " + m.a.el + "，旧键的电子对跟 " + a.el + " 走，生成亲电体。");
+                });
+              }
+              if ((a.el === "O" || a.el === "N") && !a.charge) {
+                add([loneArrowTo(a.id, m.a.id)],
+                  (graphNbrs(g, a.id).some(function (e) { return e.order >= 2; }) ? 105 : 70) +
+                    hint(g) + hint(m.g),
+                  a.el + " 的孤对电子配位到 " + m.a.el + "。");
+              }
+            });
+          });
+        });
+      } else if (type === "aromatic_attack") {
+        /* 亲电体只认真的亲电体：酰基正离子、碳正离子、硝酰正离子、
+           SO3、卤素单质；中性酰氯不算（那是还没被 AlCl3 活化） */
+        var electrophiles = [];
+        entries().forEach(function (e) {
+          var g = e.g, a = e.a, n = graphNbrs(g, a.id);
+          if (a.el === "C" && a.charge > 0) {
+            electrophiles.push({ g: g, a: a, extra: [],
+              score: isCarbonyl(g, a) ? 165 : 135 });
+          } else if (a.el === "N" && a.charge > 0 &&
+              n.some(function (f) { return f.atom.el === "O"; })) {
+            var no = n.filter(function (f) { return f.order >= 2 && f.atom.el === "O"; })[0];
+            electrophiles.push({ g: g, a: a, score: 155,
+              extra: no ? [bondArrowTo(a.id, no.atom.id, no.atom.id)] : [] });
+          } else if (a.el === "S" && n.filter(function (f) {
+              return f.order >= 2 && f.atom.el === "O";
+            }).length >= 2) {
+            var so = n.filter(function (f) { return f.order >= 2 && f.atom.el === "O"; })[0];
+            electrophiles.push({ g: g, a: a, score: 135,
+              extra: [bondArrowTo(a.id, so.atom.id, so.atom.id)] });
+          } else if (isHalogenEl(a.el) && a.charge > 0) {
+            electrophiles.push({ g: g, a: a, extra: [], score: 155 });
+          } else if (isHalogenEl(a.el)) {
+            n.filter(function (f) { return isHalogenEl(f.atom.el); }).forEach(function (f) {
+              electrophiles.push({ g: g, a: a, score: 122,
+                extra: [bondArrowTo(a.id, f.atom.id, f.atom.id)] });
+            });
+          }
+        });
+        function siteScore(g, ring, site) {
+          var s = 0;
+          if (graphNbrs(g, site.id).some(function (e) {
+            return ring.indexOf(e.atom.id) >= 0 && ["N", "O", "S"].indexOf(e.atom.el) >= 0;
+          })) s += 82;
+          ring.forEach(function (id) {
+            if (id === site.id) return;
+            var dist = graphDistance(g, site.id, id);
+            graphNbrs(g, id).filter(function (e) {
+              return ring.indexOf(e.atom.id) < 0 && e.atom.el !== "H";
+            }).forEach(function (e) {
+              var a = e.atom, kind = 0;
+              if (a.charge > 0 || a.el === "S" || isCarbonyl(g, a) ||
+                  (a.el === "C" && graphNbrs(g, a.id).some(function (f) { return f.order >= 3; }))) kind = -1;
+              else if (a.el === "O" || a.el === "N") kind = 2;
+              else if (isHalogenEl(a.el) || a.el === "C") kind = 1;
+              if (kind > 0) s += (dist === 1 || dist === 3 ? 26 : -18) * kind;
+              if (kind < 0) s += dist === 2 ? 34 : -30;
+            });
+          });
+          return s;
+        }
+        pool.forEach(function (g) {
+          graphRings(g).forEach(function (ring) {
+            if (ring.length < 5 || ring.length > 6) return;
+            var ringBonds = g.bonds.filter(function (b) {
+              return ring.indexOf(b.a) >= 0 && ring.indexOf(b.b) >= 0;
+            });
+            if (ringBonds.filter(function (b) { return b.order >= 2; }).length < 2) return;
+            /* 芳香环的每个原子都是 sp2（或吡咯氮那种供孤对的杂原子），
+               环己二烯的 CH2 在这里就被挡住 */
+            if (!ring.every(function (id) {
+              var a = graphAtom(g, id);
+              return a.el !== "C" || graphNbrs(g, id).some(function (e) { return e.order >= 2; });
+            })) return;
+            ringBonds.filter(function (b) {
+              return b.order >= 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C";
+            }).forEach(function (b) {
+              [b.a, b.b].forEach(function (siteId) {
+                var site = graphAtom(g, siteId);
+                var otherId = siteId === b.a ? b.b : b.a;
+                if (site.charge || !graphHydrogenId(g, site)) return;
+                electrophiles.forEach(function (e) {
+                  if (e.g === g) return;
+                  add([bondArrowToBond(b.a, b.b, siteId, e.a.id)].concat(e.extra),
+                    e.score + siteScore(g, ring, site) + hint(g) + hint(e.g),
+                    "环内 C=C 双键的 π 电子对进攻亲电" +
+                      (e.a.el === "C" ? "碳" : "原子 " + e.a.el) +
+                      "，形成新键；这根双键同时降为单键，被进攻的环碳变 sp3 并保留它原来的氢，正电荷留在环上，生成 σ 络合物。",
+                    "σ 络合物",
+                    /* 给定产物是答案钥匙：把这个 σ 络合物在心里去一次
+                       质子，对得上给定产物的位点就是题目要的位点 */
+                    function (sim) {
+                      var h = siteId + "H";
+                      var sigma = sim.right.filter(function (f) { return graphAtom(f, siteId); })[0];
+                      if (!sigma) return 0;
+                      var host = graphAtom(sigma, siteId);
+                      h = graphHydrogenId(sigma, host) || h;
+                      var back = simulateLockedArrows(sim.right,
+                        [bondArrowToBond(siteId, h, siteId, otherId)]);
+                      return !back.issues.length && back.right.some(function (f) {
+                        return env.givenFps[identityFingerprint(graphToStruct(f))];
+                      }) ? 1200 : 0;
+                    });
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "rearomatization") {
+        pool.forEach(function (g) {
+          graphRings(g).forEach(function (ring) {
+            var ringBonds = g.bonds.filter(function (b) {
+              return ring.indexOf(b.a) >= 0 && ring.indexOf(b.b) >= 0;
+            });
+            if (!ringBonds.some(function (b) { return b.order >= 2; })) return;
+            ring.forEach(function (siteId) {
+              var site = graphAtom(g, siteId);
+              var h = site.el === "C" && !site.charge && graphHydrogenId(g, site);
+              if (!h) return;
+              if (ringBonds.some(function (b) {
+                return b.order >= 2 && (b.a === siteId || b.b === siteId);
+              })) return;
+              var outside = graphNbrs(g, siteId).filter(function (e) {
+                return e.atom.el !== "H" && ring.indexOf(e.atom.id) < 0;
+              });
+              if (!outside.length) return;
+              var positive = ring.some(function (id) { return graphAtom(g, id).charge > 0; });
+              graphNbrs(g, siteId).filter(function (e) {
+                return ring.indexOf(e.atom.id) >= 0;
+              }).forEach(function (adj) {
+                entries().forEach(function (b) {
+                  if (b.g === g) return;
+                  var bs = baseScore(b.g, b.a, true);
+                  if (bs < 50) return;
+                  var arrows = [loneArrowTo(b.a.id, h),
+                    bondArrowToBond(siteId, h, siteId, adj.atom.id)];
+                  var metal = graphNbrs(b.g, b.a.id).filter(function (e) {
+                    return ["Al", "B", "Fe"].indexOf(e.atom.el) >= 0;
+                  })[0];
+                  if (metal) arrows.push(bondArrowTo(metal.atom.id, b.a.id, b.a.id));
+                  add(arrows, bs + hint(g) + hint(b.g) + (positive ? 70 : 0) +
+                      (adj.atom.charge > 0 ? 65 : 0) +
+                      (outside.some(function (e) { return isCarbonyl(g, e.atom); }) ? 25 : 0),
+                    metal
+                      ? (metal.atom.el === "Al" ? "四氯铝酸根" : "路易斯酸络离子") +
+                        "的一个 " + b.a.el + " 孤对夺走 σ 络合物 sp3 环碳上的氢，C–H 电子对回到环内形成双键、恢复芳香性，" +
+                        metal.atom.el + "–" + b.a.el + " 键的电子对跟 " + b.a.el +
+                        " 走，重新放出路易斯酸。"
+                      : "碱的孤对夺走 σ 络合物 sp3 环碳上的氢，C–H 电子对回到环内形成双键，恢复芳香性。");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "rearrangement") {
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) { return a.el === "C" && a.charge > 0; })
+          .forEach(function (cat) {
+            graphNbrs(g, cat.id).filter(function (e) { return e.atom.el === "C"; })
+            .forEach(function (e) {
+              var host = e.atom, h = graphHydrogenId(g, host);
+              if (h) {
+                add([bondArrowToBond(host.id, h, h, cat.id)],
+                  150 + cationScore(g, host) + hint(g) +
+                    (/氢迁移|hydride/i.test(text) ? 70 : 0),
+                  "相邻碳的 C–H 键电子对带着氢迁移到碳正离子上，正电荷移到更稳定的碳上。");
+              }
+              graphNbrs(g, host.id).filter(function (f) {
+                return f.atom.el === "C" && f.atom.id !== cat.id && f.order <= 1;
+              }).forEach(function (f) {
+                add([bondArrowToBond(host.id, f.atom.id, f.atom.id, cat.id)],
+                  135 + cationScore(g, host) + hint(g) +
+                    (/甲基|烷基|扩环|methyl|alkyl/i.test(text) ? 70 : 0),
+                  "相邻碳的 C–C 键电子对带着烷基迁移到碳正离子上，正电荷移到更稳定的碳上。");
+              });
+            });
+          });
+        });
+      } else if (type === "diels_alder") {
+        pool.forEach(function (g) {
+          var pis = g.bonds.filter(function (b) {
+            return b.order >= 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C";
+          });
+          pis.forEach(function (p) {
+            pis.forEach(function (q) {
+              if (p === q) return;
+              [p.a, p.b].forEach(function (x) {
+                [q.a, q.b].forEach(function (y) {
+                  var mid = graphBond(g, x, y);
+                  if (!mid || mid.order > 1) return;
+                  var t1 = p.a === x ? p.b : p.a, t2 = q.a === y ? q.b : q.a;
+                  if ([p.a, p.b, q.a, q.b].filter(function (id, i, arr) {
+                    return arr.indexOf(id) === i;
+                  }).length !== 4) return;
+                  pool.forEach(function (pg) {
+                    if (pg === g) return;
+                    pg.bonds.filter(function (b) {
+                      return b.order >= 2 && graphAtom(pg, b.a).el === "C" &&
+                        graphAtom(pg, b.b).el === "C";
+                    }).forEach(function (phile) {
+                      [[phile.a, phile.b], [phile.b, phile.a]].forEach(function (ends) {
+                        add([bondArrowToBond(p.a, p.b, t1, ends[0]),
+                          bondArrowToBond(phile.a, phile.b, ends[1], t2),
+                          bondArrowToBond(q.a, q.b, x, y)],
+                          220 + hint(g) + hint(pg),
+                          "共轭二烯的两根 π 键和亲双烯体的 π 键在一个环里同时移动，形成两根新 σ 键和中间的新双键。");
+                      });
+                    });
+                  });
+                });
+              });
+            });
+          });
+        });
+      } else if (type.indexOf("radical_") === 0) {
+        function radicalAtom(g, a) {
+          if (a.radical) return true;
+          if (a.charge) return false;
+          var sum = a.h + graphNbrs(g, a.id).reduce(function (t, e) { return t + e.order; }, 0);
+          return (a.el === "C" && sum === 3) ||
+            (isHalogenEl(a.el) && !graphNbrs(g, a.id).length) ||
+            (a.el === "O" && sum === 1);
+        }
+        function halfFromAtom(from, to) {
+          return { lone: null, fromAtom: lockedAtomRef(from), fromBond: null,
+            toAtom: lockedAtomRef(to), toBond: null, electrons: 1 };
+        }
+        if (type === "radical_homolysis") {
+          pool.forEach(function (g) {
+            g.bonds.forEach(function (b) {
+              var x = graphAtom(g, b.a), y = graphAtom(g, b.b);
+              var s = isHalogenEl(x.el) && isHalogenEl(y.el) ? 200 :
+                x.el === "O" && y.el === "O" ? 195 :
+                isHalogenEl(x.el) || isHalogenEl(y.el) ? 110 : 0;
+              if (s) add([bondArrowTo(b.a, b.b, b.a, 1), bondArrowTo(b.a, b.b, b.b, 1)],
+                s + hint(g), "这根键均裂，两支半箭头各带一个电子跟一个原子走。");
+            });
+          });
+        } else {
+          entries().forEach(function (r) {
+            if (!radicalAtom(r.g, r.a)) return;
+            pool.forEach(function (g) {
+              if (g === r.g) return;
+              if (type === "radical_addition") {
+                g.bonds.filter(function (b) {
+                  return b.order >= 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C";
+                }).forEach(function (b) {
+                  [b.a, b.b].forEach(function (site) {
+                    var other = graphAtom(g, site === b.a ? b.b : b.a);
+                    add([halfFromAtom(r.a.id, site), bondArrowTo(b.a, b.b, other.id, 1)],
+                      170 + cationScore(g, other) + hint(g) + hint(r.g),
+                      "自由基的单电子进攻 C=C，π 键的另一个电子留在较稳定的碳上。");
+                  });
+                });
+                return;
+              }
+              g.atoms.forEach(function (host) {
+                var h = host.el === "C" && graphHydrogenId(g, host);
+                if (h) {
+                  add([halfFromAtom(r.a.id, h), bondArrowTo(host.id, h, host.id, 1)],
+                    150 + cationScore(g, host) + hint(g) + hint(r.g),
+                    "自由基夺走一个氢原子，C–H 键的另一个电子留在碳上。");
+                }
+                if (isHalogenEl(host.el)) {
+                  graphNbrs(g, host.id).filter(function (e) {
+                    return isHalogenEl(e.atom.el);
+                  }).forEach(function (e) {
+                    add([halfFromAtom(r.a.id, host.id),
+                      bondArrowTo(host.id, e.atom.id, e.atom.id, 1)],
+                      175 + hint(g) + hint(r.g),
+                      "碳自由基夺走一个卤素原子，另一个卤素带单电子离开。");
+                  });
+                }
+              });
+            });
+          });
+        }
+      }
+      var best = null;
+      candidates.forEach(function (c) {
+        var sim = simulateLockedArrows(pool, c.arrows);
+        if (sim.issues.length) return;
+        var score = c.score;
+        var usedHints = {};
+        sim.left.forEach(function (g) {
+          g.atoms.forEach(function (a) {
+            if (env.hints[atomOriginId(a.id)]) usedHints[atomOriginId(a.id)] = 1;
+          });
+        });
+        score += Object.keys(usedHints).length * 70;
+        if (sim.right.some(function (f) {
+          return env.givenFps[identityFingerprint(graphToStruct(f))];
+        })) score += 650;
+        if (c.lookahead) score += c.lookahead(sim) || 0;
+        if (!best || score > best.score) {
+          best = { arrows: c.arrows, sim: sim, score: score, flow: c.flow,
+            label: c.label, type: type };
+        }
+      });
+      return best;
+    }
+    /* 执行 AI 的分步计划：结构池只放起始物和图上画了的试剂，给定
+       中间体和给定产物永远不进池（它们只是答案钥匙，上一版 Step 4
+       直接拿给定中间体 S2 当底物、和程序自己生成的那份打架，就是
+       这么乱的）。每步按步类型走基元步模板生成箭头，AI 报的原子
+       编号一概不看（旧格式的 arrows 只借结构来历当线索）；中间体
+       程序生成后回池。回 {data, issues, score}，issues 给重答用。 */
     function executeLockedAnswer(ai, ctx) {
-    var issues = [], score = 0;
-    function issue(message, weight) { issues.push(message); score += weight || 10;}
-    var roles = {}, labels = {};
-    (Array.isArray(ai.structure_roles)? ai.structure_roles: []).forEach(function (r) {
-    if (!r ||!r.id) return;
-    var id = String(r.id).toUpperCase();
-    roles[id] = String(r.role || "").toLowerCase();
-    if (r.label) labels[id] = String(r.label).trim();
-    });
-    var rawSteps = (Array.isArray(ai.arrow_steps)? ai.arrow_steps: []).slice(0, 8);
-    var parsedSteps = rawSteps.map(function (s) {
-    s = s && typeof s === "object"? s: {};
-    return { raw: s,
-    arrows: (Array.isArray(s.arrows)? s.arrows: []).map(lockedArrowOf).filter(Boolean)};
-    });
-    /* 被箭头点名的来历才进池；第二分子（H2O_2）按原试剂复制一份，
-    原子编号换新前缀，结构还是程序的那份 */
-    function originEntry(id) {
-    if (ctx.byId[id]) return ctx.byId[id];
-    var m = id.match(/^(.+)_(\d+)$/);
-    if (!m ||!ctx.byId[m[1]]) return null;
-    var base = ctx.byId[m[1]];
-    return { id: id, label: base.label, smiles: base.smiles,
-    graph: graphFromSmiles(id, base.smiles, base.label || id)};
-    }
-    var origins = [];
-    parsedSteps.forEach(function (s) {
-    s.arrows.forEach(function (a) {
-    lockedArrowRefs(a).forEach(function (r) {
-    if (origins.indexOf(r.origin) < 0) origins.push(r.origin);
-    });
-    });
-    });
-    var pool = [], initial = [];
-    ctx.structures.map(function (x) { return x.id;})
-    .concat(origins.filter(function (id) {
-    return!ctx.structures.some(function (x) { return x.id === id;});
-    }))
-    .forEach(function (id) {
-    if (origins.indexOf(id) < 0) return;
-    var entry = originEntry(id);
-    if (!entry) { issue("箭头引用了结构表里没有的 " + id); return;}
-    if (roles[id] === "product" || roles[id] === "given_intermediate") {
-    issue(id + " 你自己标的是" + (roles[id] === "product"? "给定产物": "给定中间体") +
-    "，箭头不许直接拿它当底物：从起始物一步步生成它；" +
-    "题目只问后面某一步、它确实是这一步的起始物时，把它的 role 改成 substrate", 5);
-    }
-    var g = cloneGraph(entry.graph);
-    g.label = labels[id] || entry.label || id;
-    pool.push(g);
-    initial.push(cloneGraph(g));
-    });
-    if (!parsedSteps.length) issue("没有给出 arrow_steps 箭头清单", 6);
-    var steps = [], stages = [], precursors = [], generated = [];
-    var stopped = false;
-    parsedSteps.forEach(function (s, si) {
-    var raw = s.raw;
-    var title = String(raw.label || raw.title || ("第 " + (si + 1) + " 步")).trim();
-    stages.push({ label: title,
-    description: String(raw.description || raw.note || "").trim(),
-    electron_flow: String(raw.electron_flow || "").trim()});
-    if (stopped) return;
-    if (!s.arrows.length) {
-    issue("第 " + (si + 1) + " 步「" + title + "」没有可用的弯箭头" +
-    "（原子编号要写如 S1.2、S1.2H、ALCL3.1）");
-    stopped = true;
-    return;
-    }
-    var stepIssues = [];
-    /* 箭头点名的氢先补成真原子：宿主氢数减一，氢带稳定编号进结构 */
-    s.arrows.forEach(function (a) {
-    lockedArrowRefs(a).forEach(function (r) {
-    if (!r.hydrogen) return;
-    if (pool.some(function (g) { return graphAtom(g, r.id);})) return;
-    var hostId = r.origin + "." + r.index, host = null, owner = null;
-    pool.forEach(function (g) {
-    var hit = graphAtom(g, hostId);
-    if (hit) { host = hit; owner = g;}
-    });
-    if (!host) { stepIssues.push("原子 " + hostId + " 不在当前结构池里"); return;}
-    if (host.h <= 0) {
-    stepIssues.push(hostId + " 上已经没有氢，箭头却引用 " + r.id);
-    return;
-    }
-    host.h -= 1;
-    owner.atoms.push({ id: r.id, el: "H", charge: 0, h: 0, radical: false});
-    owner.bonds.push({ a: hostId, b: r.id, order: 1});
-    });
-    });
-    var refIds = {};
-    s.arrows.forEach(function (a) {
-    lockedArrowRefs(a).forEach(function (r) { refIds[r.id] = r;});
-    });
-    Object.keys(refIds).forEach(function (id) {
-    if (!pool.some(function (g) { return graphAtom(g, id);})) {
-    stepIssues.push("原子 " + id + " 不在当前结构池里" +
-    "（只能引用锁定结构、程序试剂和前面步骤生成物上的原始编号）");
-    }
-    });
-    var participants = pool.filter(function (g) {
-    return g.atoms.some(function (a) { return refIds[a.id];});
-    }).sort(function (a, b) { return graphHeavyCount(b) - graphHeavyCount(a); });
-    if (stepIssues.length ||!participants.length) {
-    stepIssues.forEach(function (m) { issue("第 " + (si + 1) + " 步：" + m);});
-    if (!participants.length) issue("第 " + (si + 1) + " 步的箭头没有碰到池里任何结构");
-    stopped = true;
-    return;
-    }
-    var left = participants.map(cloneGraph);
-    left.forEach(function (g) { precursors.push(cloneGraph(g));});
-    var merged = { label: "", atoms: [], bonds: []};
-    participants.forEach(function (g) {
-    var c = cloneGraph(g);
-    merged.atoms = merged.atoms.concat(c.atoms);
-    merged.bonds = merged.bonds.concat(c.bonds);
-    });
-    var broken = {};
-    s.arrows.forEach(function (a) { applyLockedArrow(merged, a, stepIssues, broken);});
-    merged.bonds = merged.bonds.filter(function (b) { return b.order > 0;});
-    stepIssues = stepIssues.concat(graphValenceIssues(merged));
-    stepIssues.forEach(function (m) { issue("第 " + (si + 1) + " 步「" + title + "」：" + m);});
-    var right = splitGraph(merged);
-    /* AI 给的短名按「含哪个原子」对到程序拆出的片段上，对不上就
-    沿用来历的名字，名字错了也不影响结构 */
-    var named = Array.isArray(raw.species_labels)? raw.species_labels: [];
-    right.forEach(function (g) {
-    named.forEach(function (n) {
-    var ref = n && lockedAtomRef(n.contains_atom || n.atom || n.id);
-    if (ref && n.label && graphAtom(g, ref.id)) g.label = String(n.label).trim();
-    });
-    if (!g.label) {
-    var from = left.filter(function (l) {
-    return g.atoms.some(function (a) { return graphAtom(l, a.id);});
-    })[0];
-    g.label = from? from.label: "中间体";
-    }
-    generated.push(cloneGraph(g));
-    });
-    pool = pool.filter(function (g) { return participants.indexOf(g) < 0;}).concat(right);
-    /* 画图编号：被箭头碰到的原子标 11 起的映射号，箭头逐支翻译，
-    渲染那边走精确模式，不再自动改箭头 */
-    var maps = {}, next = 11;
-    Object.keys(refIds).forEach(function (id) { maps[id] = next++;});
-    var keepH = {};
-    Object.keys(refIds).forEach(function (id) { keepH[id] = 1;});
-    steps.push({
-    label: title,
-    left: left.map(function (g) {
-    return { label: g.label, smiles: graphSmiles(g, keepH, maps)};
-    }),
-    arrows: s.arrows.map(function (a) {
-    var out = { electrons: a.electrons};
-    if (a.fromBond) out.from_bond = [maps[a.fromBond[0].id], maps[a.fromBond[1].id]];
-    else if (a.lone) out.from_lone_pair = maps[a.lone.id];
-    else if (a.fromAtom) out.from_atom = maps[a.fromAtom.id];
-    if (a.toBond) out.to_bond = [maps[a.toBond[0].id], maps[a.toBond[1].id]];
-    else if (a.toAtom) out.to_atom = maps[a.toAtom.id];
-    return out;
-    }),
-    transition_state: [],
-    right: right.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};}),
-    right_label: String(raw.right_label || "").trim() ||
-    (si === parsedSteps.length - 1? "产物": "中间体"),
-    conditions: String(raw.conditions || "").trim(),
-    note: String(raw.note || "").trim(),
-    _program: true
-    });
-    });
-    /* 图上给定中间体/产物是现成的答案钥匙：程序生成物对不上，
-    多半是进攻位点选错，带回去让 AI 改箭头 */
+      var issues = [], score = 0;
+      function issue(message, weight) { issues.push(message); score += weight || 10; }
+      var roles = {}, labels = {};
+      (Array.isArray(ai.structure_roles) ? ai.structure_roles : []).forEach(function (r) {
+        if (!r || !r.id) return;
+        var id = String(r.id).toUpperCase();
+        roles[id] = String(r.role || "").toLowerCase();
+        if (r.label) labels[id] = String(r.label).trim();
+      });
+      var rawSteps = (Array.isArray(ai.arrow_steps) ? ai.arrow_steps :
+        Array.isArray(ai.steps) ? ai.steps :
+        Array.isArray(ai.mechanism_steps) ? ai.mechanism_steps : []).slice(0, 8);
+      var parsedSteps = rawSteps.map(function (s) {
+        s = s && typeof s === "object" ? s : {};
+        return { raw: s,
+          legacy: (Array.isArray(s.arrows) ? s.arrows : []).map(lockedArrowOf).filter(Boolean) };
+      });
+      /* 第二分子（H2O_2）按原试剂复制一份，编号换新前缀，结构还是
+         程序的那份 */
+      function originEntry(id) {
+        if (ctx.byId[id]) return ctx.byId[id];
+        var m = id.match(/^(.+)_(\d+)$/);
+        if (!m || !ctx.byId[m[1]]) return null;
+        var base = ctx.byId[m[1]];
+        return { id: id, label: base.label, smiles: base.smiles,
+          graph: graphFromSmiles(id, base.smiles, base.label || id) };
+      }
+      var pool = [], initial = [];
+      function introduce(id) {
+        if (pool.some(function (g) {
+          return g.atoms.some(function (a) { return atomOriginId(a.id) === id; });
+        })) return null;
+        if (["product", "given_intermediate", "out_of_scope", "unrelated"]
+            .indexOf(roles[id]) >= 0) return null;
+        var entry = originEntry(id);
+        if (!entry) return null;
+        var g = cloneGraph(entry.graph);
+        g.label = labels[id] || entry.label || id;
+        pool.push(g);
+        initial.push(cloneGraph(g));
+        return id;
+      }
+      var hasRoles = Object.keys(roles).length > 0;
+      ctx.structures.forEach(function (x) {
+        if (roles[x.id] === "substrate" || roles[x.id] === "reagent" || !hasRoles) {
+          introduce(x.id);
+        }
+      });
+      if (!pool.length && parsedSteps.length) {
+        issue("structure_roles 没有定出起始物（substrate）或图上试剂（reagent），" +
+          "给定中间体和产物不能当底物", 8);
+      }
+      var givenFps = {};
+      ctx.structures.forEach(function (x) {
+        if (roles[x.id] === "product" || roles[x.id] === "given_intermediate") {
+          var fp = smilesIdentity(x.smiles);
+          if (fp) givenFps[fp] = x.id;
+        }
+      });
+      /* 概念/计算题明确填 [] 是正常答案，不打回去重答；整个字段
+         没给才是格式问题 */
+      if (!parsedSteps.length && !Array.isArray(ai.arrow_steps) &&
+          !Array.isArray(ai.steps) && !Array.isArray(ai.mechanism_steps)) {
+        issue("没有给出 arrow_steps 分步计划", 6);
+      }
+      var steps = [], stages = [], precursors = [], generated = [];
+      var stopped = false;
+      parsedSteps.forEach(function (s, si) {
+        var raw = s.raw;
+        var title = String(raw.label || raw.title || ("第 " + (si + 1) + " 步")).trim();
+        stages.push({ label: title,
+          description: String(raw.description || raw.note || "").trim(),
+          electron_flow: String(raw.electron_flow || "").trim() });
+        if (stopped) return;
+        var text = title + " " + String(raw.note || "") + " " +
+          String(raw.conditions || "");
+        /* 参与结构只有 id：species 为主，旧格式 arrows 只借来历，
+           都没有时才从步骤文字里认常用试剂 */
+        var ids = [];
+        function pushId(v) {
+          if (v && typeof v === "object") v = v.id || v.structure || v.ref || "";
+          var m = String(v == null ? "" : v).trim().toUpperCase().match(/^[A-Z][A-Z0-9_]*/);
+          if (m && ids.indexOf(m[0]) < 0) ids.push(m[0]);
+        }
+        [raw.species, raw.participants, raw.species_ids, raw.structures, raw.reagents]
+        .forEach(function (list) {
+          if (Array.isArray(list)) list.forEach(pushId);
+          else if (typeof list === "string") list.split(/[\s,，、+]+/).forEach(pushId);
+        });
+        s.legacy.forEach(function (a) {
+          lockedArrowRefs(a).forEach(function (r) { pushId(r.origin); });
+        });
+        if (!ids.length) lockedReagentsFromText(text).forEach(pushId);
+        var introduced = ids.map(introduce).filter(Boolean);
+        var hints = {};
+        ids.forEach(function (id) { hints[id] = 1; });
+        var declared = String(raw.step_type || raw.type || "").trim().toLowerCase();
+        if (!LOCKED_STEP_TYPES[declared]) declared = null;
+        var types = [];
+        [inferLockedStepType(text), declared].forEach(function (t) {
+          if (t && types.indexOf(t) < 0) types.push(t);
+        });
+        var env = { pool: pool, text: text, hints: hints, givenFps: givenFps };
+        var result = null;
+        types.some(function (t) { result = lockedTemplateArrows(env, t); return !!result; });
+        if (!result) {
+          issue("第 " + (si + 1) + " 步「" + title + "」程序按基元步模板" +
+            (types.length ? "（" + types.join("/") + "）" : "") +
+            "在当前结构池（" + pool.map(function (g) { return g.label; }).join("、") +
+            "）里找不到化学上成立的位点：请改这一步的 step_type、species 或步序" +
+            "（例如芳香进攻之前要先有活化步生成亲电体，去质子恢复芳香性之前" +
+            "要有 σ 络合物），不要给原子编号，箭头归程序。");
+          stopped = true;
+          return;
+        }
+        stages[si].electron_flow = result.flow;
+        var sim = result.sim, left = sim.left, right = sim.right;
+        left.forEach(function (g) { precursors.push(cloneGraph(g)); });
+        /* 名字程序定：认得的小分子/离子用程序名，σ 络合物模板说了算，
+           其余主片段用 AI 给的短名，对不上就沿用来历的名字 */
+        right.forEach(function (g, gi) {
+          var known = knownGraphLabel(g);
+          if (gi === 0 && (result.label || raw.main_label)) {
+            g.label = result.label || String(raw.main_label).trim();
+          } else if (known) g.label = known;
+          if (!g.label) {
+            var from = left.filter(function (l) {
+              return g.atoms.some(function (a) { return graphAtom(l, a.id); });
+            })[0];
+            g.label = from ? from.label : "中间体";
+          }
+          generated.push(cloneGraph(g));
+        });
+        pool = pool.filter(function (g, i) { return sim.indexes.indexOf(i) < 0; })
+          .concat(right);
+        /* 这一步新进池却没被模板用上的试剂拿回去，免得文字里提一句
+           HCl 就凭空多一分子进总反应式 */
+        var usedOrigins = {};
+        left.forEach(function (g) {
+          g.atoms.forEach(function (a) { usedOrigins[atomOriginId(a.id)] = 1; });
+        });
+        introduced.filter(function (id) { return !usedOrigins[id]; })
+        .forEach(function (id) {
+          pool = pool.filter(function (g) {
+            return !g.atoms.some(function (a) { return atomOriginId(a.id) === id; });
+          });
+          initial = initial.filter(function (g) {
+            return !g.atoms.some(function (a) { return atomOriginId(a.id) === id; });
+          });
+        });
+        /* 画图编号是程序自己标的映射号，渲染走精确模式原样画 */
+        var maps = {}, next = 11;
+        Object.keys(sim.refIds).forEach(function (id) { maps[id] = next++; });
+        var keepH = {};
+        Object.keys(sim.refIds).forEach(function (id) { keepH[id] = 1; });
+        steps.push({
+          label: title,
+          left: left.map(function (g) {
+            return { label: g.label, smiles: graphSmiles(g, keepH, maps) };
+          }),
+          arrows: result.arrows.map(function (a) {
+            var out = { electrons: a.electrons };
+            if (a.fromBond) out.from_bond = [maps[a.fromBond[0].id], maps[a.fromBond[1].id]];
+            else if (a.lone) out.from_lone_pair = maps[a.lone.id];
+            else if (a.fromAtom) out.from_atom = maps[a.fromAtom.id];
+            if (a.toBond) out.to_bond = [maps[a.toBond[0].id], maps[a.toBond[1].id]];
+            else if (a.toAtom) out.to_atom = maps[a.toAtom.id];
+            return out;
+          }),
+          transition_state: [],
+          right: right.map(function (g) { return { label: g.label, smiles: graphSmiles(g) }; }),
+          right_label: String(raw.right_label || "").trim() ||
+            (si === parsedSteps.length - 1 ? "产物" : "中间体"),
+          conditions: String(raw.conditions || "").trim(),
+          note: result.flow,
+          _program: true,
+          _type: result.type
+        });
+      });
+    /* 图上给定中间体/产物是现成的答案钥匙：位点模板已经拿它反推过，
+    还对不上多半是角色、步序或结构识别有错，带回去让 AI 改计划 */
     ctx.structures.forEach(function (x) {
     var role = roles[x.id];
     if (role!== "product" && role!== "given_intermediate") return;
@@ -7500,7 +8448,7 @@
     if (!hit && steps.length) {
     issue("程序生成的" + (role === "product"? "最终产物": "中间体") +
     "与图上给定的 " + x.id + "（" + x.smiles + "）对不上：" +
-    "检查进攻位点、成键和断键的原子编号，骨架不要改、只改箭头", 3);
+    "位点已由程序按给定产物反推，仍对不上请检查角色、步类型和步序，骨架和箭头都不要自己写", 3);
     }
     });
     /* 总清单程序算：进池的锁定结构和试剂是反应物，池里剩的是产物，
@@ -7526,7 +8474,8 @@
     charge: g.atoms.reduce(function (t, a) { return t + a.charge;}, 0)};
     }
     var data = ai;
-    delete data.arrow_steps; delete data.mechanism_diagram;
+    delete data.arrow_steps; delete data.steps; delete data.mechanism_steps;
+    delete data.mechanism_diagram;
     delete data.reactants; delete data.products; delete data.equation;
     data.reactants = reactants.map(item);
     data.products = steps.length? products.map(item): [];
@@ -8784,29 +9733,28 @@
 
 
     /* 骨架锁定解题（有 DECIMER/RDKit 清洗结构时走这条，不再分段让 AI
-    写结构）：AI 只定角色、给每步弯箭头和讲解，程序从锁定结构池取
-    底物、按箭头生成中间体。箭头执行不过（键不存在、碳超四价、产物
-    对不上给定产物）解锁后带问题重答，最多三稿；试用只有一次调用，
-    问题标在结果上。没有锁定结构时才回退上面的分段/一次答完流程。 */
+    写结构）：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序
+    按基元步模板生成，中间体程序算。计划不对（缺活化步、角色定错、
+    生成物对不上给定产物）解锁后带问题重答，最多三稿；试用只有一次
+    调用，问题标在结果上。没有锁定结构时才回退上面的分段/一次答完
+    流程。 */
     var PHOTO_LOCKED_SYSTEM =
     "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
-    "用户拍了一道化学题，视觉模型转述后用户已经核对修改；图里的结构已由 DECIMER 识别、RDKit 清洗，程序编成了锁定结构表（每个原子有稳定编号，如 S1.2 是 S1 的 2 号原子），另有程序试剂表。分工是写死的：结构全部归程序，你只负责定每个结构的角色、给出每一步的弯箭头和讲解。程序会按你的箭头在锁定骨架上改键、算电荷、生成中间体和产物，所以你绝对不要写任何 SMILES、reactants、products、equation、结构式或坐标，写了也会被程序扔掉。" +
+    "用户拍了一道化学题，视觉模型转述后用户已经核对修改；图里的结构已由 DECIMER 识别、RDKit 清洗，程序编成了锁定结构表，另有程序试剂表。分工是写死的：结构和弯箭头全部归程序，你只负责定每个结构的角色、把机理拆成基元步、给每步的步类型和参与结构、写讲解。程序会按步类型用基元步模板在锁定骨架上找位点、生成每一支弯箭头、改键算电荷、生成中间体和产物，并拿图上给定产物反推进攻位点。所以你绝对不要写任何 SMILES、原子编号、弯箭头、reactants、products、equation、结构式或坐标，写了也会被程序扔掉；你不需要、也不许指定哪个原子进攻哪个原子。" +
     "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
     "{\"recognized_question\":\"题目要点复述\",\"recognition_confidence\":\"高/中/低\",\"recognition_note\":\"拿不准的地方；完全清楚填空字符串\"," +
     "\"direct_answer\":\"先给结论，2到3句\",\"title\":\"机理标题\",\"conditions\":\"反应条件\"," +
     "\"structure_roles\":[{\"id\":\"S1\",\"role\":\"substrate\",\"label\":\"短名\"}]," +
-    "\"arrow_steps\":[{\"label\":\"步骤名\",\"conditions\":\"箭头上方短条件或空字符串\",\"note\":\"一句话\",\"right_label\":\"中间体或产物\"," +
-    "\"arrows\":[{\"from_lone_pair\":\"TBUO.4\",\"to_atom\":\"S1.2H\",\"electrons\":2},{\"from_bond\":[\"S1.2\",\"S1.2H\"],\"to_atom\":\"S1.2\",\"electrons\":2}]," +
-    "\"species_labels\":[{\"contains_atom\":\"S1.2\",\"label\":\"这一步生成物的短名\"}]," +
-    "\"description\":\"这一步发生什么、中间体是什么、电荷在哪、立体化学如何\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}]," +
+    "\"arrow_steps\":[{\"label\":\"t-BuO- 夺吡咯 N-H\",\"step_type\":\"proton_transfer\",\"species\":[\"S1\",\"TBUO\"]," +
+    "\"conditions\":\"箭头上方短条件或空字符串\",\"note\":\"一句话说清这一步的化学\",\"main_label\":\"这一步主生成物的短名\",\"right_label\":\"中间体或产物\"," +
+    "\"description\":\"这一步发生什么、中间体是什么、电荷在哪、立体化学如何\"}]," +
     "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
     "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null}。" +
-    "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。箭头只能引用 substrate、reagent 和程序试剂表的原子；given_intermediate 和 product 是答案钥匙，用来核对你的进攻位点对不对，不许直接拿它们当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。" +
-    "原子编号规则：编号只能照抄结构表和试剂表（S1.2、ALCL3.1、TBUO.4），中间体上的原子沿用原始编号，成环、断键、换分子都不变。原子表里标了氢数的原子，它的一个氢写编号加 H（S1.2H 是 S1.2 上的氢，H2O.0H 是水的一个氢，HBR.0H 是 HBr 的氢）；同一步或后面还要用同一原子上另一个氢，写 S1.2H2。图上没画的试剂只能从程序试剂表点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O），需要第二分子同一试剂写如 H2O_2.0；试剂表和结构表里都没有的底物不许凭空编。" +
-    "箭头规则（程序逐字执行，最重要）：每支箭头四选一——{\"from_lone_pair\":\"A\",\"to_atom\":\"B\"} 是 A 的孤对电子进攻 B、形成 A-B 键；{\"from_lone_pair\":\"A\",\"to_bond\":[\"A\",\"C\"]} 是 A 的孤对变成 A=C 双键；{\"from_bond\":[\"X\",\"Y\"],\"to_atom\":\"Y\"} 是 X-Y 键电子对跟 Y 走、这根键降一级或断开，终点必须是这根键的一端；{\"from_bond\":[\"X\",\"Y\"],\"to_bond\":[\"P\",\"Q\"]} 是 X-Y 键电子对移去形成或加强 P-Q 键。electrons 双电子填 2，自由基半箭头填 1 且起点用 from_atom 或 from_bond。这一步每一根形成、断裂、升降级的键都必须有一支箭头交代，漏一支程序就会算出超价原子或没断开的旧键并打回来重答；电荷不用你标，程序按电子对记账。参与物不用你列，程序按箭头碰到的原子从结构池取，旁观物、反离子、上一步副产物不要用箭头碰它。" +
-    "基元步照此写箭头（先认步类型再填编号）：（1）夺质子两支：碱孤对到那个氢，X-H 键到 X。（2）SN2 两支：亲核孤对到连离去基团的碳，C-离去基团键到离去原子，分子内关环也一样。（3）SN1 电离一支 C-X 键到 X，捕获一支亲核孤对到碳正离子。（4）羰基加成两支：亲核孤对到羰基碳，C=O 键到氧；四面体塌陷两支：氧孤对 to_bond 写氧和中心碳，C-离去基团键到离去原子。（5）E2 三支：碱孤对到 β-H，C-H 键 to_bond 写两个碳，C-离去基团键到离去原子；夺 α-H 生成烯醇负离子三支：碱到 H，C-H 键 to_bond 写 α 碳和羰基碳，C=O 键到氧。（6）烯烃质子化两支：C=C 键 to_bond 写成键的那个碳和酸的氢，H-X 键到 X；π 键进攻任何外部原子都必须用 to_bond 写明新键两端，不许只写 to_atom。（7）AlCl3 活化酰氯两支：酰氯的 Cl 孤对到 Al，C-Cl 键到 Cl，程序自动得到酰基正离子和 AlCl4-。（8）芳香亲电进攻：环内双键一支 from_bond 写双键两个碳、to_bond 写被进攻的环碳和亲电原子（酰基碳/硝酰氮/Br），被进攻的碳必须是那根双键的一端且留着氢，程序自动把双键降为单键、该碳变 sp3 留氢、正电荷落到双键另一端，这就是 σ 络合物，不许从环氮孤对出发、不许把取代基连到环氮；硝化再加一支 N=O 键到氧，溴化再加一支 Br-Br 键到另一个 Br。（9）去质子恢复芳香性：碱孤对到 σ 络合物 sp3 环碳上的氢，C-H 键 to_bond 写该环碳和相邻带正电的环原子；碱是 AlCl4- 的一个 Cl 时必须再加第三支 Al-Cl 键到那个 Cl，AlCl3 才断得开、HCl 才成得了。（10）重排：迁移的 C-H 或 C-C 键 from_bond 写那根键，to_bond 写迁移原子和相邻碳正离子。（11）Diels-Alder 三支：三根 π 键分别 to_bond 到两根新 σ 键和中间新双键。（12）酯化等质子穿梭：H3O 捐出质子后同一批原子就是水，后面夺质子继续用它的氧编号，不要另编分子。" +
-    "拆步规则：arrow_steps 按基元步给 1 到 8 步，有中间体就单独一步，质子转移单独一步，SN2、E2 就是一步，酯化给全五步。每步 species_labels 给每个生成片段一个短名，contains_atom 写那个片段里任意一个原子编号（σ 络合物、氯离子、叔丁醇这类都要命名）。description 和 electron_flow 与 arrows 一一对应，箭头永远从电子对出发。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
-    "输出前逐支自检：每个编号都在表里；from_bond 的键在这一步开始时真的存在（把前面步骤改过的键算进去，如关环后氮多了一根键、活化后 Cl 连在 Al 上）；被夺的氢那个原子上真的有氢；成新键的碳同时有一根旧键断开或降级，碳不超过四价；生成物能对上图上给定的中间体和产物（进攻位点以给定产物为准）。确认内容里没有的官能团、条件和数字不要编造；结构仍不确定时 recognition_confidence 填中或低并在 recognition_note 写明，但骨架以锁定结构表为准、不要自己改。" +
+    "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。given_intermediate 和 product 是答案钥匙，程序拿它们反推位点和核对，绝对不许把它们写进任何一步的 species 当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。" +
+    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，分子内关环也算）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子）、carbonyl_addition（亲核试剂或烯醇负离子进攻羰基/亚胺/腈）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C）、coordination（孤对配位到路易斯酸）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
+    "species 规则：只列这一步键在变的结构 id，通常 1 到 2 个。中间体用它来历的 id 指代：S1 关环生成的并合双环还是写 S1，酰氯 S3 活化成的酰基正离子还是写 S3，ALCL3 活化后变成的 AlCl4- 还是写 ALCL3，H3O 捐出质子后变成的水还是写 H3O。旁观物、反离子、上一步副产物不要列（去质子生成的叔丁醇不进关环步，等着反应的底物不进活化步）。图上没画的试剂只能从程序试剂表按 id 点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O，硝化的亲电体直接用 NO2PLUS、不要另拆混酸生成硝酰正离子那一步，磺化用 SO3），需要第二分子同一试剂写如 H2O_2；试剂表和结构表里都没有的底物不许凭空编。" +
+    "拆步规则：arrow_steps 按基元步给 1 到 8 步，有中间体就单独一步，质子转移单独一步，SN2、E2 就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；酯化/酰基取代按质子化、羰基加成、质子转移、四面体塌陷、去质子拆。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
+    "输出前自检：每个结构都定了角色；给定中间体和产物没进任何一步的 species；每步 step_type 在表里、species 是这一步真正参与的来历 id；步序能一步步生成图上给定的中间体和产物（进攻位点程序会按给定产物反推，你只要把步序和类型给对）。确认内容里没有的官能团、条件和数字不要编造；结构仍不确定时 recognition_confidence 填中或低并在 recognition_note 写明，但骨架以锁定结构表为准、不要自己改。" +
     PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     function solvePhotoLocked(host, question, ctx) {
     var maxAttempts = savedCode? 3: 1;
@@ -8814,37 +9762,37 @@
     host.innerHTML = '<div class="card" role="status"><p class="loading-text">' +
     esc(message) + "</p>" +
     '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>' +
-    '<p class="muted small">骨架锁定在 DECIMER/RDKit 清洗后的结构上：AI 只给弯箭头和讲解，' +
-    "每步底物和中间体由程序生成并校验价态与给定产物。</p></div>";
+    '<p class="muted small">骨架锁定在 DECIMER/RDKit 清洗后的结构上：AI 只定角色、步类型和参与结构，' +
+    "弯箭头由程序按基元步模板生成，中间体程序算，并校验价态与给定产物。</p></div>";
     }
     function attempt(n, best, issues) {
     var user = question + (issues
-    ? "\n\n【上一稿箭头没通过程序执行】问题：" + issues.join("；").slice(0, 1000) +
-    "。锁定结构表不变，只改角色、步序和箭头编号，重新给完整 JSON；不要写 SMILES 或结构。"
+    ? "\n\n【上一稿计划没通过程序模板执行】问题：" + issues.join("；").slice(0, 1000) +
+    "。锁定结构表不变，只改角色、步序、step_type 和 species，重新给完整 JSON；不要写 SMILES、结构、原子编号或弯箭头，箭头归程序。"
     : "");
     return callAI(PHOTO_LOCKED_SYSTEM, user).then(function (text) {
     var ai = parseAIJSON(text);
     if (!ai ||!(ai.direct_answer || Array.isArray(ai.arrow_steps))) {
     if (n < maxAttempts) {
-    paint("上一稿格式不对，正在让 AI 按箭头清单重答…");
-    return attempt(n + 1, best, ["上一稿没有给出可用的 arrow_steps 箭头清单"]);
+    paint("上一稿格式不对，正在让 AI 按分步计划重答…");
+    return attempt(n + 1, best, ["上一稿没有给出可用的 arrow_steps 分步计划（每步要有 step_type 和 species）"]);
     }
     if (best) return best.data;
-    throw new Error("骨架已锁定在 DECIMER 结构上，但 AI 这次没给出可用的弯箭头清单，" +
-    "结构没有交给 AI 重猜。再点一次解题通常就能拿到箭头。");
+    throw new Error("骨架已锁定在 DECIMER 结构上，但 AI 这次没给出可用的分步计划，" +
+    "结构和箭头都没有交给 AI 重猜。再点一次解题通常就能拿到计划。");
     }
     var result = executeLockedAnswer(ai, ctx);
     if (!best || result.score < best.score) best = result;
     if (!result.issues.length || n >= maxAttempts) return best.data;
-    paint("程序按箭头生成中间体时发现问题（" + result.issues[0] +
-    "），正在让 AI 只改箭头…");
+    paint("程序按基元步模板执行时发现问题（" + result.issues[0] +
+    "），正在让 AI 只改角色、步类型和步序…");
     return attempt(n + 1, best, result.issues);
     }, function (err) {
     if (best &&!ACCESS_ERRORS[err.code]) return best.data;
     throw err;
     });
     }
-    paint("AI 正在定角色和分步弯箭头，程序随后生成每步中间体…");
+    paint("AI 正在定角色和基元步计划，程序随后按模板生成弯箭头和中间体…");
     if (host.scrollIntoView) {
     host.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "start"});
     }
@@ -8937,7 +9885,7 @@
        再 POST /call/recognize 拿到 event_id，最后读
        /call/recognize/{event_id} 的事件流等 complete，里面是
        {structures: [SMILES, ...]}（服务端出错时回 {error: ...}）。
-       任何一步失败、没检出结构或超时都由调用方回退原流程，
+       失败或超时由调用方停下来重试、绝不回退 AI 猜结构，
        这里只管把 SMILES 清单拿回来或抛错。 */
     var DECIMER_URL = "https://neal0712-chemistry-decimer.hf.space/gradio_api";
     function photoImageBlob() {
@@ -9084,11 +10032,11 @@
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data._locked) {
         html += '<p class="muted small"><span class="badge good">骨架锁定</span> ' +
-          "每步底物来自 DECIMER/RDKit 清洗后的结构，AI 只给了弯箭头和讲解，中间体由程序按箭头生成。</p>";
+          "每步底物来自 DECIMER/RDKit 清洗后的结构，AI 只定了角色、步类型和参与结构，弯箭头由程序按基元步模板生成、位点按给定产物反推，中间体程序算。</p>";
         if (data._lockedWarnings && data._lockedWarnings.length) {
-          html += '<div class="notice" style="margin:10px 0"><b>箭头执行仍有不确定处。</b>' +
+          html += '<div class="notice" style="margin:10px 0"><b>分步计划仍有不确定处。</b>' +
             esc(data._lockedWarnings.join("；")) +
-            "。骨架没有被改，但这几步的位点或箭头请对课本核对。</div>";
+            "。骨架和箭头都是程序生成的，但这几步的计划请对课本核对。</div>";
         }
       }
       /* 结果先给课本式平面机理图，方程式和文字讲解排在图后面 */
@@ -9270,7 +10218,8 @@
       syncPhotoChips(card, chip.dataset.field);
     }
     /* 核对卡里的 DECIMER 结构：预览图对照原图，SMILES 每行一串可删改，
-       删掉的行解题时就不会传给 AI。没认出/失败时只留一行回退说明 */
+       删掉的行解题时就不会传给 AI。跑完没检出时留一行说明；
+       失败或超时根本进不了核对卡，停在重试那一步 */
     function decimerLines(card) {
       var box = $("#photoDecimerSmiles", card);
       if (!box) return [];
@@ -9281,19 +10230,14 @@
     function decimerReviewHTML(decimer) {
       if (!decimer) return "";
       if (decimer.status !== "ok") {
-        var why = {
-          empty: "DECIMER 没从这张图里检出结构",
-          timeout: "DECIMER 等太久没回来",
-          skipped: "已跳过 DECIMER",
-          failed: "DECIMER 连不上或识别出错"
-        }[decimer.status] || "DECIMER 没给出结构";
-        return '<div class="notice" style="margin:12px 0 2px"><b>' + esc(why) + "。</b>" +
-          "已回退原流程：按下面的 AI 转述核对题目，结构在字段里写清（名称或 SMILES 都行）。</div>";
+        return '<div class="notice" style="margin:12px 0 2px"><b>DECIMER 已跑完，没从这张图里检出结构。</b>' +
+          "如果是机理题，先重新拍一张（正对、光线足、只拍这一题）再识别，骨架才锁得住、箭头才有保障；" +
+          "只是概念或计算题，可以按下面的 AI 转述继续，结构在字段里写清（名称或 SMILES 都行）。</div>";
       }
       return '<div class="decimer-review"><div class="decimer-head"><h4>DECIMER 认出的结构</h4>' +
         '<span class="badge good">' + decimer.structures.length + ' 个结构 · 解题时以此为准</span></div>' +
         '<p class="muted" style="margin-top:6px">对照原图逐个看：不属于这道题、重复或认错的，把下面对应那一行删掉；' +
-        "这些是 DECIMER/RDKit 清洗后的 SMILES（噪声片段和反离子已去掉，R 以甲基代替）。解题时骨架锁定在这些结构上，AI 只给弯箭头和讲解，中间体由程序生成。</p>" +
+        "这些是 DECIMER/RDKit 清洗后的 SMILES（噪声片段和反离子已去掉，R 以甲基代替）。解题时骨架锁定在这些结构上，AI 只定角色和步类型，弯箭头和中间体由程序按基元步模板生成。</p>" +
         '<div class="decimer-grid" id="photoDecimerGrid"></div>' +
         '<label class="field" for="photoDecimerSmiles">题目结构 SMILES（每行一个，可删改）</label>' +
         '<textarea id="photoDecimerSmiles" spellcheck="false" autocomplete="off">' +
@@ -9700,7 +10644,7 @@
           return "【" + v.label + "】" + (v.value || "（未单独填写，按转述全文理解）");
         }).join("\n");
       /* 核对卡里只要还有 DECIMER 结构，这题就只能走骨架锁定：
-         tail 带程序编好原子号的锁定结构表和试剂表，AI 只回箭头。
+         tail 带锁定结构表和试剂表，AI 只回角色和基元步计划。
          哪怕只有一串解析不了也停下来让用户改对或删掉那一行，
          绝不回退让 AI 自己写 SMILES 的旧路径——旧路径会改写骨架、
          算出原子不守恒。只有 DECIMER 一串都没有时才用原流程。
@@ -9722,7 +10666,7 @@
       var tail = decimerBlock + "\n" + fieldLines +
       (note ? "\n【用户补充说明】" + note : "") +
       (locked
-        ? "\n字段与转述冲突时以字段为准，但骨架已锁定在上面的结构表里：转述和字段只定角色、条件和所问范围，你只按原子编号给弯箭头和讲解，不要写任何 SMILES 或结构。"
+        ? "\n字段与转述冲突时以字段为准，但骨架已锁定在上面的结构表里：转述和字段只定角色、条件和所问范围，你只定角色、每步的 step_type 和 species 并写讲解，不要写任何 SMILES、结构、原子编号或弯箭头。"
         : "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。");
       var head = "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n";
       /* 锁定流程留出重答时附上程序问题清单的余量 */
@@ -9741,7 +10685,7 @@
          到这里 locked 与 decimer.length 同真同假）；一串都没有时
          解锁后分段答题，免费试用后端按每次调用计、只有 1 次，仍一次答完 */
       var segmented = !!savedCode && !decimer.length;
-      btn.textContent = locked ? "AI 给箭头、程序生成中间体中…"
+      btn.textContent = locked ? "AI 定计划、程序生成箭头和中间体中…"
         : segmented ? "AI 分段解题中，多步题会慢一点…" : "AI 解题中，通常十几秒…";
       host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在按你确认的题目生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
       '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
@@ -9779,62 +10723,93 @@
         btn.disabled = true;
         btn.textContent = "识别题目中，DECIMER 认结构可能要几分钟…";
         $("#photoResult").innerHTML = "";
-        host.innerHTML = '<div class="card"><p class="loading-text" id="photoTranscribeState" role="status">AI 正在转述题目文字。这一步不解题，识别出来先让你核对修改…</p>' +
-        '<p class="photo-recognize-state" id="photoDecimerState" role="status"></p>' +
-        '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>' +
-        '<button class="btn" type="button" id="photoSkipDecimerBtn">不等 DECIMER，按原流程继续</button></div>';
+        function paintWaiting(transcribeText) {
+          host.innerHTML = '<div class="card"><p class="loading-text" id="photoTranscribeState" role="status">' +
+          esc(transcribeText) + '</p>' +
+          '<p class="photo-recognize-state" id="photoDecimerState" role="status"></p>' +
+          '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>' +
+          '<p class="muted small" style="margin-top:14px">这一步必须等 DECIMER 认完结构，没有跳过：' +
+          "不等就只能让 AI 猜骨架，环大小、连接点和箭头位点都会错，正确率没有保障。" +
+          "CPU 上跑可能要几分钟，页面别关；认失败会停下来让你只重试认结构。</p></div>";
+        }
+        paintWaiting("AI 正在转述题目文字。这一步不解题，识别出来先让你核对修改…");
         function setState(id, text) {
           var node = $("#" + id, host);
           if (node) node.textContent = text;
         }
         /* DECIMER 和转述并行跑：认结构慢，不能让它排在转述后面白等。
-           DECIMER 这一路永远不抛错——失败、没检出、超时或用户跳过，
-           都变成一个状态带进核对卡，原流程照走 */
-        var control = {
-          controller: window.AbortController ? new AbortController() : null,
-          reason: "", finish: null
-        };
+           但必须等它跑完才进核对卡——上一版有「不等 DECIMER」按钮，
+           一跳过就退回 AI 自己猜结构，Step 4、5 全错就是这么来的。
+           失败或超时停下来只重试认结构（转述不重跑），绝不回退；
+           跑完没检出是正常结果，核对卡里明说机理题先重拍。 */
+        var control = null;
         function stopDecimer(reason) {
+          if (!control) return;
           if (!control.reason) control.reason = reason;
           if (control.controller) control.controller.abort();
         }
-        var decimerPromise = new Promise(function (resolve) {
-          var settled = false;
-          var timer = setTimeout(function () {
-            stopDecimer("timeout");
-            setState("photoDecimerState", "DECIMER 等太久没回来，已回退原流程。");
-            control.finish({ status: "timeout", structures: [] });
-          }, 480000);
-          control.finish = function (result) {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            resolve(result);
+        function runDecimer() {
+          control = {
+            controller: window.AbortController ? new AbortController() : null,
+            reason: "", finish: null
           };
-          recognizeWithDecimer(control, function (text) {
-            setState("photoDecimerState", text);
-          }).then(function (structures) {
-            setState("photoDecimerState", structures.length
-              ? "DECIMER 认出了 " + structures.length + " 个结构。"
-              : "DECIMER 没检出结构，已回退原流程。");
-            control.finish({
-              status: structures.length ? "ok" : "empty", structures: structures
+          var mine = control;
+          return new Promise(function (resolve) {
+            var settled = false;
+            var timer = setTimeout(function () {
+              if (!mine.reason) mine.reason = "timeout";
+              if (mine.controller) mine.controller.abort();
+              mine.finish({ status: "timeout", structures: [] });
+            }, 480000);
+            mine.finish = function (result) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(result);
+            };
+            recognizeWithDecimer(mine, function (text) {
+              setState("photoDecimerState", text);
+            }).then(function (structures) {
+              setState("photoDecimerState", structures.length
+                ? "DECIMER 认出了 " + structures.length + " 个结构。"
+                : "DECIMER 已跑完，没检出结构。");
+              mine.finish({
+                status: structures.length ? "ok" : "empty", structures: structures
+              });
+            }, function () {
+              mine.finish({
+                status: mine.reason === "timeout" ? "timeout" : "failed",
+                structures: []
+              });
             });
-          }, function () {
-            var status = control.reason === "skipped" ? "skipped"
-              : control.reason === "timeout" ? "timeout" : "failed";
-            if (status === "failed") {
-              setState("photoDecimerState", "DECIMER 连不上或识别出错，已回退原流程。");
-            }
-            control.finish({ status: status, structures: [] });
           });
-        });
-        $("#photoSkipDecimerBtn", host).addEventListener("click", function (e) {
-          e.currentTarget.disabled = true;
-          stopDecimer("skipped");
-          setState("photoDecimerState", "已跳过 DECIMER，按 AI 转述继续。");
-          control.finish({ status: "skipped", structures: [] });
-        });
+        }
+        function finishReview(rec, decimer) {
+          if (decimer.status !== "failed" && decimer.status !== "timeout") {
+            rec.decimer = decimer;
+            renderPhotoReview(rec);
+            return;
+          }
+          host.innerHTML = '<div class="card"><div class="notice" role="alert"><b>' +
+          (decimer.status === "timeout"
+            ? "DECIMER 等了 8 分钟还没回来。"
+            : "DECIMER 连不上或识别出错。") +
+          "</b>题目文字已经转述好，但结构没认出来之前不会继续解题——直接解就只能让 AI 猜骨架，" +
+          "正确率没有保障。点下面只重试认结构，不用重新转述；服务冷启动时第一次最慢。</div>" +
+          '<button class="btn primary" type="button" id="photoRetryDecimerBtn">重试 DECIMER 认结构</button></div>';
+          $("#photoRetryDecimerBtn", host).addEventListener("click", function () {
+            btn.disabled = true;
+            btn.textContent = "DECIMER 认结构中，可能要几分钟…";
+            paintWaiting("题目文字已转述好，正在重新等 DECIMER 认结构…");
+            runDecimer().then(function (next) {
+              finishReview(rec, next);
+            }).then(function () {
+              btn.disabled = !photoDataUrl;
+              btn.textContent = "第一步：识别题目";
+            });
+          });
+        }
+        var decimerPromise = runDecimer();
         fetch(WORKER_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json"},
@@ -9872,15 +10847,14 @@
           }, function () {
             throw new Error("连不上后端（chemistry-ai.yliming911.workers.dev）。检查网络后再试。");
           }).then(function (rec) {
-            setState("photoTranscribeState", "题目文字已转述好，正在等 DECIMER 认结构；不想等可以点下面跳过。");
+            setState("photoTranscribeState", "题目文字已转述好，正在等 DECIMER 认结构。这一步必须等完，结构认对了箭头才有保障…");
             return decimerPromise.then(function (decimer) {
-              rec.decimer = decimer;
-              renderPhotoReview(rec);
+              finishReview(rec, decimer);
             });
           }).catch(function (err) {
             /* 转述这条路断了就别再等结构：停掉 DECIMER，报错和原来一样 */
             stopDecimer("cancelled");
-            if (control.finish) control.finish({ status: "failed", structures: [] });
+            if (control && control.finish) control.finish({ status: "failed", structures: [] });
             renderError(host, err.message || "请求失败，稍后再试");
             handleAccessError(err);
           }).then(function () {
