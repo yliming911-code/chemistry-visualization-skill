@@ -270,17 +270,32 @@
         box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
       }
       textarea { min-height: 92px; resize: vertical; line-height: 1.6; }
-      .cred-grid { display: grid; gap: 4px 14px; }
-      @media (min-width: 700px) { .cred-grid { grid-template-columns: 1fr 1fr; } }
-
-      /* 凭据：低调设置卡 */
-      #credCard {
-        background: rgba(255, 255, 255, 0.03); box-shadow: none;
-        border-radius: 16px; padding: 15px 17px 13px;
+      /* 试用 / 解锁卡 */
+      #unlockCard {
+        border-color: rgba(103, 232, 249, 0.32);
+        background: linear-gradient(130deg, rgba(34, 211, 238, 0.10), rgba(124, 58, 237, 0.10)), rgba(255, 255, 255, 0.035);
+        padding: 16px 18px; scroll-margin-top: 98px;
       }
-      #credCard h3 { font-size: 13.5px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 4px; }
-      #credCard .muted { font-size: 13px; }
-      #credCard input { min-height: 46px; font-family: var(--mono); font-size: 16px; }
+      #unlockCard.attention { border-color: rgba(252, 211, 77, 0.65); box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.4), var(--shadow); }
+      .unlock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+      .unlock-info { flex: 1 1 240px; min-width: 0; }
+      .access-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 820; font-size: 16px; }
+      .access-pill {
+        padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.05em;
+        background: var(--accent-soft); border: 1px solid rgba(103, 232, 249, 0.4); color: var(--accent-text);
+      }
+      .access-pill.paid { background: var(--good-soft); border-color: rgba(110, 231, 183, 0.45); color: var(--good); }
+      .access-pill.used { background: var(--warn-soft); border-color: rgba(252, 211, 77, 0.45); color: var(--warn); }
+      #unlockCard .muted { font-size: 13px; margin: 4px 0 0; }
+      .unlock-form { display: flex; flex: 1 1 300px; gap: 8px; min-width: 0; }
+      .unlock-form input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 48px; font-family: var(--mono); }
+      .unlock-form .btn { flex: 0 0 auto; min-height: 48px; }
+      #unlockMsg { font-size: 13.5px; font-weight: 650; margin: 10px 0 0; }
+      #unlockMsg:empty { display: none; }
+      #unlockMsg.bad { color: var(--bad); }
+      #unlockMsg.good { color: var(--good); }
+      #unlockMsg.warn { color: var(--warn); }
+      .link-btn { background: none; border: none; padding: 4px 2px; min-height: 44px; color: var(--faint); font-size: 13px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 
       .tool-label { font-size: 12.5px; font-weight: 800; color: var(--faint); letter-spacing: 0.07em; margin: 18px 0 8px; }
       .tool-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -448,21 +463,22 @@
     </nav>
 
     <main>
-      <!-- 共用：Cloudflare 凭据（搭建 / 问答标签显示） -->
-      <section class="card" id="credCard" hidden>
-        <h3>AI 设置 · CLOUDFLARE WORKERS AI</h3>
-        <p class="muted">无令牌可试内置示例。任意提问：<b>dash.cloudflare.com</b> → <b>Workers AI</b> → <b>REST API</b>，创建免费 API Token（不用绑卡）后填入下面。</p>
-        <div class="cred-grid">
-          <div>
-            <label class="field" for="credAccount">Account ID</label>
-            <input type="text" id="credAccount" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 a1b2c3d4…" />
+      <!-- 试用 / 解锁：机理库与内置示例免费不限次，AI 判断与问答计入试用 -->
+      <section class="card" id="unlockCard" aria-label="试用与解锁">
+        <div class="unlock-row">
+          <div class="unlock-info">
+            <div class="access-status"><span class="access-pill" id="accessPill">免费试用 1 次</span><span id="accessText">AI 判断与问答</span></div>
+            <!-- 价格与购买方式是占位文案，定价和收款方式确定后改这一行即可 -->
+            <p class="muted" id="unlockHint">HK$38 一次解锁，联系作者购买解锁码。机理库和内置示例免费不限次。</p>
           </div>
-          <div>
-            <label class="field" for="credToken">API Token</label>
-            <input type="password" id="credToken" autocomplete="off" placeholder="只在本次页面内存里，关掉即清除" />
-          </div>
+          <form class="unlock-form" id="unlockForm">
+            <label class="field" for="unlockInput" hidden>解锁码</label>
+            <input type="text" id="unlockInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入解锁码" aria-label="解锁码" />
+            <button class="btn primary" type="submit" id="unlockBtn">解锁</button>
+          </form>
         </div>
-        <p class="muted small">令牌只存本次页面内存，随请求发给后端转发 Cloudflare，不保存；别截图外发。</p>
+        <p id="unlockMsg" role="status"></p>
+        <button class="link-btn" type="button" id="removeCodeBtn" hidden>移除已保存的解锁码</button>
       </section>
 
       <!-- 标签 1：机理库 -->
@@ -545,7 +561,7 @@
           <input type="text" id="conditionsInput" placeholder="不填就按常温常压判断" />
           <div style="height:12px"></div>
           <button class="btn primary big" id="judgeBtn">判断反应</button>
-          <div class="tool-label">没令牌先试这三个内置示例</div>
+          <div class="tool-label">内置示例 · 免费不限次，不占试用</div>
           <div class="chips" style="margin-bottom:0">
             <button class="chip" data-example="ethene">乙烯 + HBr</button>
             <button class="chip" data-example="methane">甲烷 + 水（会不会反应？）</button>
@@ -558,7 +574,7 @@
       <!-- 标签 3：AI 问答 -->
       <section id="panel-ai" role="tabpanel" hidden>
         <h2>问一个化学问题</h2>
-        <p class="lede">AI 会给结论、方程式、球棍动画、要点、易错点和一道自测。没填令牌时，下面五个主题有内置答案。</p>
+        <p class="lede">AI 会给结论、方程式、球棍动画、要点、易错点和一道自测。下面五个示例免费不限次；自己提问计入免费试用，解锁后不限次。</p>
         <div class="card">
           <div class="chips" style="margin-top:0" id="aiExamples">
             <button class="chip">SN2 是什么</button>
@@ -1158,7 +1174,6 @@
         ["library", "builder", "ai"].forEach(function (k) {
           $("#panel-" + k).hidden = k !== t.dataset.tab;
         });
-        $("#credCard").hidden = t.dataset.tab === "library";
         window.scrollTo(0, 0);
         if (t.dataset.tab === "builder") { drawBoard("A"); drawBoard("B"); }
       });
@@ -1924,7 +1939,7 @@
       host.innerHTML = '<div class="card"><div class="notice">' + esc(msg) + "</div></div>";
     }
 
-    /* ============ 内置答案（无令牌时） ============ */
+    /* ============ 内置答案（免费示例，不调用 AI） ============ */
     function mechVizOf(i) {
       var m = MECHANISMS[i];
       return { type: "mechanism", title: m.n, atoms: m.atoms, bonds: m.bonds,
@@ -2129,20 +2144,108 @@
       "confidence_note 必须诚实：教科书标准反应写高，推测性或条件敏感的写中或低。" +
       VIZ_RULE + VALIDATION_RULE + SAFETY_RULE;
 
-    function creds() {
-      return { accountId: $("#credAccount").value.trim(), token: $("#credToken").value.trim() };
+    /* 试用 / 解锁：设备标识与解锁码存本机，后端是试用次数和解锁码的最终裁判 */
+    var store = {
+      get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 存不了就只在本次页面生效 */ } },
+      del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* 同上 */ } }
+    };
+    function makeUUID() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = Math.random() * 16 | 0;
+        return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+    }
+    var deviceId = store.get("chemDeviceId");
+    if (!deviceId) { deviceId = makeUUID(); store.set("chemDeviceId", deviceId); }
+    var savedCode = store.get("chemUnlockCode") || "";
+    var trialLeft = store.get("chemTrialLeft");
+    trialLeft = trialLeft == null || isNaN(+trialLeft) ? null : +trialLeft;
+
+    function setUnlockMsg(msg, cls) {
+      var m = $("#unlockMsg");
+      m.textContent = msg || "";
+      m.className = cls || "";
+    }
+    function updateAccess() {
+      var pill = $("#accessPill"), text = $("#accessText");
+      $("#removeCodeBtn").hidden = !savedCode;
+      $("#unlockInput").placeholder = savedCode ? "已保存解锁码，输入新码可更换" : "输入解锁码";
+      if (savedCode) {
+        pill.textContent = "已解锁"; pill.className = "access-pill paid";
+        text.textContent = "AI 判断与问答不限次";
+      } else if (trialLeft === 0) {
+        pill.textContent = "试用已用完"; pill.className = "access-pill used";
+        text.textContent = "解锁后继续用 AI";
+      } else if (trialLeft > 0) {
+        pill.textContent = "免费试用还剩 " + trialLeft + " 次"; pill.className = "access-pill";
+        text.textContent = "AI 判断与问答";
+      } else {
+        pill.textContent = "免费试用 1 次"; pill.className = "access-pill";
+        text.textContent = "AI 判断与问答";
+      }
+    }
+    $("#unlockForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = $("#unlockInput").value.trim();
+      if (!code) { setUnlockMsg("先输入解锁码。", "warn"); return; }
+      savedCode = code;
+      store.set("chemUnlockCode", code);
+      $("#unlockInput").value = "";
+      $("#unlockCard").classList.remove("attention");
+      updateAccess();
+      setUnlockMsg("解锁码已保存，下一次 AI 判断或问答时后端会验证。", "good");
+    });
+    $("#removeCodeBtn").addEventListener("click", function () {
+      savedCode = "";
+      store.del("chemUnlockCode");
+      updateAccess();
+      setUnlockMsg("", "");
+    });
+    updateAccess();
+
+    var ACCESS_ERRORS = {
+      TRIAL_USED: "免费试用已用完，输入解锁码后继续使用。",
+      BAD_CODE: "解锁码不正确，检查后再试。",
+      CODE_BOUND: "这个解锁码已绑定其他设备，不能在这台设备上使用。"
+    };
+    function handleAccessError(err) {
+      if (!err || !ACCESS_ERRORS[err.code]) return;
+      var card = $("#unlockCard");
+      card.classList.add("attention");
+      if (err.code === "TRIAL_USED") {
+        trialLeft = 0; store.set("chemTrialLeft", "0");
+        updateAccess();
+        setUnlockMsg(err.message, "warn");
+        card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      } else {
+        /* 码不对或已绑别的设备：清掉本机保存的码，状态回到未解锁 */
+        savedCode = ""; store.del("chemUnlockCode");
+        updateAccess();
+        setUnlockMsg(err.message, "bad");
+      }
     }
     function callAI(system, user) {
-      var c = creds();
       return fetch(WORKER_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId: c.accountId, token: c.token, system: system, user: user })
+        body: JSON.stringify({ system: system, user: user, deviceId: deviceId, unlockCode: savedCode })
       }).then(function (resp) {
         return resp.json().catch(function () { return null; }).then(function (data) {
           if (!resp.ok || !data || data.error) {
-            throw new Error((data && data.error) || ("后端返回了 " + resp.status + "，稍后再试"));
+            var err = new Error((data && data.error) ||
+              (data && ACCESS_ERRORS[data.code]) ||
+              ("后端返回了 " + resp.status + "，稍后再试"));
+            err.code = data && data.code;
+            throw err;
           }
+          if (typeof data.trialLeft === "number") {
+            trialLeft = data.trialLeft;
+            store.set("chemTrialLeft", String(trialLeft));
+          }
+          if (data.paid) setUnlockMsg("", "");
+          updateAccess();
           if (!data.text) throw new Error("AI 返回了空内容，再试一次");
           return data.text;
         });
@@ -2172,6 +2275,7 @@
         else renderPlain(host, text);
       }).catch(function (err) {
         renderError(host, err.message || "请求失败，稍后再试");
+        handleAccessError(err);
       }).then(function () { busy(btn, false, label); });
     }
 
@@ -2187,16 +2291,6 @@
       var a = boards.A, b = boards.B;
       if (!a.atoms.length && !b.atoms.length) {
         renderNotice(host, "两个画布都是空的。先从模板载入，或点元素键盘自己搭一个结构。");
-        return;
-      }
-      var c = creds();
-      if (!c.accountId || !c.token) {
-        var hit = (a.atoms.length && b.atoms.length)
-          ? builtinBuilder(formulaOf(a).replace(/ \(.*\)$/, ""), formulaOf(b).replace(/ \(.*\)$/, ""))
-          : null;
-        if (hit) { renderResult(host, hit, "builder"); return; }
-        renderNotice(host, "还没填 Cloudflare Account ID 和 API Token，所以只能跑内置示例（乙烯 + HBr、甲烷 + 水、乙醇 + 浓硫酸）。" +
-          "在页面上方填好免费令牌，就能判断任意结构。");
         return;
       }
       var cond = $("#conditionsInput").value.trim();
@@ -2217,30 +2311,24 @@
         setStruct("B", parseSMILES(ex[1]));
         $("#conditionsInput").value = ex[2];
         setTarget("A");
-        status("示例结构已载入两个画布。下面是内置判断；填了令牌后点「判断反应」可以让 AI 重新判断。");
+        status("示例结构已载入两个画布。下面是内置判断，免费不限次；点「判断反应」会调用 AI 重新判断。");
         renderResult($("#builderResult"), BUILTIN_BUILDER[b.dataset.example], "builder");
       });
     });
 
-    /* --- AI 问答 --- */
+    /* --- AI 问答：示例走内置答案免费不限次，自己提问才调用 AI --- */
     $$("#aiExamples .chip").forEach(function (b) {
       b.addEventListener("click", function () {
-        $("#aiQuestion").value = b.textContent.trim();
-        $("#askBtn").click();
+        var q = b.textContent.trim();
+        $("#aiQuestion").value = q;
+        var hit = builtinQA(q);
+        if (hit) renderResult($("#aiResult"), hit, "qa");
       });
     });
     $("#askBtn").addEventListener("click", function () {
       var host = $("#aiResult"), btn = $("#askBtn");
       var q = $("#aiQuestion").value.trim();
-      if (!q) { renderNotice(host, "先输入问题，或点上面一个示例。"); return; }
-      var c = creds();
-      if (!c.accountId || !c.token) {
-        var hit = builtinQA(q);
-        if (hit) { renderResult(host, hit, "qa"); return; }
-        renderNotice(host, "还没填 Cloudflare Account ID 和 API Token。无令牌时内置了五个主题：SN2、SN1、SN1 与 SN2 区别、酯化机理、苯为什么稳定、葡萄糖为什么易溶于水。" +
-          "在页面上方填好免费令牌，就能问任意问题。");
-        return;
-      }
+      if (!q) { renderNotice(host, "先输入问题，或点上面一个免费示例。"); return; }
       askAI(host, btn, "问 AI", QA_SYSTEM, q, "qa");
     });
 
