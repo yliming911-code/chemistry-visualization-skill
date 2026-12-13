@@ -767,7 +767,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 只识别转述题目，你核对修改起始物、试剂、条件和要求；点确认后才生成课本式平面机理图：结构、红色弯箭头和中间体横向摆，文字讲解在图后面。解锁后多步反应会一步一步答、每步单独校验、最后一起呈现，所以会慢一点；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 只识别转述题目，你核对修改起始物、试剂、条件和要求；点确认后才生成课本式平面机理图：结构、红色弯箭头和中间体横向摆，文字讲解在图后面。解锁后多步反应会一步一步答：大纲先定死每步参与物，每步只画键在变的结构（旁观物和反离子不带进来）、单独校验守恒与 SMILES 合法性，不过就重答，最后一起呈现，所以会慢一点；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -3433,10 +3433,15 @@
       function token(i) {
         var a = s.atoms[i];
         var organic = ["C", "N", "O", "P", "S", "F", "Cl", "Br", "I", "B"].indexOf(a.el) >= 0;
-        if (!a.charge && a.h == null && organic) return a.ar ? a.el.toLowerCase() : a.el;
+        if (!a.charge && a.h == null && a.map == null && !a.radical && organic) {
+          return a.ar ? a.el.toLowerCase() : a.el;
+        }
         var out = "[" + (a.ar ? a.el.toLowerCase() : a.el);
         if (a.h) out += "H" + (a.h > 1 ? a.h : "");
         if (a.charge) out += (a.charge > 0 ? "+" : "-") + (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : "");
+        if (a.radical) out += "•";
+        /* 映射号保留下来：程序清理旁观离子、重写 SMILES 时弯箭头还找得到原子 */
+        if (a.map != null) out += ":" + a.map;
         return out + "]";
       }
       var seen = {}, parts = [];
@@ -5604,34 +5609,301 @@
       }
       return [];
     }
+    /* ============ 每步只留参与反应的结构 ============
+       分段答题第一版越答越乱的根源不在分段本身，在衔接方式：每步都被要求
+       接上一步的全部产物，于是叔丁醇、K+ 跟进分子内 SN2（程序还把这一步
+       误判成夺质子，氮负离子的箭头指到叔丁醇的 O–H），等着反应的底物跟进
+       AlCl3 活化步，上一步写坏的 SMILES 又被下一步逐字复制、一路毒到底。
+       课本机理每步只画键在变的结构，所以这里程序先做三件确定的事，不靠
+       提示词自觉：反离子去掉（t-BuOK 写成 t-BuO-）、左右原样不变的旁观物
+       两边一起删、没有任何弯箭头碰到的左边结构在箭头编号齐全或删了守恒
+       更好时删掉。删了什么记在 _removedSpectators，图下明说。衔接改用
+       「可用结构池」：总反应物入池，每步消耗参与物、合法产物入池，下一步
+       从池里挑参与物，池里有不等于要画，写坏的结构永不入池。 */
+    function speciesItemSmiles(item) {
+      if (typeof item === "string") return item.trim();
+      return String((item && (item.smiles || item.SMILES || item.smi)) || "").trim();
+    }
+    function speciesItemLabel(item) {
+      if (typeof item === "string") return "";
+      return String((item && (item.label || item.name)) || "").trim();
+    }
+    function parseSpeciesQuiet(item) {
+      try { return parseSMILES(speciesItemSmiles(item)); } catch (e) { return null; }
+    }
+    /* 碱金属反离子不参与机理：单独的 [K+]、[Na+] 整条去掉，写成共价键的
+       t-BuO–K、[Na]O 改回负离子，弯箭头才找得到真正的碱（中性 O–K 的
+       氧打分比羰基氧还低，箭头会错画到酰胺羰基上）。碳–锂这类键本身
+       是反应中心的保留。 */
+    function stripCounterionSmiles(smiles) {
+      var st;
+      try { st = parseSMILES(smiles); } catch (e) { return smiles; }
+      var alkali = { Li: 1, Na: 1, K: 1 }, drop = {}, changed = false;
+      st.atoms.forEach(function (a, i) {
+        if (!alkali[a.el]) return;
+        var nbrs = stNbrs(st, i);
+        if (!nbrs.length) { drop[i] = 1; changed = true; return; }
+        if (nbrs.length !== 1) return;
+        var nb = st.atoms[nbrs[0].i];
+        if (["O", "N", "S", "H", "F", "Cl", "Br", "I"].indexOf(nb.el) < 0) return;
+        if (nb.h == null) nb.h = implicitH(st, nbrs[0].i);
+        if (!nb.charge) nb.charge = -1;
+        drop[i] = 1; changed = true;
+      });
+      if (!changed) return smiles;
+      var remap = {}, atoms = [];
+      st.atoms.forEach(function (a, i) {
+        if (drop[i]) return;
+        remap[i] = atoms.length; atoms.push(a);
+      });
+      if (!atoms.length) return "";
+      return toSMILES({ atoms: atoms, bonds: st.bonds.filter(function (b) {
+        return !drop[b.a] && !drop[b.b];
+      }).map(function (b) { return { a: remap[b.a], b: remap[b.b], order: b.order }; }) });
+    }
+    function cleanSpeciesItems(list, removed) {
+      var out = [];
+      (list || []).forEach(function (item) {
+        item = typeof item === "string" ? { smiles: item } : item;
+        if (!item || typeof item !== "object") return;
+        var copy = {};
+        Object.keys(item).forEach(function (k) { copy[k] = item[k]; });
+        var smiles = speciesItemSmiles(copy);
+        if (smiles) {
+          var stripped = stripCounterionSmiles(smiles);
+          if (!stripped) {
+            if (removed) removed.push(speciesItemLabel(copy) || smiles);
+            return;
+          }
+          copy.smiles = stripped;
+          delete copy.SMILES; delete copy.smi;
+        }
+        out.push(copy);
+      });
+      return out;
+    }
+    /* 连接指纹（Weisfeiler–Lehman）：同一个结构换种 SMILES 写法、氢显式
+       还是隐式、带不带映射号，指纹都一样；认左右不变的旁观物和池里
+       已有的结构靠它，不靠字符串相同。 */
+    function structFingerprint(st) {
+      if (!st || !st.atoms.length) return "";
+      var heavy = st.atoms.map(function (a, i) { return i; })
+        .filter(function (i) { return st.atoms[i].el !== "H"; });
+      var keep = heavy.length ? heavy : st.atoms.map(function (a, i) { return i; });
+      var inKeep = {};
+      keep.forEach(function (i) { inKeep[i] = 1; });
+      function hash(s) {
+        var h = 5381;
+        for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+        return h.toString(36);
+      }
+      var labels = {};
+      keep.forEach(function (i) {
+        var a = st.atoms[i];
+        var h = implicitH(st, i) + stNbrs(st, i).filter(function (e) {
+          return st.atoms[e.i].el === "H" && !inKeep[e.i];
+        }).length;
+        labels[i] = a.el + "|" + (a.charge || 0) + "|" + (a.ar ? 1 : 0) + "|" + h +
+          "|" + (a.radical ? 1 : 0);
+      });
+      for (var round = 0; round < 5; round++) {
+        var next = {};
+        keep.forEach(function (i) {
+          var parts = stNbrs(st, i).filter(function (e) { return inKeep[e.i]; })
+            .map(function (e) { return e.order + ":" + labels[e.i]; }).sort();
+          next[i] = hash(labels[i] + ">" + parts.join(","));
+        });
+        labels = next;
+      }
+      return keep.map(function (i) { return labels[i]; }).sort().join(".");
+    }
+    function speciesFingerprint(item) {
+      var st = parseSpeciesQuiet(item);
+      return st ? structFingerprint(st) : "";
+    }
+    function arrowReferencedMaps(arrows) {
+      var refs = {};
+      (arrows || []).forEach(function (a) {
+        if (!a || typeof a !== "object") return;
+        var spec = normalizeArrowSpec(a);
+        [spec.lone, spec.fromAtom, spec.toAtom]
+          .concat(spec.fromBond || [], spec.toBond || []).forEach(function (n) {
+            if (n != null) refs[n] = 1;
+          });
+      });
+      return refs;
+    }
+    /* 这一步的弯箭头有没有碰到这个结构：参与反应的结构必被箭头碰到，
+       没碰到的不是旁观物就是漏标编号 */
+    function speciesTouchedByArrows(item, refs) {
+      var st = parseSpeciesQuiet(item);
+      if (st) return st.atoms.some(function (a) { return a.map != null && refs[a.map]; });
+      var maps = speciesItemSmiles(item).match(/:(\d+)/g) || [];
+      return maps.some(function (m) { return refs[+m.slice(1)]; });
+    }
+    function speciesSideTotals(list) {
+      var count = {}, charge = 0, bad = false;
+      (list || []).forEach(function (item) {
+        var st = parseSpeciesQuiet(item);
+        if (!st) { bad = true; return; }
+        var coef = +(item && item.coefficient) || 1;
+        addCounts(count, structCounts(st), coef);
+        charge += totalCharge(st) * coef;
+      });
+      return bad ? null : { count: count, charge: charge };
+    }
+    function speciesImbalance(left, right) {
+      var L = speciesSideTotals(left), R = speciesSideTotals(right);
+      if (!L || !R) return null;
+      var sum = Math.abs(L.charge - R.charge) * 2;
+      countKeys(L.count, R.count).forEach(function (k) {
+        sum += Math.abs((L.count[k] || 0) - (R.count[k] || 0));
+      });
+      return sum;
+    }
+    function cleanMechanismStep(step) {
+      if (!step || typeof step !== "object") return step;
+      var removed = step._removedSpectators || (step._removedSpectators = []);
+      var left = mechSpeciesList(step, ["left", "reactants", "before"]);
+      var right = mechSpeciesList(step, ["right", "products", "after"]);
+      var ts = mechSpeciesList(step, ["transition_state", "ts"]);
+      if (left.length) step.left = cleanSpeciesItems(left, removed);
+      if (right.length) step.right = cleanSpeciesItems(right, removed);
+      if (ts.length) step.transition_state = cleanSpeciesItems(ts, null);
+      var arrows = Array.isArray(step.arrows) ? step.arrows : [];
+      if (!arrows.length || !Array.isArray(step.left) || !step.left.length) return step;
+      var refs = arrowReferencedMaps(arrows);
+      if (!step.left.some(function (x) { return speciesTouchedByArrows(x, refs); })) return step;
+      /* 左右原样不变、箭头又没碰到的，是抄进来的旁观物，两边一起删 */
+      if (Array.isArray(step.right)) {
+        step.left = step.left.filter(function (item) {
+          if (speciesTouchedByArrows(item, refs)) return true;
+          var fp = speciesFingerprint(item);
+          if (!fp) return true;
+          var at = -1;
+          step.right.forEach(function (r, i) {
+            if (at < 0 && speciesFingerprint(r) === fp) at = i;
+          });
+          if (at < 0) return true;
+          step.right.splice(at, 1);
+          removed.push(speciesItemLabel(item) || speciesItemSmiles(item));
+          return false;
+        });
+      }
+      /* 箭头编号全都找得到时，没被碰到的左边结构确定是旁观物（上一步
+         的叔丁醇、等着下一步的底物）；编号有缺时它也可能是漏标号的
+         参与物，只在删了守恒确实更好时才删，其余留给校验报错重答。 */
+      var present = {};
+      step.left.forEach(function (item) {
+        var st = parseSpeciesQuiet(item);
+        if (st) st.atoms.forEach(function (a) { if (a.map != null) present[a.map] = 1; });
+      });
+      var refsResolve = Object.keys(refs).every(function (n) { return present[n]; });
+      var kept = [];
+      step.left.forEach(function (item) {
+        if (speciesTouchedByArrows(item, refs) || !parseSpeciesQuiet(item)) {
+          kept.push(item); return;
+        }
+        var drop = refsResolve;
+        if (!drop && Array.isArray(step.right) && step.right.length) {
+          var rest = step.left.filter(function (x) { return x !== item; });
+          var before = speciesImbalance(step.left, step.right);
+          var after = speciesImbalance(rest, step.right);
+          drop = before != null && after != null && after < before;
+        }
+        if (drop) removed.push(speciesItemLabel(item) || speciesItemSmiles(item));
+        else kept.push(item);
+      });
+      if (kept.length) step.left = kept;
+      step._removedSpectators = removed.filter(function (x, i) {
+        return x && removed.indexOf(x) === i;
+      });
+      return step;
+    }
+    /* 可用结构池：池里是「现在手边有的合法结构」，不是「这一步要画的」。
+       每步消耗参与物，产物里只有 SMILES 合法的才入池——写坏的中间体
+       不入池，下一步就不会把坏 SMILES 逐字复制下去。入池时去掉映射号，
+       下一步重新标号不打架。 */
+    function poolSpeciesItem(item) {
+      return { label: speciesItemLabel(item),
+        smiles: speciesItemSmiles(item).replace(/:\d+(?=\])/g, "") };
+    }
+    function initialSpeciesPool(list) {
+      var out = [];
+      cleanSpeciesItems(list, null).forEach(function (item) {
+        if (!parseSpeciesQuiet(item)) return;
+        var fp = speciesFingerprint(item);
+        if (!out.some(function (x) { return speciesFingerprint(x) === fp; })) {
+          out.push(poolSpeciesItem(item));
+        }
+      });
+      return out;
+    }
+    function poolAfterStep(pool, step) {
+      var out = (pool || []).slice();
+      mechSpeciesList(step, ["left", "reactants", "before"]).forEach(function (item) {
+        var fp = speciesFingerprint(item), at = -1;
+        out.forEach(function (x, i) {
+          if (at < 0 && fp && speciesFingerprint(x) === fp) at = i;
+        });
+        if (at < 0) {
+          var st = parseSpeciesQuiet(item);
+          if (st) out.forEach(function (x, i) {
+            var xs = parseSpeciesQuiet(x);
+            if (at < 0 && xs && totalCharge(xs) === totalCharge(st) &&
+                countsMatch(structCounts(xs), structCounts(st))) at = i;
+          });
+        }
+        if (at >= 0) out.splice(at, 1);
+      });
+      mechSpeciesList(step, ["right", "products", "after"]).forEach(function (item) {
+        if (!parseSpeciesQuiet(item)) return;
+        var fp = speciesFingerprint(item);
+        if (!out.some(function (x) { return speciesFingerprint(x) === fp; })) {
+          out.push(poolSpeciesItem(item));
+        }
+      });
+      return out;
+    }
     /* 每一步单独校验（分段答题靠它决定要不要让 AI 重答这一步，最后
-       呈现时也标在每一步下面）：左右结构能不能解析、价态合不合理、
-       本步原子和电荷守不守恒、弯箭头编号在不在左边结构里且断的键
-       真的相连、夺质子箭头有没有指向 H、左边底物接不接得上上一步
-       中间体（第一步接总反应物、最后一步接总产物）。只查程序能查的，
-       机理对不对仍要对课本。 */
+       呈现时也标在每一步下面）：先清理旁观物，再查左右 SMILES 合不合法、
+       价态、本步原子和电荷守恒、每支箭头编号在不在且断的键真的相连、
+       左边有没有箭头碰不到的旁观物、参与物个数对不对得上大纲、左边
+       接不接得上可用结构池（不是非接上一步不可：AlCl3 活化酰氯时底物
+       本就不该出现）、最后一步接总产物。问题带权重：SMILES 写坏最重，
+       因为解析失败会跳过守恒检查、问题条数反而少，按条数挑稿会挑中
+       画不出的那稿。只查程序能查的，机理对不对仍要对课本。 */
     function validateMechanismStep(step, context) {
       context = context || {};
-      var issues = [];
+      cleanMechanismStep(step);
+      var issues = [], score = 0;
+      function addIssue(message, weight) {
+        issues.push(message);
+        score += weight || 10;
+      }
       function parseList(list, sideName) {
         return (list || []).map(function (item) {
           item = typeof item === "string" ? { smiles: item } : (item || {});
-          var label = String(item.label || item.name || "").trim();
-          var smiles = String(item.smiles || item.SMILES || item.smi || "").trim();
-          var rec = { label: label, smiles: smiles, coef: +item.coefficient || 1, st: null };
+          var label = speciesItemLabel(item);
+          var smiles = speciesItemSmiles(item);
+          var rec = { label: label, smiles: smiles, coef: +item.coefficient || 1, st: null,
+            item: item };
           if (!smiles) {
-            issues.push(sideName + "「" + (label || "未命名分子") + "」没有 SMILES");
+            addIssue(sideName + "「" + (label || "未命名分子") + "」没有 SMILES", 100);
             return rec;
           }
           try { rec.st = parseSMILES(smiles); }
           catch (e) {
-            issues.push(sideName + "「" + (label || smiles) + "」的 SMILES 解析失败（" + e.message + "）");
+            addIssue(sideName + "「" + (label || smiles) + "」的 SMILES 不合法（" + e.message +
+              "）：「" + smiles + "」。环数字 1-9 写在方括号外、每个恰出现两次，" +
+              ":11 这类映射号在方括号里、不能关环；不要在这个坏串上打补丁，" +
+              "按参与物的结构整串重写", 100);
             return rec;
           }
           var valence = structureValenceIssue(rec.st);
           if (valence) {
-            issues.push(sideName + "「" + (label || smiles) + "」有 " + valence.element +
-              " 成键数 " + valence.sum + "，超过正常价态");
+            addIssue(sideName + "「" + (label || smiles) + "」有 " + valence.element +
+              " 成键数 " + valence.sum + "，超过正常价态", 40);
           }
           rec.counts = structCounts(rec.st);
           rec.charge = totalCharge(rec.st);
@@ -5651,16 +5923,35 @@
         return x.st && y.st && x.charge === y.charge && countsMatch(x.counts, y.counts);
       }
       function quietParse(list) {
-        var keep = issues.length;
-        var recs = parseList(list, "");
-        issues.length = keep;
+        var keep = issues.length, keepScore = score;
+        var recs = parseList(cleanSpeciesItems(list, null), "");
+        issues.length = keep; score = keepScore;
         return recs.filter(function (r) { return r.st; });
       }
       var left = parseList(mechSpeciesList(step, ["left", "reactants", "before"]), "左边");
       var right = parseList(mechSpeciesList(step, ["right", "products", "after"]), "右边");
       parseList(mechSpeciesList(step, ["transition_state", "ts"]), "过渡态");
-      if (!left.length) issues.push("这一步没有给出左边结构");
-      if (!right.length) issues.push("这一步没有给出中间体或产物");
+      if (!left.length) addIssue("这一步没有给出左边结构", 100);
+      if (!right.length) addIssue("这一步没有给出中间体或产物", 100);
+      if (left.length > 3) {
+        addIssue("左边写了 " + left.length + " 个结构：基元步通常只有 1 到 2 个参与物，" +
+          "旁观物、反离子和上一步副产物不要写", 25);
+      }
+      /* 大纲已定这一步谁参与：个数对不上多半是把旁观物抄进来或漏了参与物 */
+      var plannedLeft = context.plan && Array.isArray(context.plan.left_species)
+        ? context.plan.left_species.filter(Boolean) : [];
+      var plannedRight = context.plan && Array.isArray(context.plan.right_species)
+        ? context.plan.right_species.filter(Boolean) : [];
+      if (plannedLeft.length && left.length !== plannedLeft.length) {
+        addIssue("这一步参与物应只有 " + plannedLeft.length + " 个（" +
+          plannedLeft.join("、") + "），现在左边写了 " + left.length +
+          " 个：只写参与物，其余删掉", 30);
+      }
+      if (plannedRight.length && right.length !== plannedRight.length) {
+        addIssue("这一步右边应只有 " + plannedRight.length + " 个（" +
+          plannedRight.join("、") + "），现在写了 " + right.length +
+          " 个：只写参与物直接变成的结构，不要抄旁观物", 18);
+      }
       if (left.length && right.length &&
           left.concat(right).every(function (r) { return r.st; })) {
         var L = totals(left), R = totals(right), diffs = [];
@@ -5669,13 +5960,15 @@
             diffs.push(k + " 左 " + (L.count[k] || 0) + "、右 " + (R.count[k] || 0));
           }
         });
-        if (diffs.length) issues.push("本步原子不守恒（" + diffs.join("，") + "）");
+        if (diffs.length) addIssue("本步原子不守恒（" + diffs.join("，") + "）", 35);
         if (L.charge !== R.charge) {
-          issues.push("本步电荷不守恒（左 " + L.charge + "，右 " + R.charge + "）");
+          addIssue("本步电荷不守恒（左 " + L.charge + "，右 " + R.charge + "）", 25);
         }
       }
       var arrows = Array.isArray(step.arrows) ? step.arrows : [];
-      if (context.requireArrows !== false && !arrows.length) issues.push("这一步没有给出弯箭头");
+      if (context.requireArrows !== false && !arrows.length) {
+        addIssue("这一步没有给出弯箭头", 40);
+      }
       var maps = {}, duplicated = {};
       left.forEach(function (r, si) {
         if (!r.st) return;
@@ -5686,7 +5979,20 @@
         });
       });
       if (Object.keys(duplicated).length) {
-        issues.push("左边原子编号 " + Object.keys(duplicated).join("、") + " 重复");
+        addIssue("左边原子编号 " + Object.keys(duplicated).join("、") + " 重复", 20);
+      }
+      /* 清理后还剩箭头碰不到的左边结构：不是旁观物就是漏标编号，
+         两种都要重答，不能留着误导箭头自动匹配 */
+      if (arrows.length && left.length > 1) {
+        var refs = arrowReferencedMaps(arrows);
+        if (left.some(function (r) { return speciesTouchedByArrows(r.item, refs); })) {
+          left.forEach(function (r) {
+            if (!speciesTouchedByArrows(r.item, refs)) {
+              addIssue("左边「" + (r.label || r.smiles) + "」没有任何弯箭头碰到：" +
+                "旁观物就删掉，参与反应就给它标映射号并写对箭头", 30);
+            }
+          });
+        }
       }
       var intent = protonTransferIntent(
         String(step.label || step.title || "") + " " +
@@ -5705,42 +6011,44 @@
           var bondedPair = x.species === y.species && x.st.bonds.some(function (b) {
             return (b.a === x.local && b.b === y.local) || (b.a === y.local && b.b === x.local);
           });
-          if (!bondedPair) issues.push("第 " + (ai + 1) + " 支箭头断的键两端并不相连");
+          if (!bondedPair) addIssue("第 " + (ai + 1) + " 支箭头断的键两端并不相连", 20);
         }
         var src = spec.lone != null ? maps[spec.lone] : null;
         if (src && (src.atom.el === "H" || src.atom.charge > 0)) {
-          issues.push("第 " + (ai + 1) + " 支箭头从" + (src.atom.el === "H" ? "氢" : "正电荷") +
-            "出发，箭头应从电子对出发");
+          addIssue("第 " + (ai + 1) + " 支箭头从" + (src.atom.el === "H" ? "氢" : "正电荷") +
+            "出发，箭头应从电子对出发", 18);
         }
         if (intent && src && !loneChecked) {
           loneChecked = true;
           var target = spec.toAtom != null ? maps[spec.toAtom] : null;
           if (target && target.atom.el !== "H") {
-            issues.push("夺质子箭头没有指向 H（指到 " + target.atom.el + "）");
+            addIssue("夺质子箭头没有指向 H（指到 " + target.atom.el + "）", 20);
           }
         }
       });
       if (Object.keys(missing).length) {
-        issues.push("弯箭头编号 " + Object.keys(missing).join("、") + " 在左边结构里不存在");
+        addIssue("弯箭头编号 " + Object.keys(missing).join("、") + " 在左边结构里不存在", 25);
       }
-      function checkJoin(recs, others, message) {
+      function checkJoin(recs, others, message, weight) {
         if (!recs.length || !others.length) return;
         if (!recs.some(function (r) {
           return others.some(function (o) { return sameComposition(r, o); });
-        })) issues.push(message);
+        })) addIssue(message, weight);
       }
-      if (context.previousRight && context.previousRight.length) {
-        checkJoin(left, quietParse(context.previousRight),
-          "左边底物与上一步中间体对不上（原子组成不同）");
-      } else if (context.isFirst && context.reactants && context.reactants.length) {
-        checkJoin(left, quietParse(context.reactants),
-          "左边底物与总反应物对不上（原子组成不同）");
+      /* 衔接查可用池，不查上一步：活化试剂的那一步用的是总反应物里的
+         酰氯，底物还躺在池里等下一步，这才是对的画法 */
+      var available = context.available && context.available.length ? context.available
+        : (context.previousRight || []).concat(context.reactants || []);
+      if (available.length) {
+        checkJoin(left, quietParse(available),
+          "左边结构与可用结构（总反应物和前面合法中间体）都对不上（原子组成不同），" +
+          "参与物要逐键复制池里的确切 SMILES", 18);
       }
       if (context.isLast && context.products && context.products.length) {
         checkJoin(right, quietParse(context.products),
-          "右边产物与总产物对不上（原子组成不同）");
+          "右边产物与总产物对不上（原子组成不同）", 20);
       }
-      return { state: issues.length ? "fail" : "pass", issues: issues };
+      return { state: issues.length ? "fail" : "pass", issues: issues, score: score };
     }
     /* 拍照解题结果的平面机理图：优先用 AI 的 mechanism_diagram（分步、
        带中间体和弯箭头编号）；AI 没给时退回反应物 → 产物结构图，
@@ -5750,7 +6058,7 @@
       steps = steps.filter(function (s) {
         return s && typeof s === "object" &&
           (mechSpeciesList(s, ["left", "reactants", "before"]).length ||
-           mechSpeciesList(s, ["right", "products", "after"]).length);
+           mechSpeciesList(s, ["right", "products", "after"]).length || s._check);
       }).slice(0, 8);
       var fallback = false;
       if (!steps.length) {
@@ -5768,7 +6076,12 @@
           "下面按 AI 给的 SMILES 尝试画出结构和弯箭头，但前端校验发现：" +
           esc(check.issues.join("；")) + "。对课本改对后再抄到纸上。</div>";
       }
+      /* 画之前先清理每步的旁观物（箭头自动匹配就不会被叔丁醇之类带偏），
+         可用池随步骤推进，衔接校验查池、不强制接上一步 */
+      var pool = initialSpeciesPool(structureList(data, "reactants"));
       steps.forEach(function (step, si) {
+        if (!fallback) cleanMechanismStep(step);
+        var available = pool.slice();
         var title = String(step.label || step.title || ("第 " + (si + 1) + " 步")).trim();
         var leftList = mechSpeciesList(step, ["left", "reactants", "before"]);
         var tsList = mechSpeciesList(step, ["transition_state", "ts"]);
@@ -5807,12 +6120,14 @@
         var stepCheck = null;
         if (!fallback) {
           stepCheck = step._check || validateMechanismStep(step, {
-            previousRight: si ? mechSpeciesList(steps[si - 1], ["right", "products", "after"]) : null,
+            available: available,
             isFirst: si === 0, isLast: si === steps.length - 1,
             reactants: structureList(data, "reactants"),
             products: structureList(data, "products")
           });
+          pool = poolAfterStep(pool, step);
         }
+        var removed = step._removedSpectators || [];
         html += '<div class="mech-step"><div class="mech-step-head">' +
           '<span class="mech-step-no">STEP ' + (si + 1) + "</span>" +
           '<span class="mech-step-title">' + esc(title) + "</span>" +
@@ -5824,6 +6139,8 @@
           (stepCheck ? (stepCheck.state === "pass"
             ? '<p class="mech-check good">✓ 本步单独校验通过（守恒、价态、箭头编号与衔接）</p>'
             : '<p class="mech-check bad"><b>本步单独校验：</b>' + esc(stepCheck.issues.join("；")) + "。</p>") : "") +
+          (removed.length ? '<p class="mech-auto">程序已移除本步未参与的旁观物：' +
+            esc(removed.join("、")) + "（课本机理每步只画键在变的结构）。</p>" : "") +
           (autoNotes.length ? '<p class="mech-auto">' + esc(autoNotes.join("；")) + "。</p>" : "") +
           (errors.length ? '<p class="mech-errors">' + esc(errors.join("；")) + "。</p>" : "") +
           "</div>";
@@ -6720,22 +7037,28 @@
        结果不画球棍模型：先给课本式平面机理图（骨架式 + 红色弯箭头 +
        中间体横向摆，AI 给 SMILES 和原子编号、程序画坐标），文字讲解在后；
        校验失败也照画能解析的结构并在图上标注，命中预设机理时再播预设动画。 */
-    /* 一步机理图的写法，一次答完和分段答题共用同一份规则 */
+    /* 一步机理图的写法，一次答完和分段答题共用同一份规则。
+       两条是被真实错图逼出来的：每步只写参与物（旁观物一进来，守恒、
+       箭头匹配全乱），映射号从 11 起（用 1-9 时模型把 [C:2] 当成关环，
+       环编号 2 没闭合、整张中间体画不出）。 */
     var MECHANISM_STEP_RULE =
-      "每步 left 是这一步开始时画在纸上的结构（底物 + 这一步进攻或夺质子的试剂，1 到 3 个分子），arrows 是这一步全部弯箭头，right 是这一步结束的中间体或产物（包括离去基团和副产物），right_label 填中间体或产物；下一步 left 必须和上一步 right 的结构一致（可再加新试剂）。" +
-      "分子 label 用不超过 10 个字的短名，note 不超过 30 字，conditions 只写反应箭头上方的短条件（如 AlCl3、Δ）或空字符串。" +
-      "弯箭头定位：left 的 SMILES 里只给弯箭头涉及的原子标映射编号，写法 [OH-:1]、[C:2]、[Cl:3]、[O:4]、[n:5]；同一步 left 内编号唯一、跨分子也不能重复，从 1 开始，right 不用标编号。" +
-      "每步写完 arrows 必须逐支自检：arrows 里出现的每个编号都必须以 :编号 的形式真实出现在这一步 left 的某个 SMILES 里，from_bond 的两个原子必须在 SMILES 里直接相连；缺哪个编号就回头给那个原子补上，不许引用没标过的编号，也不许沿用上一步的编号。" +
-      "arrows 每支三选一起点、二选一终点：{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2} 是孤对电子进攻；{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2} 是成键电子对断键、跟离去原子走；{\"from_bond\":[1,2],\"to_bond\":[2,3],\"electrons\":2} 是电子对移去形成新键或双键；自由基单电子用 from_atom 且 electrons 填 1。" +
+      "参与物硬规则（最重要）：每步 left 只写这一步键或电子在变的结构，通常 1 到 2 个、最多 3 个，left 里每个结构都必须被至少一支弯箭头碰到；right 只写这些参与物直接变成的中间体或产物（包括离去基团和本步副产物）。旁观物一律不写：反离子 K+、Na+、Li+ 不画（t-BuOK 写 CC(C)(C)[O-]，NaOH 写 [OH-]，NaH 写 [H-]），上一步的副产物（如去质子后生成的叔丁醇）不带进下一步，等着后面才反应的底物不写进试剂活化步，这一步没碰到的催化剂片段（如亲电进攻时的 AlCl4-）不写，溶剂不写（溶剂分子亲自夺质子或进攻时除外）。不要为了「衔接」把上一步 right 全部抄进 left——课本机理每步只画参与物。" +
+      "常见步的参与物照此办：碱夺质子后分子内关环，关环步 left 只有那个负离子本身；傅-克酰基化活化步 left 只有酰氯和 AlCl3（Cl 孤对到 Al、C-Cl 键电子到 Cl，right 是酰基正离子和 AlCl4-），进攻步 left 只有底物和酰基正离子，去质子步 left 是 σ 络合物和 AlCl4-（right 是产物、HCl 和 AlCl3）；SN1 电离步 left 只有底物。催化剂和副产物只在它自己的键在变的那一步出现。" +
+      "常用结构确切 SMILES，不要自创：AlCl3 是 Cl[Al](Cl)Cl，AlCl4- 是 [Al-](Cl)(Cl)(Cl)Cl，苯甲酰氯 O=C(Cl)c1ccccc1，苯甲酰正离子 O=[C+]c1ccccc1（正电荷在羰基碳上，Al 不连在酰基碳上），叔丁氧负离子 CC(C)(C)[O-]，叔丁醇 CC(C)(C)O，HCl 是 Cl，氯离子 [Cl-]，氢氧根 [OH-]，水合氢 [OH3+]。" +
+      "分子 label 用不超过 10 个字的短名，note 不超过 30 字，conditions 只写反应箭头上方的短条件（如 AlCl3、Δ）或空字符串，right_label 填中间体或产物。" +
+      "弯箭头定位：left 的 SMILES 里只给弯箭头涉及的原子标映射号，映射号一律从 11 开始用两位数字（11、12、13…），写法 [OH-:11]、[C:12]、[Cl:13]、[n:14]；同一步 left 内唯一、跨分子也不能重复，right 不标映射号。环数字是另一回事：环数字 1-9 写在方括号外、紧跟原子，如 c1ccccc1；[C:12]2 表示映射号 12 加环 2 的一个端点。绝不许用 :2 这类一位映射号，更不许把映射号当关环。" +
+      "SMILES 合法性硬规则（程序会逐串解析，写坏就重答）：每个 SMILES 输出前从左到右扫一遍——方括号外的每个环数字恰出现两次，括号配平，分支接在括号前原子上、分支后主链仍从该原子继续，逐原子价态正常。稠环先数环原子再写：5-5 稠环共用 2 个原子共 8 个环原子，5-6 稠环共 9 个，共用的两个原子各带两个环数字（如吲哚 c1ccc2[nH]ccc2c1）。分子内成环的产物只比底物多一根新键、少离去基团和已被夺走的质子：碳数不变，未反应的酰胺侧链还是酰胺侧链，不许变成内酰胺、不许多出或少掉羰基、不许漏 CH2。" +
+      "每步写完 arrows 必须逐支自检：arrows 里出现的每个编号都必须以 :编号 的形式真实出现在这一步 left 的某个 SMILES 里，from_bond 的两个原子必须在 SMILES 里直接相连，left 每个结构都被箭头碰到；缺哪个编号就回头给那个原子补上，不许引用没标过的编号，也不许沿用上一步的编号。" +
+      "arrows 每支三选一起点、二选一终点：{\"from_lone_pair\":11,\"to_atom\":12,\"electrons\":2} 是孤对电子进攻；{\"from_bond\":[12,13],\"to_atom\":13,\"electrons\":2} 是成键电子对断键、跟离去原子走；{\"from_bond\":[11,12],\"to_bond\":[12,13],\"electrons\":2} 是电子对移去形成新键或双键；自由基单电子用 from_atom 且 electrons 填 1。" +
       "箭头永远从电子对出发，不许从正电荷或空轨道出发；这一步所有箭头列全，进攻和断键通常同时有两支，质子转移也有两支。" +
-      "涉及氢的箭头必须把那个氢写成显式 [H:编号] 连在结构上（如碱夺吡咯 N-H：结构写 [H:4][n:1]1cccc1 后接侧链，碱孤对 to_atom 4，N-H 键 from_bond [1,4]、to_atom 1），不许指向没画出来的氢。结构规则里「不写映射号、不写显式 [H]」只指 reactants/products 总清单，机理图 left 必须写映射号和箭头涉及的显式氢，这条优先。" +
-      "电荷写进 SMILES（[n-]、[OH-]、[Cl-]），带电原子按实际氢数明写（有 1H 的碳正离子写 [CH+]、无 H 才写 [C+]，质子化氧同理），中间体的电荷位置必须正确；自由基写 [CH3]、[OH]，卤素自由基写 [Cl•:1]。题目中的 R 仍以甲基代替。图里结构必须和文字机理是同一个反应，不许为了好画换底物或简化掉侧链。" +
-      "transition_state 可选：只有协同一步（SN2、E2、周环）且你确定部分键时才给一个结构，正在形成和断裂的键照常连上、并在 dashed_bonds 里用原子编号列出，如 {\"label\":\"过渡态\",\"smiles\":\"C[C:2]([OH:1])[Cl:3]\",\"dashed_bonds\":[[1,2],[2,3]]}；拿不准就填 []，多步机理以中间体为主，不许硬编过渡态。";
+      "涉及氢的箭头必须把那个氢写成显式 [H:编号] 连在结构上（如碱夺吡咯 N-H：结构写 [H:14][n:11]1cccc1 后接侧链，碱孤对 to_atom 14，N-H 键 from_bond [11,14]、to_atom 11），不许指向没画出来的氢。结构规则里「不写映射号、不写显式 [H]」只指 reactants/products 总清单，机理图 left 必须写映射号和箭头涉及的显式氢，这条优先。" +
+      "电荷写进 SMILES（[n-]、[OH-]、[Cl-]），带电原子按实际氢数明写（有 1H 的碳正离子写 [CH+]、无 H 才写 [C+]，质子化氧同理），中间体的电荷位置必须正确；自由基写 [CH3]、[OH]，卤素自由基写 [Cl•:11]。题目中的 R 仍以甲基代替。图里结构必须和文字机理是同一个反应，不许为了好画换底物或简化掉侧链。" +
+      "transition_state 可选：只有协同一步（SN2、E2、周环）且你确定部分键时才给一个结构，正在形成和断裂的键照常连上、并在 dashed_bonds 里用原子编号列出，如 {\"label\":\"过渡态\",\"smiles\":\"C[C:12]([OH:11])[Cl:13]\",\"dashed_bonds\":[[11,12],[12,13]]}；拿不准就填 []，多步机理以中间体为主，不许硬编过渡态。";
     var MECHANISM_DIAGRAM_RULE =
       "平面机理图规则（结果的主要形式，有机理就必须给，不许只给文字）：mechanism_diagram.steps 按机理基元步给 1 到 6 步，与 stages 步数一致。有中间体必须单独画出来，不许把多步合并成一步；SN2、E2 就是一步。" +
       MECHANISM_STEP_RULE +
-      "机理图不许重新凭印象画结构：第一步底物和试剂逐键复制 reactants 的对应 SMILES，终步产物逐键复制 products 的对应 SMILES，只可加映射号和弯箭头需要的显式 [H]；中间体只能在上一步结构上改本步形成或断裂的键、电荷和离去/加入的片段，未反应的环、连接点、侧链 CH2 数和 N(C)C 原样保留。每步写完核对重原子，除明确离去或加入的片段外不得增减，R 仍是已代替的甲基、不许变回 R。" +
-      "完整例子（氯乙烷 SN2）：steps=[{\"label\":\"背面进攻，Cl 离去\",\"left\":[{\"label\":\"氢氧根\",\"smiles\":\"[OH-:1]\"},{\"label\":\"氯乙烷\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2},{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"乙醇\",\"smiles\":\"CCO\"},{\"label\":\"氯离子\",\"smiles\":\"[Cl-]\"}],\"right_label\":\"产物\",\"conditions\":\"\",\"note\":\"背面进攻，构型翻转\"}]。" +
+      "机理图不许重新凭印象画结构：参与物逐键复制 reactants 或前面中间体的对应 SMILES，终步产物逐键复制 products 的对应 SMILES，只可加映射号、弯箭头需要的显式 [H] 并去掉反离子；中间体只能在参与物上改本步形成或断裂的键、电荷和离去/加入的片段，未反应的环、连接点、侧链 CH2 数和 N(C)C 原样保留。每步写完核对重原子，除明确离去或加入的片段外不得增减，R 仍是已代替的甲基、不许变回 R。" +
+      "完整例子（氯乙烷 SN2）：steps=[{\"label\":\"背面进攻，Cl 离去\",\"left\":[{\"label\":\"氢氧根\",\"smiles\":\"[OH-:11]\"},{\"label\":\"氯乙烷\",\"smiles\":\"C[C:12][Cl:13]\"}],\"arrows\":[{\"from_lone_pair\":11,\"to_atom\":12,\"electrons\":2},{\"from_bond\":[12,13],\"to_atom\":13,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"乙醇\",\"smiles\":\"CCO\"},{\"label\":\"氯离子\",\"smiles\":\"[Cl-]\"}],\"right_label\":\"产物\",\"conditions\":\"\",\"note\":\"背面进攻，构型翻转\"}]。" +
       "只问概念或计算、没有机理可画时 mechanism_diagram 填 {\"steps\":[]}，不要编反应。mechanism_diagram 只给 SMILES 和编号，绝对不要给坐标。";
     var PHOTO_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
@@ -6747,7 +7070,7 @@
       "\"direct_answer\":\"先给结论，2到3句\"," +
       "\"reactants\":[{\"name\":\"名称\",\"connectivity\":\"C=C\",\"smiles\":\"C=C\",\"atom_count\":\"C2; H=2+2=4\",\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}]," +
       "\"products\":[{\"name\":\"产物名称\",\"connectivity\":\"CH3-CH2-Br\",\"smiles\":\"CCBr\",\"atom_count\":\"C2 Br1; H=3+2+0=5\",\"formula\":\"C2H5Br\",\"coefficient\":1,\"charge\":0}]," +
-      "\"mechanism_diagram\":{\"steps\":[{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}]}," +
+      "\"mechanism_diagram\":{\"steps\":[{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:12][Cl:13]\"}],\"arrows\":[{\"from_bond\":[12,13],\"to_atom\":13,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}]}," +
       "\"equation\":\"配平方程式或空字符串；分子式只能抄上面已数出的 formula\",\"conditions\":\"反应条件\"," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
       "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
@@ -6763,7 +7086,8 @@
        请求单独答，每步程序单独校验（守恒、价态、箭头编号、衔接），
        没通过就把问题发回去重答这一步，最后拼成完整答案一起呈现。
        一次答完时结构、编号和讲解挤在一个大 JSON 里最容易互相打架，
-       拆开后每步只盯着上一步的确切 SMILES 改本步的键。后端按每次
+       拆开后每步只盯着可用池里本步参与物的确切 SMILES 改本步的键，
+       旁观物和写坏的结构都不往下带。后端按每次
        AI 调用计试用，免费试用只有 1 次，所以试用仍走上面的一次答完，
        呈现时同样每步单独校验并标注。 */
     var PHOTO_PLAN_SYSTEM =
@@ -6775,29 +7099,30 @@
       "\"reactants\":[{\"name\":\"名称\",\"connectivity\":\"C=C\",\"smiles\":\"C=C\",\"atom_count\":\"C2; H=2+2=4\",\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}]," +
       "\"products\":[{\"name\":\"产物名称\",\"connectivity\":\"CH3-CH2-Br\",\"smiles\":\"CCBr\",\"atom_count\":\"C2 Br1; H=3+2+0=5\",\"formula\":\"C2H5Br\",\"coefficient\":1,\"charge\":0}]," +
       "\"equation\":\"配平方程式或空字符串；分子式只能抄上面已数出的 formula\",\"conditions\":\"反应条件\"," +
-      "\"step_plan\":[{\"label\":\"步骤名\",\"task\":\"这一步发生什么：谁进攻或夺谁的质子、成什么键、断什么键、生成什么中间体或产物，不超过 80 字\",\"reagents\":\"这一步新加入的试剂，没有填空字符串\"}]," +
+      "\"step_plan\":[{\"label\":\"步骤名\",\"task\":\"这一步发生什么：谁进攻或夺谁的质子、成什么键、断什么键、生成什么中间体或产物，不超过 80 字\",\"left_species\":[\"这一步参与物短名，注明来历，如 吡咯负离子（前面中间体）\"],\"right_species\":[\"参与物直接变成的结构短名\"],\"reagents\":\"这一步新加入的试剂，没有填空字符串\"}]," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
       "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
       "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[]}}。" +
       "拆步规则：step_plan 按机理基元步给 1 到 6 步，有中间体就单独一步，质子转移单独一步，不许把多步合并成一步；SN2、E2 就是一步，不要硬拆，酯化、内酯化给全五步。" +
       "题目指定只做某一步或某几步（如只画 Step 1、Step 1 和 Step 2）时，reactants、products、equation 和 step_plan 都只写所问范围：指定步内部有几个基元步就拆几个（如碱夺质子再分子内关环是两步），后面的反应不要答。" +
+      "参与物硬规则（大纲就定死，后面每步只准画这些）：left_species 只列这一步键或电子在变的结构，通常 1 到 2 个、最多 3 个；right_species 只列它们直接变成的结构（包括离去基团和本步副产物）。旁观物不许进任何一步的清单：反离子 K+、Na+、Li+ 永远不列（t-BuOK 的参与物是叔丁氧负离子），上一步副产物不带进下一步（去质子生成的叔丁醇不进关环步，关环步只有负离子本身），等着后面反应的底物不进试剂活化步（傅-克活化步只有酰氯和 AlCl3，进攻步只有底物和酰基正离子，去质子步是 σ 络合物和 AlCl4-、右边产物加 HCl 加 AlCl3），SN1 电离步只有底物。催化剂和副产物只在它自己的键在变的那一步出现。left_species 每项注明来历（总反应物／前面中间体／新试剂），新试剂可以是总清单里没列的催化剂如 AlCl3。" +
+      "总清单合法性：reactants、products 每个 SMILES 输出前扫一遍，方括号外每个环数字恰出现两次、括号配平、价态正常；products 列全主产物和副产物（醇、HCl、盐等），两边原子和电荷守恒，程序会解析校验、不过会让你重答大纲。" +
       "每步 label 要说清这一步的化学（如「t-BuO- 夺吡咯 N-H」「分子内 SN2 关环」「吡咯进攻苯甲酰正离子」「去质子恢复芳香性」），task 写清进攻位点、离去基团和中间体电荷位置，后面逐步答题只按这份大纲走。" +
       "只问概念或计算、没有机理可画时 step_plan 填 []，把讲解写进 visualization.stages（每项 label、description、electron_flow），不要编反应。" +
       "确认内容规则：确认内容里没有的官能团、结构、条件和数字绝对不要编造（R 以甲基代替除外，见结构规则硬规则（5））；结构仍不确定时 recognition_confidence 填中或低并在 recognition_note 写明，但含 R、R2、NR2、CONR2 不算不确定，必须以甲基代替并给出 SMILES。" +
       STRUCTURE_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     var PHOTO_STEP_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
-      "这是分段答题的其中一步：用户消息里有确认后的题目、总反应物和总产物 SMILES、分步大纲、上一步的结果和现在要答的那一步。你只答指定的这一步，不许答其他步、不许改大纲、不许提前生成后面的中间体。" +
+      "这是分段答题的其中一步：用户消息里有分步大纲、可用结构池（总反应物和前面已通过解析的中间体，SMILES 是确切的）、总产物和现在要答的那一步及它唯一的参与物清单。你只答指定的这一步，不许答其他步、不许改大纲、不许提前生成后面的中间体。可用池是「手边有的结构」，不是这一步要画的：池里没被本步参与物清单点名的结构一律不写进 left 或 right。" +
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
-      "{\"step\":{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}," +
+      "{\"step\":{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:12][Cl:13]\"}],\"arrows\":[{\"from_bond\":[12,13],\"to_atom\":13,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}," +
       "\"stage\":{\"label\":\"步骤名\",\"description\":\"这一步发生什么、中间体是什么、电荷在哪、立体化学如何\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}}。" +
       MECHANISM_STEP_RULE +
-      "衔接硬规则：left 的底物逐键复制用户消息里给的上一步 right 主结构 SMILES（第一步复制总反应物的对应 SMILES），只可加映射号和弯箭头需要的显式 [H]，可以去掉已离去的副产物、加入这一步的试剂；right 只能在这一步 left 的结构上改本步形成或断裂的键、电荷和离去/加入的片段，未反应的环、连接点、侧链 CH2 数和 N(C)C 原样保留。最后一步 right 的主产物必须和总产物对应 SMILES 一致。R 仍是已代替的甲基、不许变回 R。" +
-      "本步守恒硬规则（程序会单独校验这一步，不过会让你重答）：left 和 right 的原子和电荷必须完全守恒，离去基团、副产物、被夺质子的去向和所有离子都要列出来，催化剂要么两边都列、要么都不列；写完逐元素把两边数一遍，差一个原子就回头补齐或改对结构，不许靠改分子式凑数。" +
+      "衔接硬规则：left 的每个参与物，池里有的就逐键复制池里的确切 SMILES，只可加映射号（11 起）和弯箭头需要的显式 [H]，不许改环、连接点、侧链 CH2 数和 N(C)C；池里没有的只能是参与物清单注明的新试剂（如 AlCl3），按确切 SMILES 写。right 只能在 left 参与物上改本步形成或断裂的键、电荷和离去/加入的片段：先把参与物 SMILES 抄下来再改那一两根键，未反应的部分逐字保留，不许凭印象重画整个骨架。最后一步 right 的主产物必须和总产物对应 SMILES 一致。R 仍是已代替的甲基、不许变回 R，SMILES 里不许出现 R、X、Ph、Et 等缩写。" +
+      "本步守恒硬规则（程序会单独校验这一步，不过会让你重答）：left 和 right 的原子和电荷必须完全守恒，只算参与物和它们直接变成的结构——守恒靠写对离去基团和质子去向，不靠把旁观物两边各抄一份。写完逐元素把两边数一遍，差一个原子就回头改对结构。" +
       "夺质子硬规则：这一步是碱夺质子、去质子或质子化时，被夺的氢必须写成显式 [H:编号]，碱或 π 键的箭头 to_atom 必须是那个氢的编号，绝对不许指向连卤素的碳、卤素或羰基碳；X-H 键的箭头从那根键出发到 X 或正在形成的键。" +
-      "stage.electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，和 arrows 一一对应。只给 SMILES 和编号，绝对不要给坐标。" +
-      "下面结构规则里关于 SMILES 连接准确性、R 代替和价态的部分适用于这一步的每个 SMILES，但输出仍只按上面的结构，不要另外输出 reactants/products 清单。" +
-      STRUCTURE_RULE + CONDITION_RULE + SAFETY_RULE;
+      "stage.electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，和 arrows 一一对应。只给 SMILES 和编号，绝对不要给坐标，不要另外输出 reactants/products 清单。" +
+      CONDITION_RULE + SAFETY_RULE;
 
     var photoDataUrl = "";
     function compressPhoto(file) {
@@ -7134,12 +7459,15 @@
       card.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "start"});
     }
 
-    /* 分段答题：大纲一个请求，之后 n 步一步一个请求顺序答（每步都拿到
-       上一步的确切 SMILES），每步单独校验，不过就把问题发回去只重答
-       这一步一次，取校验问题少的那稿；全部答完才拼成完整答案一起呈现，
-       中途只显示进度，不先给半张图。 */
+    /* 分段答题：大纲先过程序校验（总 SMILES 合法、守恒、每步参与物
+       定死），之后 n 步一步一个请求。每步只拿到可用结构池和本步参与物
+       清单，不再把转述全文和上一步全部产物塞回去——第一版正是这样把
+       叔丁醇、K+、等着反应的底物和写坏的 SMILES 一路带下去，越答越乱。
+       每步单独校验，不过就带具体问题重答（最多三稿），按权重挑稿：
+       SMILES 写坏最重，不按问题条数挑。合法产物才入池。全部答完才
+       拼成完整答案一起呈现，中途只显示进度。 */
     function solvePhotoInSegments(host, question, transcript, tail) {
-      var data = null, plan = [], states = [], steps = [], stages = [];
+      var data = null, plan = [], states = [], steps = [], stages = [], pool = [];
       function paint(message) {
         host.innerHTML = '<div class="card" role="status"><p class="loading-text">' +
           esc(message) + "</p>" +
@@ -7150,54 +7478,185 @@
                   esc(states[i].text) + "</span></li>";
               }).join("") + "</ol>"
             : '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>') +
-          '<p class="muted small">一步一步答、每步单独校验，全部答完再一起呈现完整机理图和讲解。</p></div>';
+          '<p class="muted small">一步一步答、每步只画参与物并单独校验，全部答完再一起呈现完整机理图和讲解。</p></div>';
       }
-      function compact(list) {
+      function compact(list, legalOnly) {
         return (list || []).map(function (item) {
-          item = typeof item === "string" ? { smiles: item } : (item || {});
-          return { label: String(item.label || item.name || "").trim(),
-            smiles: String(item.smiles || item.SMILES || item.smi || "").trim() };
-        }).filter(function (x) { return x.smiles; });
+          return { label: speciesItemLabel(item), smiles: speciesItemSmiles(item) };
+        }).filter(function (x) {
+          return x.smiles && (!legalOnly || parseSpeciesQuiet(x));
+        });
+      }
+      function speciesNames(value) {
+        if (typeof value === "string") {
+          return value.split(/[、,，+]/).map(function (x) { return x.trim(); }).filter(Boolean);
+        }
+        if (!Array.isArray(value)) return [];
+        return value.map(function (item) {
+          if (typeof item === "string") return item.trim();
+          if (!item || typeof item !== "object") return "";
+          var name = String(item.name || item.label || "").trim();
+          var from = String(item.from || item.source || "").trim();
+          return name && from ? name + "（" + from + "）" : name;
+        }).filter(Boolean);
+      }
+      function planOf(candidate) {
+        return (Array.isArray(candidate.step_plan) ? candidate.step_plan : []).map(function (item) {
+          if (typeof item === "string") {
+            return { label: item, task: item, reagents: "", left_species: [], right_species: [] };
+          }
+          if (!item || typeof item !== "object") return null;
+          return {
+            label: String(item.label || item.title || "步骤").trim(),
+            task: String(item.task || item.description || item.what || "").trim(),
+            reagents: String(item.reagents || item.reagent || "").trim(),
+            left_species: speciesNames(item.left_species || item.participants || item.left),
+            right_species: speciesNames(item.right_species || item.outputs || item.right)
+          };
+        }).filter(Boolean).slice(0, 6);
+      }
+      /* 大纲先校验再逐步答：总结构写坏或不守恒、参与物没定死，后面
+         每步都会跟着错，先在这里打回去重答 */
+      function validatePlan(candidate, candidatePlan) {
+        var issues = [], score = 0;
+        function add(message, weight) { issues.push(message); score += weight; }
+        var sides = {};
+        ["reactants", "products"].forEach(function (side) {
+          sides[side] = structureList(candidate, side).map(function (item) {
+            var smiles = speciesItemSmiles(item), st = null;
+            if (!smiles) {
+              add(side + "「" + (speciesItemLabel(item) || "未命名") + "」没有 SMILES", 60);
+            } else {
+              try { st = parseSMILES(smiles); }
+              catch (e) {
+                add(side + "「" + (speciesItemLabel(item) || smiles) + "」的 SMILES 不合法（" +
+                  e.message + "）：「" + smiles + "」。环数字在方括号外、每个恰出现两次，" +
+                  "整串重写，不要打补丁", 100);
+              }
+            }
+            if (st && structureValenceIssue(st)) {
+              add(side + "「" + (speciesItemLabel(item) || smiles) + "」有原子超过正常价态", 40);
+            }
+            return { item: item, st: st };
+          });
+        });
+        if (sides.reactants.length && sides.products.length &&
+            sides.reactants.concat(sides.products).every(function (r) { return r.st; })) {
+          var L = speciesSideTotals(structureList(candidate, "reactants"));
+          var R = speciesSideTotals(structureList(candidate, "products"));
+          var diffs = [];
+          countKeys(L.count, R.count).forEach(function (k) {
+            if ((L.count[k] || 0) !== (R.count[k] || 0)) {
+              diffs.push(k + " 左 " + (L.count[k] || 0) + "、右 " + (R.count[k] || 0));
+            }
+          });
+          if (diffs.length) {
+            add("总反应原子不守恒（" + diffs.join("，") + "）：补全副产物（醇、HCl、盐等），" +
+              "催化剂不列入总清单，结构漏 CH2 或多羰基就改对 SMILES", 35);
+          }
+          if (L.charge !== R.charge) {
+            add("总反应电荷不守恒（左 " + L.charge + "，右 " + R.charge + "）", 25);
+          }
+        }
+        candidatePlan.forEach(function (item, i) {
+          if (!item.left_species.length) {
+            add("第 " + (i + 1) + " 步没有列 left_species 参与物", 20);
+          }
+          if (item.left_species.length > 3) {
+            add("第 " + (i + 1) + " 步参与物写了 " + item.left_species.length +
+              " 个：基元步通常 1 到 2 个，旁观物删掉", 25);
+          }
+          item.left_species.concat(item.right_species).forEach(function (name) {
+            if (/(^|[^A-Za-z])(K\+|Na\+|Li\+)|钾离子|钠离子|锂离子/.test(name)) {
+              add("第 " + (i + 1) + " 步把反离子「" + name + "」列成参与物：反离子不画", 20);
+            }
+          });
+        });
+        return { state: issues.length ? "fail" : "pass", issues: issues, score: score };
+      }
+      function planPrompt(issues) {
+        if (!issues) return question;
+        var note = "\n\n【上一稿大纲没通过程序校验】问题：" + issues.join("；") +
+          "。只改这些问题重新给完整大纲 JSON：每个 SMILES 合法（环数字在方括号外、" +
+          "每个恰出现两次）、总反应守恒、每步 left_species 只列参与物。";
+        var head = "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n";
+        var budget = 7800 - head.length - tail.length - note.length;
+        var text = transcript || "（转述已清空，只按下面字段解题）";
+        if (text.length > budget) {
+          text = text.slice(0, Math.max(0, budget - 20)) + "…（转述过长已截断，字段为准）";
+        }
+        return head + text + tail + note;
+      }
+      function answerPlan(attempt, best, issues) {
+        return callAI(PHOTO_PLAN_SYSTEM, planPrompt(issues)).then(function (text) {
+          var candidate = parseAIJSON(text);
+          if (!candidate || !(candidate.direct_answer || candidate.equation ||
+              candidate.visualization || diagramStepsOf(candidate).length)) {
+            return best || { plain: text };
+          }
+          var candidatePlan = planOf(candidate);
+          /* 概念/计算题没有机理可拆：不浪费请求重答 */
+          if (!candidatePlan.length) return { data: candidate, plan: [] };
+          var check = validatePlan(candidate, candidatePlan);
+          var current = { data: candidate, plan: candidatePlan, check: check };
+          if (!best || check.score <= best.check.score) best = current;
+          if (check.state === "pass" || attempt >= 3) return best;
+          paint("大纲校验发现问题（结构或参与物），正在让 AI 重答大纲…");
+          return answerPlan(attempt + 1, best, check.issues);
+        }, function (err) {
+          if (best && !ACCESS_ERRORS[err.code]) return best;
+          throw err;
+        });
       }
       function contextFor(i) {
         return {
-          previousRight: i && steps[i - 1]
-            ? mechSpeciesList(steps[i - 1], ["right", "products", "after"]) : null,
+          available: pool.slice(), plan: plan[i],
           isFirst: i === 0, isLast: i === plan.length - 1,
           reactants: structureList(data, "reactants"),
           products: structureList(data, "products")
         };
       }
       function stepPrompt(i, issues, attempt) {
-        var previous = i ? steps[i - 1] : null;
+        var item = plan[i];
         var lines = [
-          "【总反应物 SMILES】" + JSON.stringify(compact(structureList(data, "reactants"))),
-          "【总产物 SMILES】" + JSON.stringify(compact(structureList(data, "products"))),
-          "【分步大纲】\n" + plan.map(function (p, j) {
-            return (j + 1) + ". " + p.label + (p.task ? "：" + p.task : "");
+          "【分步大纲】\n" + plan.map(function (q, j) {
+            return (j + 1) + ". " + q.label + (q.task ? "：" + q.task : "") +
+              (q.left_species.length ? "［参与物：" + q.left_species.join("、") + "］" : "");
           }).join("\n"),
-          "【现在只答第 " + (i + 1) + "/" + plan.length + " 步】" + plan[i].label +
-            (plan[i].task ? "\n这一步要发生：" + plan[i].task : "") +
-            (plan[i].reagents ? "\n这一步新加入的试剂：" + plan[i].reagents : ""),
-          previous
-            ? "【上一步的 right（确切 SMILES，这一步 left 的底物必须逐键复制其中主结构，只可加映射号和显式 [H]，可去掉已离去的副产物）】\n" +
-              JSON.stringify(compact(mechSpeciesList(previous, ["right", "products", "after"])))
-            : "【第一步】left 的底物和试剂逐键复制总反应物的对应 SMILES，只可加映射号和弯箭头需要的显式 [H]。",
+          "【可用结构池（确切 SMILES，手边有的结构，不是本步要全画的；本步只取参与物清单点名的）】\n" +
+            (pool.length ? JSON.stringify(pool) : "（池里暂无合法结构，按下面确认题目写参与物）"),
+          "【总产物 SMILES】" + JSON.stringify(compact(structureList(data, "products"), true)),
+          "【现在只答第 " + (i + 1) + "/" + plan.length + " 步】" + item.label +
+            (item.task ? "\n这一步要发生：" + item.task : "") +
+            (item.reagents ? "\n这一步新加入的试剂：" + item.reagents : ""),
+          item.left_species.length
+            ? "【本步参与物（left 只能写这 " + item.left_species.length + " 个，一个不多一个不少）】" +
+              item.left_species.join("、") +
+              "。池里其他结构、上一步副产物、反离子一律不写。"
+            : "【本步参与物】left 只写这一步键在变的 1 到 2 个结构，旁观物不写。",
+          item.right_species.length
+            ? "【本步右边应有】" + item.right_species.join("、") : "",
           i === plan.length - 1
-            ? "【最后一步】right 的主产物必须和总产物对应 SMILES 一致，离去基团和副产物一并列出。" : "",
+            ? "【最后一步】right 的主产物必须和总产物对应 SMILES 一致。" : "",
           issues
             ? "【上一稿没通过本步单独校验】问题：" + issues.join("；") + "。" +
-              (attempt ? "\n上一稿的 step：" + JSON.stringify(attempt) : "") +
-              "\n只改这些问题重新答这一步：结构衔接、本步原子和电荷守恒、箭头编号真实存在且断的键相连、夺质子箭头指向显式氢，全部重新自检一遍再输出。"
+              (attempt ? "\n上一稿的 step（只作反面参考，写坏的 SMILES 不许复制）：" +
+                JSON.stringify(attempt) : "") +
+              "\n重新答这一步：left 只留参与物，池里结构逐键复制，坏 SMILES 整串重写" +
+              "（环数字在方括号外、每个恰出现两次，映射号 11 起），本步守恒，" +
+              "箭头编号真实存在且断的键相连，夺质子箭头指向显式氢，全部自检一遍再输出。"
             : ""
         ].filter(Boolean).join("\n");
-        /* 后端限用户消息长度：大纲和上一步结构不能省，转述太长就截转述 */
-        var budget = 7800 - lines.length - tail.length - 60;
+        /* 转述全文只在池空时兜底：平时每步只盯池里确切结构和本步任务，
+           不让后面步骤的结构和副产物串进这一步 */
+        if (pool.length) return lines;
+        var head = "用户确认的题目：\n【转述全文】\n";
+        var budget = 7800 - lines.length - tail.length - head.length - 40;
         var text = transcript || "（转述已清空，只按下面字段解题）";
         if (text.length > budget) {
           text = text.slice(0, Math.max(0, budget - 20)) + "…（转述过长已截断，字段为准）";
         }
-        return "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n" + text + tail + "\n\n" + lines;
+        return head + text + tail + "\n\n" + lines;
       }
       function readAttempt(text, i) {
         var out = parseAIJSON(text);
@@ -7216,46 +7675,43 @@
         step._check = check;
         return { step: step, stage: stage, check: check };
       }
-      function answerStep(i) {
-        states[i] = { cls: "doing", text: "答题中…" };
-        paint("正在答第 " + (i + 1) + "/" + plan.length + " 步：" + plan[i].label);
-        return callAI(PHOTO_STEP_SYSTEM, stepPrompt(i, null, null)).then(function (text) {
-          var first = readAttempt(text, i);
-          if (first && first.check.state === "pass") return first;
-          var issues = first ? first.check.issues
-            : ["上一稿没有给出这一步可用的结构和弯箭头"];
-          var attempt = null;
-          if (first) {
-            attempt = JSON.parse(JSON.stringify(first.step));
-            delete attempt._check;
+      function attemptStep(i, attempt, best, issues, previous) {
+        return callAI(PHOTO_STEP_SYSTEM, stepPrompt(i, issues, previous)).then(function (text) {
+          var current = readAttempt(text, i);
+          if (current && (!best || current.check.score <= best.check.score)) best = current;
+          if ((current && current.check.state === "pass") || attempt >= 3) return best;
+          var source = current || best;
+          var draft = null;
+          if (source) {
+            draft = JSON.parse(JSON.stringify(source.step));
+            Object.keys(draft).forEach(function (k) { if (k.charAt(0) === "_") delete draft[k]; });
           }
           states[i] = { cls: "doing", text: "校验未过，重答中…" };
           paint("第 " + (i + 1) + " 步单独校验发现问题，正在让 AI 只改这一步…");
-          return callAI(PHOTO_STEP_SYSTEM, stepPrompt(i, issues, attempt)).then(function (text2) {
-            var second = readAttempt(text2, i);
-            if (second && (!first || second.check.issues.length <= first.check.issues.length)) {
-              return second;
-            }
-            return first || second;
-          }, function (err) {
-            if (first && !ACCESS_ERRORS[err.code]) return first;
-            throw err;
-          });
-        }).then(function (result) {
+          return attemptStep(i, attempt + 1, best,
+            source ? source.check.issues : ["上一稿没有给出这一步可用的结构和弯箭头"], draft);
+        }, function (err) {
+          if (best && !ACCESS_ERRORS[err.code]) return best;
+          throw err;
+        });
+      }
+      function answerStep(i) {
+        states[i] = { cls: "doing", text: "答题中…" };
+        paint("正在答第 " + (i + 1) + "/" + plan.length + " 步：" + plan[i].label);
+        return attemptStep(i, 1, null, null, null).then(function (result) {
           if (!result) {
-            var check = { state: "fail", issues: ["AI 两次都没给出这一步可用结构"] };
+            var check = { state: "fail", issues: ["AI 三次都没给出这一步可用结构"], score: 999 };
             result = {
-              step: { label: plan[i].label,
-                left: i && steps[i - 1]
-                  ? mechSpeciesList(steps[i - 1], ["right", "products", "after"]) : [],
-                arrows: [], right: [], _check: check,
-                note: "这一步 AI 两次都没给出可用结构，先按下面分步讲解看，对课本核对。" },
+              step: { label: plan[i].label, left: [], arrows: [], right: [], _check: check,
+                note: "这一步 AI 三次都没给出可用结构，先按下面分步讲解看，对课本核对。" },
               stage: { label: plan[i].label, description: plan[i].task, electron_flow: "" },
               check: check
             };
           }
           steps[i] = result.step;
           stages[i] = result.stage;
+          /* 只有合法产物入池：写坏的中间体到此为止，不毒下一步 */
+          pool = poolAfterStep(pool, result.step);
           states[i] = result.check.state === "pass"
             ? { cls: "done", text: "✓ 本步校验通过" }
             : { cls: "warn", text: "已答完，校验有 " + result.check.issues.length + " 处要核对" };
@@ -7264,25 +7720,16 @@
             : "全部步骤答完，正在拼成完整答案…");
         });
       }
-      paint("正在先拆步：总反应和分步大纲…");
+      paint("正在先拆步：总反应、每步参与物和分步大纲…");
       if (host.scrollIntoView) {
         host.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
       }
-      return callAI(PHOTO_PLAN_SYSTEM, question).then(function (text) {
-        data = parseAIJSON(text);
-        if (!data || !(data.direct_answer || data.equation || data.visualization ||
-            diagramStepsOf(data).length)) return { plain: text };
-        plan = (Array.isArray(data.step_plan) ? data.step_plan : []).map(function (item) {
-          if (typeof item === "string") return { label: item, task: item, reagents: "" };
-          if (!item || typeof item !== "object") return null;
-          return {
-            label: String(item.label || item.title || "步骤").trim(),
-            task: String(item.task || item.description || item.what || "").trim(),
-            reagents: String(item.reagents || item.reagent || "").trim()
-          };
-        }).filter(Boolean).slice(0, 6);
-        /* 概念/计算题没有机理可拆，或 AI 直接给了完整图：照常呈现 */
+      return answerPlan(1, null, null).then(function (result) {
+        if (!result || result.plain != null) return result || { plain: "" };
+        data = result.data;
+        plan = result.plan;
         if (!plan.length) return data;
+        pool = initialSpeciesPool(structureList(data, "reactants"));
         states = plan.map(function () { return { cls: "", text: "等候" }; });
         paint("这题拆成 " + plan.length + " 步，开始一步一步答…");
         var chain = Promise.resolve();
