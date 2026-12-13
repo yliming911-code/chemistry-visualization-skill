@@ -610,6 +610,7 @@
       .mech-rxn svg { display: block; width: 100%; height: 18px; }
       .mech-note { color: #444; font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
       .mech-errors { color: #b91c1c; font-size: 12.5px; line-height: 1.6; margin: 6px 0 0; overflow-wrap: anywhere; }
+      .mech-auto { color: #7a5c00; font-size: 12.5px; line-height: 1.6; margin: 6px 0 0; overflow-wrap: anywhere; }
       @media (max-width: 720px) {
         .mech-paper { padding: 4px 12px 8px; }
         .mech-row { grid-template-columns: 1fr !important; }
@@ -4738,7 +4739,7 @@
       var width = Math.max.apply(null, rows.map(function (r) {
         return r.reduce(function (t, s) { return t + s.boxW; }, 0) + Math.max(0, r.length - 1) * 28;
       }).concat(70)) + pad * 2;
-      var body = "", y = pad, maps = {}, atomPts = [];
+      var body = "", y = pad, maps = {}, atomPts = [], arrowAtoms = [], arrowBonds = [];
       rows.forEach(function (row) {
         var structH = Math.max.apply(null, row.map(function (s) { return s.h; }).concat(0));
         var capH = Math.max.apply(null, row.map(function (s) { return s.capH; }).concat(0));
@@ -4752,12 +4753,23 @@
           }
           body += speciesSVG(sp, x + (sp.boxW - sp.w) / 2, y + (structH - sp.h) / 2);
           if (sp.st) {
-            sp.st.atoms.forEach(function (a, ai) {
+            /* 弯箭头用的原子登记表：不只记编号和坐标，还记元素、电荷和
+               相连的键，编号对不上时才能按化学角色自动匹配（见下） */
+            var local = sp.st.atoms.map(function (a, ai) {
               atomPts.push(sp.global[ai]);
-              if (a.map != null && !maps[a.map]) {
-                maps[a.map] = { x: sp.global[ai].x, y: sp.global[ai].y,
-                  labeled: !!sp.labels[ai] };
-              }
+              var rec = { x: sp.global[ai].x, y: sp.global[ai].y, labeled: !!sp.labels[ai],
+                el: a.el, charge: a.charge || 0, ar: !!a.ar, map: a.map,
+                h: implicitH(sp.st, ai), radical: isRadicalAtom(sp.st, ai),
+                species: species.indexOf(sp), idx: arrowAtoms.length, nbrs: [] };
+              arrowAtoms.push(rec);
+              if (a.map != null && !maps[a.map]) maps[a.map] = rec;
+              return rec;
+            });
+            sp.st.bonds.forEach(function (b, bi) {
+              var rec = { a: local[b.a], b: local[b.b], order: sp.orders[bi], idx: arrowBonds.length };
+              arrowBonds.push(rec);
+              local[b.a].nbrs.push({ atom: local[b.b], order: rec.order, bond: rec });
+              local[b.b].nbrs.push({ atom: local[b.a], order: rec.order, bond: rec });
             });
           }
           sp.lines.forEach(function (l, li) {
@@ -4770,13 +4782,21 @@
         y += structH + capH + 8;
       });
       var height = y - 8 + pad;
-      var arrowOut = "", badArrows = 0;
+      var arrowOut = "", badArrows = 0, autoArrows = 0, notes = [];
+      /* 同一步的箭头共用一个上下文：前一支碰过的原子、断过的键会
+         影响后一支的自动匹配（进攻的碳就是随后断键的那根键的一端） */
+      var arrowCtx = { maps: maps, atomPts: atomPts, atoms: arrowAtoms, bonds: arrowBonds,
+        involved: {}, usedBonds: {}, usedSources: {} };
       (arrows || []).forEach(function (a) {
-        var drawn = curvedArrowSVG(a, maps, atomPts);
-        if (drawn) arrowOut += drawn; else badArrows++;
+        var drawn = curvedArrowSVG(a, arrowCtx);
+        if (drawn) { arrowOut += drawn.svg; if (drawn.auto) autoArrows++; }
+        else badArrows++;
       });
+      if (autoArrows) {
+        notes.push(autoArrows + " 支弯箭头的 AI 编号对不上结构，已按电子对和反应中心自动匹配到最近的合理原子，请对着下面分步讲解核对一遍");
+      }
       if (badArrows) {
-        errors.push(badArrows + " 支弯箭头的原子编号对不上结构，没有画出来（文字说明见下面分步讲解）");
+        errors.push(badArrows + " 支弯箭头没有给出可用的起点或终点，没有画出来（文字说明见下面分步讲解）");
       }
       var frame = "";
       if (opts.bracket) {
@@ -4793,32 +4813,377 @@
           '" fill="#141414" font-size="17" font-weight="800">‡</text>';
       }
       return {
-        width: width, height: height, errors: errors,
+        width: width, height: height, errors: errors, notes: notes,
         svg: '<svg viewBox="0 0 ' + mechNum(width) + " " + mechNum(height) + '" role="img" aria-label="' +
           esc(opts.aria || "平面结构式") + '" style="width:min(100%,' + Math.round(width) + 'px)">' +
           frame + body + arrowOut + "</svg>"
       };
     }
+    /* 弯箭头编号容错：AI 经常漏标、标错编号，或把编号写成字符串，
+       箭头不该因此整支消失。匹配分四层，越靠前越可信：
+       1 精确编号（含 "1"、":1"、字段别名等写法容错）；
+       2 已知一端约束另一端（断键箭头的终点就是这根键的端点，终点已知
+         就只在它连着的键里找起点，正在形成的双键与断裂的键共用一原子）；
+       3 按化学角色打分找反应中心（孤对找负离子/杂原子，进攻找显式
+         酸性 H、连卤素的碳、羰基碳，断键找 C–Cl、N–H、C=O，离去找
+         卤素/氧），同一步前一支箭头碰过的原子加分、断过的键扣分，
+         离已知一端越近越优先；
+       4 还分不出来，就用编号最接近的已标号原子兜底。
+       自动匹配的支数写在图下提醒核对，不冒充 AI 的原编号。 */
+    var ARROW_HALOGENS = { F: 1, Cl: 1, Br: 1, I: 1 };
+    function arrowAtomNum(v) {
+      if (v == null || typeof v === "boolean") return null;
+      if (typeof v === "number") return isFinite(v) ? Math.round(v) : null;
+      if (typeof v === "object") {
+        if (Array.isArray(v)) return null;
+        var keys = ["map", "atom", "id", "index", "n", "number"];
+        for (var i = 0; i < keys.length; i++) {
+          if (v[keys[i]] != null) return arrowAtomNum(v[keys[i]]);
+        }
+        return null;
+      }
+      var s = String(v).trim();
+      var m = s.match(/:(\d+)/) || s.match(/(\d+)\s*$/);
+      return m ? +m[1] : null;
+    }
+    function arrowPair(v) {
+      if (Array.isArray(v) && v.length >= 2) {
+        var p = arrowAtomNum(v[0]), q = arrowAtomNum(v[1]);
+        return p != null || q != null ? [p, q] : null;
+      }
+      if (typeof v === "string") {
+        var ns = v.match(/\d+/g);
+        if (ns && ns.length >= 2) return [+ns[ns.length - 2], +ns[ns.length - 1]];
+      }
+      return null;
+    }
+    function normalizeArrowSpec(a) {
+      function first(keys) {
+        for (var i = 0; i < keys.length; i++) if (a[keys[i]] != null) return a[keys[i]];
+        return null;
+      }
+      var spec = {
+        lone: arrowAtomNum(first(["from_lone_pair", "lone_pair", "from_lonepair", "lonepair", "from_lp", "lp"])),
+        fromBond: arrowPair(first(["from_bond", "bond_from", "source_bond", "fromBond", "breaking_bond"])),
+        toBond: arrowPair(first(["to_bond", "bond_to", "target_bond", "toBond", "forming_bond", "new_bond"])),
+        fromAtom: arrowAtomNum(first(["from_atom", "source_atom", "fromAtom"])),
+        toAtom: arrowAtomNum(first(["to_atom", "target_atom", "toAtom"]))
+      };
+      function generic(v, isFrom) {
+        if (v == null) return;
+        if (Array.isArray(v) || (typeof v === "string" && /bond|键/.test(v)) ||
+            (typeof v === "object" && v.bond != null)) {
+          var p = arrowPair(Array.isArray(v) || typeof v === "string" ? v : v.bond);
+          if (p) { if (isFrom && !spec.fromBond) spec.fromBond = p; if (!isFrom && !spec.toBond) spec.toBond = p; }
+          return;
+        }
+        if (isFrom && spec.lone == null &&
+            ((typeof v === "string" && /lone|孤对/.test(v)) || (typeof v === "object" && v.lone_pair != null))) {
+          spec.lone = arrowAtomNum(typeof v === "object" ? v.lone_pair : v);
+          return;
+        }
+        var n = arrowAtomNum(v);
+        if (n == null) return;
+        if (isFrom && spec.fromAtom == null && spec.lone == null && !spec.fromBond) spec.fromAtom = n;
+        if (!isFrom && spec.toAtom == null && !spec.toBond) spec.toAtom = n;
+      }
+      generic(first(["from", "source", "start"]), true);
+      generic(first(["to", "target", "end"]), false);
+      if (/lone|孤对/.test(String(a.type || a.kind || "")) && spec.lone == null && spec.fromAtom != null) {
+        spec.lone = spec.fromAtom; spec.fromAtom = null;
+      }
+      return spec;
+    }
+    function arrowHasNbr(a, fn) { return (a.nbrs || []).some(fn); }
+    function isCarbonylCarbon(a) {
+      return a.el === "C" && arrowHasNbr(a, function (e) { return e.order >= 2 && e.atom.el === "O"; });
+    }
+    /* 孤对电子的可能出处：负离子最优先，酰胺氮、吡咯 NH 这类孤对
+       被共轭锁住的排后面，正电荷和氢不可能是电子对起点 */
+    function lonePairScore(a) {
+      if (a.el === "H" || METALS[a.el]) return -80;
+      if (a.charge > 0) return -60;
+      if (a.charge < 0) {
+        return (a.el === "O" || a.el === "N" || a.el === "S") ? 100 :
+          a.el === "C" ? 88 : ARROW_HALOGENS[a.el] ? 74 : 62;
+      }
+      if (a.radical) return 70;
+      if (a.el === "N") {
+        if (arrowHasNbr(a, function (e) { return isCarbonylCarbon(e.atom); })) return 34;
+        if (arrowHasNbr(a, function (e) { return e.order >= 2 && e.atom.el === "O"; })) return 10;
+        if (a.ar) return a.h ? 38 : 62;
+        return 76;
+      }
+      if (a.el === "O") {
+        if (arrowHasNbr(a, function (e) { return e.order >= 2; })) return 64;
+        if (a.h) return 70;
+        if (arrowHasNbr(a, function (e) { return isCarbonylCarbon(e.atom); })) return 46;
+        return 58;
+      }
+      if (a.el === "S") return 72;
+      if (a.el === "P") return 66;
+      if (ARROW_HALOGENS[a.el]) return 24;
+      return a.el === "C" ? 2 : 0;
+    }
+    /* 电子对进攻的目标：显式画出来的 H 几乎必是箭头要的（酸碱或 E2），
+       其次碳正离子、连卤素的碳（伯碳优先）、羰基碳 */
+    function electrophileScore(a, half) {
+      if (half) {
+        if (a.el === "H") return 95;
+        if (a.radical) return 94;
+        if (ARROW_HALOGENS[a.el]) return a.nbrs.length ? 86 : 20;
+        if (a.el === "C") return arrowHasNbr(a, function (e) { return e.order >= 2; }) ? 88 : 30;
+        return a.el === "O" ? 50 : 20;
+      }
+      if (a.el === "H") {
+        if (a.charge > 0) return 100;
+        return arrowHasNbr(a, function (e) {
+          return e.atom.el !== "C" && e.atom.el !== "H";
+        }) ? 98 : 92;
+      }
+      if (a.charge < 0) return -60;
+      if (a.charge > 0) return a.el === "C" ? 97 : a.el === "O" ? 66 : a.el === "N" ? 56 : 72;
+      if (a.el === "C") {
+        var halo = arrowHasNbr(a, function (e) { return ARROW_HALOGENS[e.atom.el]; });
+        if (isCarbonylCarbon(a) && halo) return 96;
+        if (halo) {
+          var carbons = a.nbrs.filter(function (e) { return e.atom.el === "C"; }).length;
+          return 90 + (carbons <= 1 ? 5 : carbons >= 3 ? -8 : 0);
+        }
+        if (isCarbonylCarbon(a)) return 85;
+        if (arrowHasNbr(a, function (e) { return e.atom.charge > 0; })) return 82;
+        if (arrowHasNbr(a, function (e) { return e.order >= 3; })) return 78;
+        if (arrowHasNbr(a, function (e) { return e.atom.el === "O" || e.atom.el === "N"; })) return 52;
+        if (arrowHasNbr(a, function (e) { return e.order >= 2; })) return 48;
+        return a.ar ? 40 : 18;
+      }
+      if (a.el === "Al" || a.el === "B") return 76;
+      if (ARROW_HALOGENS[a.el]) {
+        return arrowHasNbr(a, function (e) { return ARROW_HALOGENS[e.atom.el]; }) ? 72 : 6;
+      }
+      if (a.el === "S" || a.el === "P" || a.el === "Si") return 62;
+      return METALS[a.el] ? 20 : 12;
+    }
+    /* 成键电子对断键后跟谁走：卤素、氧、氮 */
+    function receivingScore(a) {
+      if (a.charge < 0) return 5;
+      if (ARROW_HALOGENS[a.el]) return 96;
+      if (a.el === "O") return 88;
+      if (a.el === "S") return 84;
+      if (a.el === "N") return 80;
+      if (a.el === "C") return a.charge > 0 ? 90 : 42;
+      return a.el === "H" ? 35 : 30;
+    }
+    /* 哪根键最可能断（或 π 电子对出发）：显式 H 的键、C–卤素、C=O、C=C */
+    function breakingBondScore(b) {
+      var x = b.a, y = b.b, s;
+      function pair(p, q) { return (x.el === p && y.el === q) || (x.el === q && y.el === p); }
+      if (x.el === "H" || y.el === "H") s = (x.el === "H" ? y : x).el === "C" ? 90 : 97;
+      else if ((x.el === "C" && ARROW_HALOGENS[y.el]) || (y.el === "C" && ARROW_HALOGENS[x.el])) s = 95;
+      else if (ARROW_HALOGENS[x.el] && ARROW_HALOGENS[y.el]) s = 92;
+      else if (b.order >= 2) s = pair("C", "O") ? 88 :
+        x.el === "C" && y.el === "C" ? (x.ar && y.ar ? 80 : 86) : 82;
+      else if (x.ar && y.ar) s = 68;
+      else if (pair("C", "O")) s = x.charge > 0 || y.charge > 0 ? 86 : 72;
+      else if (pair("C", "S")) s = 70;
+      else if (pair("C", "N")) s = 68;
+      else if (x.el === "C" && y.el === "C") s = 34;
+      else s = 50;
+      /* 碳正离子（酰基正离子等）自己的键不是电子对出处，它是被进攻的 */
+      if ((x.el === "C" && x.charge > 0) || (y.el === "C" && y.charge > 0)) s -= 28;
+      return s;
+    }
+    /* 正在变成双键的那根键：单键 C–C 优先，一端连着卤素的更像 E2 */
+    function formingBondScore(b) {
+      var x = b.a, y = b.b;
+      if (x.el === "H" || y.el === "H") return 4;
+      if (ARROW_HALOGENS[x.el] || ARROW_HALOGENS[y.el]) return 8;
+      var s = b.order >= 2 ? 28 : x.el === "C" && y.el === "C" ? 80 :
+        (x.el === "C" || y.el === "C") ? 72 : 56;
+      if ([x, y].some(function (a) {
+        return arrowHasNbr(a, function (e) { return ARROW_HALOGENS[e.atom.el]; });
+      })) s += 16;
+      if (x.charge > 0 || y.charge > 0) s += 10;
+      return s;
+    }
+    function resolveCurvedArrow(a, ctx) {
+      if (!a || typeof a !== "object" || !ctx.atoms.length) return null;
+      var spec = normalizeArrowSpec(a);
+      var half = +a.electrons === 1 || !!a.half;
+      var hasSource = spec.lone != null || spec.fromAtom != null || !!spec.fromBond;
+      if (!hasSource && spec.toAtom == null && !spec.toBond) return null;
+      var auto = false;
+      function exact(n) { return n == null ? null : ctx.maps[n] || null; }
+      /* 编号线索只作小幅加分：标号差一位的原子、按原子顺序数的原子
+         略优先，但压不过化学角色 */
+      function numberBonus(atom, n) {
+        if (n == null) return 0;
+        var s = atom.map != null ? Math.max(-6, 10 - Math.abs(atom.map - n) * 6) : 0;
+        return s + (atom.idx + 1 === n ? 7 : 0);
+      }
+      function bonded(x, y) {
+        return !!x && !!y && arrowHasNbr(x, function (e) { return e.atom === y; });
+      }
+      function bestAtom(scoreFn, n, opts) {
+        opts = opts || {};
+        var exclude = Array.isArray(opts.exclude) ? opts.exclude : [opts.exclude];
+        var best = null;
+        ctx.atoms.forEach(function (atom) {
+          if (exclude.indexOf(atom) >= 0) return;
+          if (opts.only && opts.only.indexOf(atom) < 0) return;
+          var s = scoreFn(atom) + numberBonus(atom, n);
+          if (opts.other) {
+            s -= Math.min(14, Math.hypot(atom.x - opts.other.x, atom.y - opts.other.y) / 30);
+            if (bonded(atom, opts.other)) s -= 45;
+          }
+          if (opts.penalty) s += opts.penalty(atom);
+          if (!best || s > best.score) best = { atom: atom, score: s };
+        });
+        if (!best) return null;
+        if (best.score < 15 && !opts.only) {
+          /* 化学上分不出来：用编号最接近的已标号原子兜底 */
+          var near = null;
+          ctx.atoms.forEach(function (atom) {
+            if (atom.map == null || exclude.indexOf(atom) >= 0) return;
+            var d = n == null ? atom.map : Math.abs(atom.map - n);
+            if (!near || d < near.d) near = { atom: atom, d: d };
+          });
+          if (near) return near.atom;
+        }
+        return best.atom;
+      }
+      function bondBetween(x, y) {
+        var found = null;
+        ctx.bonds.forEach(function (b) {
+          if ((b.a === x && b.b === y) || (b.a === y && b.b === x)) found = b;
+        });
+        return found;
+      }
+      function bestBond(scoreFn, opts) {
+        opts = opts || {};
+        var best = null;
+        ctx.bonds.forEach(function (b) {
+          if (b === opts.exclude) return;
+          if (opts.incident && opts.incident.length && !opts.incident.some(function (x) {
+            return x && (b.a === x || b.b === x);
+          })) return;
+          var s = scoreFn(b);
+          if (ctx.usedBonds[b.idx]) s -= 34;
+          if (ctx.involved[b.a.idx] || ctx.involved[b.b.idx]) s += 16;
+          if (opts.numbers) {
+            s += Math.max(numberBonus(b.a, opts.numbers[0]) + numberBonus(b.b, opts.numbers[1]),
+              numberBonus(b.a, opts.numbers[1]) + numberBonus(b.b, opts.numbers[0]));
+          }
+          if (opts.bonus) s += opts.bonus(b);
+          if (!best || s > best.score) best = { bond: b, score: s };
+        });
+        return best ? best.bond : null;
+      }
+      function midOf(x, y, bond) {
+        return { x: (x.x + y.x) / 2, y: (x.y + y.y) / 2, atoms: [x, y], bond: bond || null };
+      }
+      function electro(atom) { return electrophileScore(atom, half); }
+      var lp = null, fromAtom = null, fromBond = null, toAtom = null, toBond = null;
+      var sourceBondRec = null;
+      var toExact = exact(spec.toAtom);
+      var toPair = spec.toBond ? [exact(spec.toBond[0]), exact(spec.toBond[1])] : [null, null];
+      var bondMode = spec.lone == null && !!spec.fromBond;
+      if (bondMode) {
+        var p = exact(spec.fromBond[0]), q = exact(spec.fromBond[1]);
+        if (p && q && p !== q) sourceBondRec = bondBetween(p, q);
+        if (!sourceBondRec) {
+          /* 编号缺失，或标的两个原子根本不相连：在已知原子连着的键里找 */
+          auto = true;
+          var anchors = [p, q].filter(Boolean);
+          var bondBonus = null;
+          if (!anchors.length && toExact) {
+            if (receivingScore(toExact) >= 75 && electro(toExact) < 75) anchors = [toExact];
+            else bondBonus = function (b) {
+              /* π 键进攻亲电体（C=C → H+）：双键优先，终点自己的键排除 */
+              return (b.order >= 2 ? 22 : 0) + (b.a === toExact || b.b === toExact ? -42 : 0);
+            };
+          }
+          if (!anchors.length && !bondBonus) anchors = toPair.filter(Boolean);
+          sourceBondRec = bestBond(breakingBondScore,
+            { incident: anchors, numbers: spec.fromBond, bonus: bondBonus }) ||
+            bestBond(breakingBondScore, { numbers: spec.fromBond });
+        }
+        if (sourceBondRec) fromBond = midOf(sourceBondRec.a, sourceBondRec.b, sourceBondRec);
+        else bondMode = false;
+      }
+      if (bondMode) {
+        if (spec.toBond) {
+          if (toPair[0] && toPair[1] && toPair[0] !== toPair[1]) {
+            toBond = midOf(toPair[0], toPair[1], bondBetween(toPair[0], toPair[1]));
+          } else {
+            auto = true;
+            var fbAnchors = toPair.filter(Boolean);
+            if (!fbAnchors.length) fbAnchors = [sourceBondRec.a, sourceBondRec.b];
+            var fb = bestBond(formingBondScore,
+              { incident: fbAnchors, exclude: sourceBondRec, numbers: spec.toBond }) ||
+              bestBond(formingBondScore, { exclude: sourceBondRec, numbers: spec.toBond });
+            if (fb) toBond = midOf(fb.a, fb.b, fb);
+          }
+        }
+        if (!toBond) {
+          if (toExact) toAtom = toExact;
+          else {
+            auto = true;
+            var piCarbon = sourceBondRec.order >= 2 &&
+              sourceBondRec.a.el === "C" && sourceBondRec.b.el === "C";
+            var cand = piCarbon ? bestAtom(electro, spec.toAtom,
+              { exclude: [sourceBondRec.a, sourceBondRec.b], other: fromBond }) : null;
+            toAtom = cand && electro(cand) >= 30 ? cand :
+              bestAtom(receivingScore, spec.toAtom, { only: [sourceBondRec.a, sourceBondRec.b] });
+          }
+        }
+      } else {
+        var isLone = spec.lone != null || !hasSource || !!spec.fromBond;
+        var srcNum = spec.lone != null ? spec.lone :
+          spec.fromAtom != null ? spec.fromAtom : spec.fromBond ? spec.fromBond[0] : null;
+        function srcScore(atom) {
+          return half ? Math.max(atom.radical ? 105 : 0, lonePairScore(atom)) : lonePairScore(atom);
+        }
+        var srcExact = exact(srcNum), source = null;
+        if (srcExact && srcScore(srcExact) > -20) source = srcExact;
+        else {
+          auto = true;
+          source = bestAtom(srcScore, srcNum, { exclude: toExact, other: toExact,
+            penalty: function (atom) { return ctx.usedSources[atom.idx] ? -20 : 0; } });
+        }
+        if (!source) return null;
+        if (isLone) lp = source; else fromAtom = source;
+        if (spec.toBond) {
+          if (toPair[0] && toPair[1] && toPair[0] !== toPair[1]) {
+            toBond = midOf(toPair[0], toPair[1], bondBetween(toPair[0], toPair[1]));
+          } else {
+            auto = true;
+            var other = toPair.filter(function (x) { return x && x !== source; })[0] ||
+              bestAtom(electro, spec.toBond[1], { exclude: source, other: source });
+            if (other) toBond = midOf(source, other, null);
+          }
+        } else if (toExact && toExact !== source) toAtom = toExact;
+        else {
+          auto = true;
+          toAtom = bestAtom(electro, spec.toAtom, { exclude: source, other: source });
+        }
+      }
+      if (!(lp || fromBond || fromAtom) || !(toAtom || toBond)) return null;
+      return { lp: lp, fromAtom: fromAtom, fromBond: fromBond, toAtom: toAtom, toBond: toBond,
+        auto: auto, half: half,
+        atoms: [lp, fromAtom, toAtom].filter(Boolean)
+          .concat(fromBond ? fromBond.atoms : [], toBond ? toBond.atoms : []) };
+    }
     /* 红色弯箭头：起点是孤对电子（画红点）、键中点或自由基单电子，
        终点是原子或正在形成的键；弯曲方向选不压住其他原子的一侧。
-       双电子全箭头，单电子半箭头。 */
-    function curvedArrowSVG(a, maps, atomPts) {
-      if (!a || typeof a !== "object") return "";
-      function pt(n) { return n == null ? null : maps[+n] || null; }
-      function mid(pair) {
-        if (!Array.isArray(pair) || pair.length < 2) return null;
-        var p = pt(pair[0]), q = pt(pair[1]);
-        return p && q ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, atoms: [p, q] } : null;
-      }
-      var lp = pt(a.from_lone_pair != null ? a.from_lone_pair : a.lone_pair);
-      var fromAtom = pt(a.from_atom != null ? a.from_atom : (typeof a.from === "number" ? a.from : null));
-      var fromBond = mid(a.from_bond);
-      var toAtom = pt(a.to_atom != null ? a.to_atom : (typeof a.to === "number" ? a.to : null));
-      var toBond = mid(a.to_bond);
-      var start0 = lp || fromBond || fromAtom, end0 = toAtom || toBond;
-      if (!start0 || !end0) return "";
+       双电子全箭头，单电子半箭头。编号先经 resolveCurvedArrow 容错。 */
+    function curvedArrowSVG(a, ctx) {
+      var r = resolveCurvedArrow(a, ctx);
+      if (!r) return null;
+      var lp = r.lp, fromAtom = r.fromAtom, toAtom = r.toAtom;
+      var start0 = lp || r.fromBond || fromAtom, end0 = toAtom || r.toBond;
       var vx = end0.x - start0.x, vy = end0.y - start0.y, len = Math.hypot(vx, vy);
-      if (len < 12) return "";
+      if (len < 12) return null;
       vx /= len; vy /= len;
       var start = { x: start0.x, y: start0.y }, end = { x: end0.x, y: end0.y };
       if (lp || fromAtom) {
@@ -4843,7 +5208,7 @@
           var t = k / 10, u = 1 - t;
           var x = u * u * start.x + 2 * u * t * cx + t * t * end.x;
           var y = u * u * start.y + 2 * u * t * cy + t * t * end.y;
-          atomPts.forEach(function (p) {
+          ctx.atomPts.forEach(function (p) {
             if (involved.some(function (v) { return Math.hypot(v.x - p.x, v.y - p.y) < 2; })) return;
             var dist = Math.hypot(p.x - x, p.y - y);
             if (dist < 30) score += Math.pow((30 - dist) / 6, 2);
@@ -4853,7 +5218,7 @@
       });
       var tx = end.x - best.cx, ty = end.y - best.cy, tl = Math.hypot(tx, ty) || 1;
       tx /= tl; ty /= tl;
-      var half = +a.electrons === 1 || !!a.half;
+      var half = r.half;
       var out = "";
       if (lp) {
         [-5.5, 5.5].forEach(function (o) {
@@ -4879,7 +5244,13 @@
           " L" + mechNum(hx + tx * 3.5) + " " + mechNum(hy + ty * 3.5) +
           " L" + mechNum(hx + ty * 7) + " " + mechNum(hy - tx * 7) + ' Z" fill="#d81e1e"/>';
       }
-      return out;
+      /* 记下这一步已碰过的原子和键，后面的箭头自动匹配时用得上 */
+      r.atoms.forEach(function (atom) { ctx.involved[atom.idx] = 1; });
+      [r.fromBond, r.toBond].forEach(function (m) {
+        if (m && m.bond) ctx.usedBonds[m.bond.idx] = 1;
+      });
+      if (lp || fromAtom) ctx.usedSources[(lp || fromAtom).idx] = 1;
+      return { svg: out, auto: r.auto };
     }
     function mechSpeciesList(step, keys) {
       for (var i = 0; i < keys.length; i++) {
@@ -4918,7 +5289,7 @@
         var leftList = mechSpeciesList(step, ["left", "reactants", "before"]);
         var tsList = mechSpeciesList(step, ["transition_state", "ts"]);
         var rightList = mechSpeciesList(step, ["right", "products", "after"]);
-        var panels = [], errors = [];
+        var panels = [], errors = [], autoNotes = [];
         if (leftList.length) {
           panels.push(mechSideSVG(leftList, Array.isArray(step.arrows) ? step.arrows : [],
             { aria: title + "：起始结构与红色弯箭头" }));
@@ -4929,7 +5300,9 @@
         if (rightList.length) {
           panels.push(mechSideSVG(rightList, [], { aria: title + "：中间体或产物" }));
         }
-        panels.forEach(function (p) { errors = errors.concat(p.errors); });
+        panels.forEach(function (p) {
+          errors = errors.concat(p.errors); autoNotes = autoNotes.concat(p.notes || []);
+        });
         var cond = String(step.conditions || "").trim();
         var note = String(step.note || step.description || "").trim();
         if (cond.length > 18) { note = "条件：" + cond + (note ? "。" + note : ""); cond = ""; }
@@ -4951,6 +5324,7 @@
           panels.map(function (p) { return '<div class="mech-side">' + p.svg + "</div>"; }).join(rxn) +
           "</div>" +
           (note ? '<p class="mech-note">' + esc(note) + "</p>" : "") +
+          (autoNotes.length ? '<p class="mech-auto">' + esc(autoNotes.join("；")) + "。</p>" : "") +
           (errors.length ? '<p class="mech-errors">' + esc(errors.join("；")) + "。</p>" : "") +
           "</div>";
       });
@@ -5851,6 +6225,7 @@
       "每步 left 是这一步开始时画在纸上的结构（底物 + 这一步进攻或夺质子的试剂，1 到 3 个分子），arrows 是这一步全部弯箭头，right 是这一步结束的中间体或产物（包括离去基团和副产物），right_label 填中间体或产物；下一步 left 必须和上一步 right 的结构一致（可再加新试剂）。" +
       "有中间体必须单独画出来，不许把多步合并成一步；SN2、E2 就是一步。分子 label 用不超过 10 个字的短名，note 不超过 30 字，conditions 只写反应箭头上方的短条件（如 AlCl3、Δ）或空字符串。" +
       "弯箭头定位：left 的 SMILES 里只给弯箭头涉及的原子标映射编号，写法 [OH-:1]、[C:2]、[Cl:3]、[O:4]、[n:5]；同一步 left 内编号唯一、跨分子也不能重复，从 1 开始，right 不用标编号。" +
+      "每步写完 arrows 必须逐支自检：arrows 里出现的每个编号都必须以 :编号 的形式真实出现在这一步 left 的某个 SMILES 里，from_bond 的两个原子必须在 SMILES 里直接相连；缺哪个编号就回头给那个原子补上，不许引用没标过的编号，也不许沿用上一步的编号。" +
       "arrows 每支三选一起点、二选一终点：{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2} 是孤对电子进攻；{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2} 是成键电子对断键、跟离去原子走；{\"from_bond\":[1,2],\"to_bond\":[2,3],\"electrons\":2} 是电子对移去形成新键或双键；自由基单电子用 from_atom 且 electrons 填 1。" +
       "箭头永远从电子对出发，不许从正电荷或空轨道出发；这一步所有箭头列全，进攻和断键通常同时有两支，质子转移也有两支。" +
       "涉及氢的箭头必须把那个氢写成显式 [H:编号] 连在结构上（如碱夺吡咯 N-H：结构写 [H:4][n:1]1cccc1 后接侧链，碱孤对 to_atom 4，N-H 键 from_bond [1,4]、to_atom 1），不许指向没画出来的氢。" +
