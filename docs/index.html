@@ -614,6 +614,9 @@
       .mech-check { font-size: 12.5px; line-height: 1.6; margin: 8px 0 0; overflow-wrap: anywhere; }
       .mech-check.good { color: #14713c; font-weight: 680; }
       .mech-check.bad { color: #9a3412; }
+      .photo-retro { margin-top: 12px; }
+      .retro-box p { margin: 8px 0 0; line-height: 1.65; overflow-wrap: anywhere; }
+      .retro-smiles code { overflow-wrap: anywhere; }
       /* 分段答题进度：一步一行，答完哪步标哪步，最后一起呈现完整答案 */
       .segment-progress { list-style: none; margin: 14px 0 4px; padding: 0; display: grid; gap: 8px; }
       .segment-progress li {
@@ -788,7 +791,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，失败或没检出会自动回退原流程），你核对结构、起始物、试剂、条件和要求；解题时 AI 必须用核对过的 DECIMER 结构，不许自己重猜骨架；点确认后才生成课本式平面机理图：结构、红色弯箭头和中间体横向摆，文字讲解在图后面。解锁后多步反应会一步一步答：大纲先定死每步参与物，每步只画键在变的结构（旁观物和反离子不带进来）、单独校验守恒与 SMILES 合法性，不过就重答，最后一起呈现，所以会慢一点；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，失败或没检出会自动回退原流程），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只给每步弯箭头和讲解，每步底物和中间体由程序按箭头生成，环大小和连接点改不了，箭头执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。没认出结构时回退原流程，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -911,7 +914,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题的平面机理图由本页程序按 AI 给的 SMILES 和原子编号绘制，校验失败时图上会标注；其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只给弯箭头，中间体由本页程序生成，产物另交 Hugging Face 逆合成模型核验；校验失败时图上会标注。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
 
     <script>
     "use strict";
@@ -4985,7 +4988,9 @@
          再看结构（强碱负离子 + 酸性 X–H）。是就先把氢补成显式原子，
          匹配时碱的箭头必须落到 H。 */
       var protonIntent = null, arrowStepText = opts.stepText || "";
-      if (arrowList.length) {
+      /* 程序生成的锁定步箭头已经逐支验证过、氢也补好了：不猜夺质子、
+         不自动改箭头、不补伴随箭头，照编号原样画 */
+      if (arrowList.length && !opts.exactArrows) {
         arrowStepText += " " + arrowList.map(function (a) {
           return a && typeof a === "object" ? Object.keys(a).map(function (k) {
             return typeof a[k] === "string" ? a[k] : "";
@@ -5095,12 +5100,13 @@
          影响后一支的自动匹配（进攻的碳就是随后断键的那根键的一端） */
       var arrowCtx = { maps: maps, atomPts: atomPts, atoms: arrowAtoms, bonds: arrowBonds,
         rings: arrowRings, stepText: arrowStepText,
-        involved: {}, usedBonds: {}, usedSources: {},
+        involved: {}, usedBonds: {}, usedSources: {}, exact: !!opts.exactArrows,
         proton: protonIntent, protonTarget: null, protonArrowUsed: false, protonBondUsed: false };
       /* 芳香亲电进攻、去质子恢复芳香性这类基元步的箭头由程序按
          步类型直接定（见 elementaryArrowPlan），不逐支信 AI 编号；
          其余步才逐支解析、容错 */
-      var arrowPlan = arrowList.length ? elementaryArrowPlan(arrowCtx, arrowList) : null;
+      var arrowPlan = arrowList.length && !opts.exactArrows
+        ? elementaryArrowPlan(arrowCtx, arrowList) : null;
       var drawnArrows = [], addedArrows = 0;
       function drawOne(a) {
         var drawn = curvedArrowSVG(a, arrowCtx);
@@ -5121,7 +5127,7 @@
       }
       /* 基元步的箭头是成套的：AI 只画进攻那支、漏断键那支（或反过来）
          时按步类型补齐伴随箭头，见 completeElementaryArrows */
-      if (drawnArrows.length && !(arrowPlan && arrowPlan.error)) {
+      if (drawnArrows.length && !opts.exactArrows && !(arrowPlan && arrowPlan.error)) {
         completeElementaryArrows(arrowCtx, drawnArrows).forEach(function (r) {
           var drawn = curvedArrowSVG({ __resolved: r }, arrowCtx);
           if (drawn) { arrowOut += drawn.svg; addedArrows++; }
@@ -5884,6 +5890,31 @@
       if (!hasSource && spec.toAtom == null && !spec.toBond) return null;
       var auto = false;
       function exact(n) { return n == null ? null : ctx.maps[n] || null; }
+      /* 锁定引擎的箭头编号是程序自己标的，照原样画，不走下面任何
+         猜测和校正（氢负离子、酰氯的 Cl 这类打分低的起点也照画） */
+      if (ctx.exact) {
+        function bondRec(x, y) {
+          return ctx.bonds.filter(function (b) {
+            return (b.a === x && b.b === y) || (b.a === y && b.b === x);
+          })[0] || null;
+        }
+        function mid(x, y) {
+          return x && y ? { x: (x.x + y.x) / 2, y: (x.y + y.y) / 2,
+            atoms: [x, y], bond: bondRec(x, y) } : null;
+        }
+        var exactLp = exact(spec.lone), exactFrom = exact(spec.fromAtom);
+        var exactFromBond = spec.fromBond
+          ? mid(exact(spec.fromBond[0]), exact(spec.fromBond[1])) : null;
+        var exactToBond = spec.toBond
+          ? mid(exact(spec.toBond[0]), exact(spec.toBond[1])) : null;
+        var exactTo = exactToBond ? null : exact(spec.toAtom);
+        if (!(exactLp || exactFrom || exactFromBond) || !(exactTo || exactToBond)) return null;
+        return { lp: exactLp, fromAtom: exactFrom, fromBond: exactFromBond,
+          toAtom: exactTo, toBond: exactToBond, auto: false, half: half,
+          atoms: [exactLp, exactFrom, exactTo].filter(Boolean)
+            .concat(exactFromBond ? exactFromBond.atoms : [],
+              exactToBond ? exactToBond.atoms : []) };
+      }
       /* 编号线索只作小幅加分：标号差一位的原子、按原子顺序数的原子
          略优先，但压不过化学角色 */
       function numberBonus(atom, n) {
@@ -6629,7 +6660,7 @@
        画不出的那稿。只查程序能查的，机理对不对仍要对课本。 */
     function validateMechanismStep(step, context) {
       context = context || {};
-      cleanMechanismStep(step);
+      if (!step._program) cleanMechanismStep(step);
       var issues = [], score = 0;
       function addIssue(message, weight) {
         issues.push(message);
@@ -6823,10 +6854,17 @@
         var hasRingAttack = arrowSpecs.some(function (s) {
           if (!s.fromBond) return false;
           var p = maps[s.fromBond[0]], q = maps[s.fromBond[1]];
-          var t = s.toAtom != null ? maps[s.toAtom] : null;
-          return p && q && t && p.species === q.species &&
-            structIsRingDoubleBond(p.st, p.local, q.local) &&
-            t.atom.el === "C" && (t.atom.charge > 0 || stIsCarbonylC(t.st, t.local));
+          if (!p || !q || p.species !== q.species ||
+              !structIsRingDoubleBond(p.st, p.local, q.local)) return false;
+          /* 锁定引擎写 to_bond（被进攻的环碳 + 亲电原子），旧格式写
+             to_atom 亲电碳，两种都认 */
+          var targets = s.toBond ? [maps[s.toBond[0]], maps[s.toBond[1]]]
+            : [s.toAtom != null ? maps[s.toAtom] : null];
+          return targets.some(function (t) {
+            return t && t.species !== p.species &&
+              (t.atom.charge > 0 || stIsCarbonylC(t.st, t.local) ||
+                isHalogenEl(t.atom.el) || t.atom.el === "S" || t.atom.el === "N");
+          });
         });
         if (!hasRingAttack) {
           addIssue("芳香亲电进攻的箭头应从环内 C=C 双键（from_bond 写双键两个碳）" +
@@ -6898,6 +6936,756 @@
       }
       return { state: issues.length ? "fail" : "pass", issues: issues, score: score };
     }
+    /* ============ 骨架锁定机理引擎（DECIMER/RDKit 结构在场时） ============
+    旧流程把清洗后的 SMILES 写进提示词、要求 AI 逐字照抄，可 AI 还是
+    把吡咯五元环改写成四元环、σ 络合物写出五价碳，事后校验只能报错、
+    改不回结构。所以这里换分工，AI 不再有写结构的权力：程序把
+    DECIMER/RDKit 清洗后的 SMILES 和程序自备的常用试剂编成原子表
+    （原子带稳定编号，如 S1.2 是 S1 的 2 号原子，S1.2H 是它身上一个
+    氢），AI 只回每步的弯箭头（哪对电子到哪里）和讲解；每步底物由
+    程序从结构池里按箭头碰到的原子取出，中间体由程序按弯箭头在图
+    结构上改键、改电荷生成。骨架从头到尾没经过 AI 的手，环大小、
+    连接点、侧链不可能被改写；芳香亲电进攻时环双键降为单键和新键
+    形成是同一支箭头的两面，被进攻的碳自动变 sp3 并留着原来的氢，
+    写不出五价碳。箭头本身写错（键不存在、碳超四价、产物对不上图上
+    给定产物）就带具体问题让 AI 重答箭头，结构始终不重猜。 */
+    function normalizeSmilesFragment(raw) {
+    var s = String(raw || "").trim().split(/\s+/)[0] || "";
+    /* 通用基团按既定规则换甲基（[R19a]、[R]、* 都是），其余一字不动；
+    映射号去掉，程序标箭头时自己重新标 */
+    s = s.replace(/\[[^\]]*(?:R|\*)[^\]]*\]/g, "C")
+    .replace(/\*/g, "C")
+    .replace(/R\d*[a-z]?/g, "C")
+    .replace(/:\d+(?=\])/g, "");
+    return s;
+    }
+    /* RDKit 清洗的口径在前端再兜一遍：多片段只留最大有机片段（S1 里
+    混进的两分子三氟乙酸噪声、盐的反离子、水合水都这样去掉），
+    R 换甲基，碱金属反离子去掉。解析不了就返回空串，调用方保留原文
+    让用户在核对卡里改。 */
+    function cleanedDecimerSmiles(raw) {
+    var s = normalizeSmilesFragment(raw);
+    if (!s) return "";
+    var best = null;
+    s.split(".").filter(Boolean).forEach(function (frag) {
+    var st;
+    try { st = parseSMILES(frag);} catch (e) { return;}
+    var heavy = st.atoms.filter(function (a) { return a.el!== "H";}).length;
+    var carbons = st.atoms.filter(function (a) { return a.el === "C";}).length;
+    var score = heavy * 10 + carbons;
+    if (!best || score > best.score) best = { smiles: frag, score: score};
+    });
+    if (!best) return "";
+    return stripCounterionSmiles(best.smiles) || best.smiles;
+    }
+    /* 服务端 RDKit 清洗后的字段优先，原始 DECIMER 串只作兜底 */
+    function decimerItemSmiles(item) {
+    if (typeof item === "string") return item.trim();
+    if (!item || typeof item!== "object") return "";
+    var keys = ["cleaned_smiles", "clean_smiles", "rdkit_smiles", "sanitized_smiles",
+    "canonical_smiles", "standardized_smiles", "smiles", "SMILES", "smi"];
+    for (var i = 0; i < keys.length; i++) {
+    if (item[keys[i]]) return String(item[keys[i]]).trim();
+    }
+    return "";
+    }
+    /* 图结构：原子带稳定编号，键用编号相连，合并/拆分分子时编号不变，
+    AI 才能在一次回答里用原始编号引用后面中间体上的同一个原子。
+    芳香键先定成 Kekulé 单双键、氢数写死，之后改键不再按价态补氢——
+    σ 络合物那个碳的氢就是这样原样留下来的。 */
+    function graphFromSmiles(id, smiles, label) {
+    var st = parseSMILES(smiles);
+    var adj = st.atoms.map(function () { return [];});
+    st.bonds.forEach(function (b, bi) {
+    adj[b.a].push({ to: b.b, order: b.order, bi: bi});
+    adj[b.b].push({ to: b.a, order: b.order, bi: bi});
+    });
+    var orders = kekuleOrders(st, adj).orders;
+    return {
+    label: label || id,
+    atoms: st.atoms.map(function (a, i) {
+    return { id: id + "." + i, el: a.el, charge: a.charge || 0,
+    h: a.el === "H"? 0: implicitH(st, i), radical:!!a.radical};
+    }),
+    bonds: st.bonds.map(function (b, bi) {
+    return { a: id + "." + b.a, b: id + "." + b.b, order: orders[bi]};
+    })
+    };
+    }
+    function cloneGraph(g) { return JSON.parse(JSON.stringify(g));}
+    function graphAtom(g, id) {
+    return g.atoms.filter(function (a) { return a.id === id;})[0] || null;
+    }
+    function graphBond(g, x, y) {
+    return g.bonds.filter(function (b) {
+    return (b.a === x && b.b === y) || (b.a === y && b.b === x);
+    })[0] || null;
+    }
+    /* 图 -> 画图用的结构：没被箭头点名的显式氢折回隐含氢（叔丁醇画 OH、
+    HCl 画 HCl），被点名的氢留成真原子，箭头才有地方落 */
+    function graphToStruct(g, keepH, maps) {
+    keepH = keepH || {}; maps = maps || {};
+    var atoms = g.atoms.map(function (a) {
+    return { id: a.id, el: a.el, charge: a.charge, h: a.h, radical: a.radical};
+    });
+    var bonds = g.bonds.filter(function (b) { return b.order > 0;})
+    .map(function (b) { return { a: b.a, b: b.b, order: b.order};});
+    atoms.slice().forEach(function (a) {
+    if (a.el!== "H" || a.charge || keepH[a.id]) return;
+    var mine = bonds.filter(function (b) { return b.a === a.id || b.b === a.id;});
+    if (mine.length!== 1) return;
+    var hostId = mine[0].a === a.id? mine[0].b: mine[0].a;
+    var host = atoms.filter(function (x) { return x.id === hostId;})[0];
+    if (!host || host.el === "H") return;
+    host.h += 1;
+    atoms = atoms.filter(function (x) { return x.id!== a.id;});
+    bonds = bonds.filter(function (b) { return b!== mine[0];});
+    });
+    var index = {};
+    atoms.forEach(function (a, i) { index[a.id] = i;});
+    return {
+    atoms: atoms.map(function (a) {
+    return { el: a.el, x: 0, y: 0, charge: a.charge, ar: false, h: a.h,
+    map: maps[a.id] == null? null: maps[a.id], radical:!!a.radical};
+    }),
+    bonds: bonds.filter(function (b) { return index[b.a]!= null && index[b.b]!= null;})
+    .map(function (b) { return { a: index[b.a], b: index[b.b], order: b.order};})
+    };
+    }
+    function graphSmiles(g, keepH, maps) { return toSMILES(graphToStruct(g, keepH, maps));}
+    function graphFormula(g) { return formulaOf(graphToStruct(g));}
+    function graphHeavyCount(g) {
+    return g.atoms.filter(function (a) { return a.el!== "H";}).length;
+    }
+    /* 同一结构认亲：氢折回、只看元素/电荷/氢数/连接，不看键级和芳香
+    写法——RDKit 的芳香串、程序的 Kekulé 串、逆合成模型回的串写法
+    各不相同，连接和氢数相同就是同一个结构 */
+    function identityFingerprint(st) {
+    if (!st ||!st.atoms.length) return "";
+    var heavy = st.atoms.map(function (a, i) { return i;})
+    .filter(function (i) { return st.atoms[i].el!== "H";});
+    var keep = heavy.length? heavy: st.atoms.map(function (a, i) { return i;});
+    var inKeep = {};
+    keep.forEach(function (i) { inKeep[i] = 1;});
+    function hash(s) {
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+    }
+    var labels = {};
+    keep.forEach(function (i) {
+    var a = st.atoms[i];
+    var h = implicitH(st, i) + stNbrs(st, i).filter(function (e) {
+    return st.atoms[e.i].el === "H" &&!inKeep[e.i];
+    }).length;
+    labels[i] = a.el + "|" + (a.charge || 0) + "|" + h;
+    });
+    for (var round = 0; round < 6; round++) {
+    var next = {};
+    keep.forEach(function (i) {
+    next[i] = hash(labels[i] + ">" + stNbrs(st, i)
+    .filter(function (e) { return inKeep[e.i];})
+    .map(function (e) { return labels[e.i];}).sort().join(","));
+    });
+    labels = next;
+    }
+    return keep.map(function (i) { return labels[i];}).sort().join(".");
+    }
+    function smilesIdentity(smiles) {
+    try { return identityFingerprint(parseSMILES(smiles));} catch (e) { return "";}
+    }
+    /* 程序自备的常用试剂（确切 SMILES 写死在这里，AI 只能按编号点名，
+    不能自己写试剂结构）。图上画了的试剂用 DECIMER 的那串，不用这里的。 */
+    var LOCKED_REAGENTS = [
+    ["H2O", "水", "O"], ["OH", "氢氧根", "[OH-]"], ["H3O", "水合氢离子", "[OH3+]"],
+    ["TBUO", "叔丁氧负离子", "CC(C)(C)[O-]"], ["TBUOH", "叔丁醇", "CC(C)(C)O"],
+    ["ALCL3", "三氯化铝", "Cl[Al](Cl)Cl"], ["FEBR3", "三溴化铁", "Br[Fe](Br)Br"],
+    ["BF3", "三氟化硼", "F[B](F)F"], ["HCL", "氯化氢", "Cl"], ["HBR", "溴化氢", "Br"],
+    ["HI", "碘化氢", "I"], ["H2SO4", "硫酸", "O=S(=O)(O)O"],
+    ["HNO3", "硝酸", "O[N+](=O)[O-]"], ["NO2PLUS", "硝酰正离子", "O=[N+]=O"],
+    ["SO3", "三氧化硫", "O=S(=O)=O"], ["BR2", "溴", "BrBr"], ["CL2", "氯气", "ClCl"],
+    ["HYDRIDE", "氢负离子", "[H-]"], ["NH2MINUS", "氨基负离子", "[NH2-]"],
+    ["MEOH", "甲醇", "CO"], ["ETOH", "乙醇", "CCO"], ["MEO", "甲氧负离子", "C[O-]"],
+    ["ETO", "乙氧负离子", "CC[O-]"], ["NH3", "氨", "N"],
+    ["CYANIDE", "氰根", "[C-]#N"], ["ACETATE", "乙酸根", "CC(=O)[O-]"],
+    ["ACETIC", "乙酸", "CC(=O)O"], ["SOCL2", "氯化亚砜", "O=S(Cl)Cl"],
+    ["PBR3", "三溴化磷", "BrP(Br)Br"], ["ACETYL_CL", "乙酰氯", "CC(=O)Cl"],
+    ["BENZOYL_CL", "苯甲酰氯", "O=C(Cl)c1ccccc1"],
+    ["ANHYDRIDE", "乙酸酐", "CC(=O)OC(C)=O"], ["CO2", "二氧化碳", "O=C=O"],
+    ["PYRIDINE", "吡啶", "c1ccncc1"], ["ET3N", "三乙胺", "CCN(CC)CC"]
+    ];
+    function graphAtomTable(id, g) {
+    var atoms = g.atoms.map(function (a) {
+    var n = a.id.slice(id.length + 1);
+    return n + a.el + (a.h? "(H" + (a.h > 1? a.h: "") + ")": "") +
+    (a.charge? "(" + (a.charge > 0? "+": "") + a.charge + ")": "") +
+    (a.radical? "•": "");
+    }).join(" ");
+    var bonds = g.bonds.map(function (b) {
+    return b.a.slice(id.length + 1) + (b.order >= 3? "#": b.order >= 2? "=": "-") +
+    b.b.slice(id.length + 1);
+    }).join(" ");
+    return "原子 " + atoms + "｜键 " + bonds;
+    }
+    /* 锁定上下文：清洗后能解析的 DECIMER 结构（编号和核对卡一致）+
+    程序试剂表。解析不了的行不进来，AI 也看不到它，没机会重猜。 */
+    function prepareLockedContext(lines) {
+    var structures = [];
+    (lines || []).forEach(function (line, i) {
+    var smiles = cleanedDecimerSmiles(line);
+    if (!smiles) return;
+    var id = "S" + (i + 1);
+    try {
+    structures.push({ id: id, smiles: smiles, graph: graphFromSmiles(id, smiles, id)});
+    } catch (e) { /* 清洗后仍解析不了：不进锁定表 */}
+    });
+    if (!structures.length) return null;
+    var reagents = LOCKED_REAGENTS.map(function (r) {
+    return { id: r[0], label: r[1], smiles: r[2], graph: graphFromSmiles(r[0], r[2], r[1])};
+    });
+    var byId = {};
+    structures.concat(reagents).forEach(function (x) { byId[x.id] = x;});
+    return { structures: structures, reagents: reagents, byId: byId};
+    }
+    function lockedContextText(ctx) {
+    return "【锁定结构表（DECIMER/RDKit 清洗后的题目结构，程序已编好原子号；你只能按编号引用原子，如 S1.2，绝对不要写任何 SMILES 或结构）】\n" +
+    ctx.structures.map(function (x) {
+    return x.id + " SMILES " + x.smiles + "\n " + graphAtomTable(x.id, x.graph);
+    }).join("\n") +
+    "\n【程序试剂表（图上没画、只用文字写的试剂从这里点名，编号用法相同；HYDRIDE 是 NaH/LiAlH4/NaBH4 的氢负离子；需要第二分子同一试剂写如 H2O_2.0）】\n" +
+    ctx.reagents.map(function (x) {
+    return x.id + " " + x.label + " " + x.smiles + "｜" + graphAtomTable(x.id, x.graph);
+    }).join("\n");
+    }
+    function lockedAtomRef(v) {
+    if (v && typeof v === "object") v = v.atom || v.id || v.ref || "";
+    var m = String(v == null? "": v).trim()
+    .match(/^([A-Za-z][A-Za-z0-9_]*)[.:#](\d+)(H(\d*))?$/);
+    if (!m) return null;
+    return { origin: m[1].toUpperCase(), index: +m[2],
+    hydrogen:!!m[3], which: m[4] || "",
+    id: m[1].toUpperCase() + "." + m[2] + (m[3]? "H" + (m[4] || ""): "")};
+    }
+    function lockedArrowOf(raw) {
+    if (!raw || typeof raw!== "object") return null;
+    function first(keys) {
+    for (var i = 0; i < keys.length; i++) if (raw[keys[i]]!= null) return raw[keys[i]];
+    return null;
+    }
+    function pair(v) {
+    if (!Array.isArray(v) || v.length < 2) return null;
+    var p = lockedAtomRef(v[0]), q = lockedAtomRef(v[1]);
+    return p && q? [p, q]: null;
+    }
+    var arrow = {
+    lone: lockedAtomRef(first(["from_lone_pair", "lone_pair", "from_lp", "lp"])),
+    fromAtom: lockedAtomRef(first(["from_atom", "source_atom"])),
+    fromBond: pair(first(["from_bond", "bond_from", "source_bond", "breaking_bond"])),
+    toAtom: lockedAtomRef(first(["to_atom", "target_atom"])),
+    toBond: pair(first(["to_bond", "bond_to", "target_bond", "forming_bond", "new_bond"])),
+    electrons: +raw.electrons === 1 || raw.half? 1: 2
+    };
+    if (!(arrow.lone || arrow.fromAtom || arrow.fromBond) ||
+    !(arrow.toAtom || arrow.toBond)) return null;
+    return arrow;
+    }
+    function lockedArrowRefs(arrow) {
+    return [arrow.lone, arrow.fromAtom, arrow.toAtom]
+    .concat(arrow.fromBond || [], arrow.toBond || []).filter(Boolean);
+    }
+    /* 每步做完查价态：碳超四价这类错在这里被拦下，带原子编号打回去
+    让 AI 改箭头，而不是画出来误导 */
+    function graphValenceIssues(g) {
+    var issues = [];
+    g.atoms.forEach(function (a) {
+    var sum = a.h;
+    g.bonds.forEach(function (b) { if (b.a === a.id || b.b === a.id) sum += b.order;});
+    var cap = { H: 1, C: 4, N: 4, O: 3, F: 1, B: 4}[a.el];
+    if (cap!= null && sum > cap) {
+    issues.push(a.id + "（" + a.el + "）成键加氢共 " + sum + "，超过正常价态 " + cap +
+    (a.el === "C"? "：成新键的那支箭头必须同时让一根旧键降级或断开" +
+    "（芳香进攻写 from_bond 环双键、to_bond 新键，环双键自动降为单键）": ""));
+    } else if (a.el === "C" && a.charge && sum >= 4) {
+    issues.push(a.id + "（C）带电荷却成满四根键，电荷位置不对");
+    } else if (a.el === "N" && sum >= 4 && a.charge <= 0) {
+    issues.push(a.id + "（N）成四根键却不带正电，少了一支断键或降键箭头");
+    } else if (a.el === "O" && sum >= 3 && a.charge <= 0) {
+    issues.push(a.id + "（O）成三根键却不带正电，少了一支断键或降键箭头");
+    } else if (isHalogenEl(a.el) && a.el!== "F" && sum > 1 &&
+    !g.bonds.some(function (b) {
+    var other = b.a === a.id? b.b: b.b === a.id? b.a: null;
+    var o = other && graphAtom(g, other);
+    return o && o.el === "O";
+    })) {
+    issues.push(a.id + "（" + a.el + "）同时连着两个原子，旧键没有断开");
+    }
+    if (Math.abs(a.charge) > 2) issues.push(a.id + " 电荷变成 " + a.charge + "，箭头多算了");
+    });
+    return issues;
+    }
+    /* 一支弯箭头就是一次确定的图改动。双电子按电子对记账：孤对成键
+    起点 +1、终点 -1；键电子对走人，两端各 +1，落到原子上该原子 -2、
+    落到键上两端各 -1。所以夺质子、SN2、σ 络合物、恢复芳香性的
+    电荷全是算出来的，不是 AI 标的。单电子半箭头只改键、不改电荷。 */
+    function applyLockedArrow(g, arrow, issues, broken) {
+    var half = arrow.electrons === 1;
+    function atom(ref) { return ref? graphAtom(g, ref.id): null;}
+    function charge(ref, d) { var a = atom(ref); if (a &&!half) a.charge += d;}
+    function changeBond(x, y, delta) {
+    var b = graphBond(g, x.id, y.id);
+    if (delta < 0 && (!b || b.order <= 0)) {
+    if (half && broken[x.id + "|" + y.id]) return true;
+    issues.push("箭头要断的键 " + x.id + "-" + y.id + " 在这一步的结构里不存在");
+    return false;
+    }
+    if (!b) { b = { a: x.id, b: y.id, order: 0}; g.bonds.push(b);}
+    b.order += delta;
+    if (delta < 0) { broken[x.id + "|" + y.id] = 1; broken[y.id + "|" + x.id] = 1;}
+    if (b.order < 0 || b.order > 3) {
+    issues.push("键 " + x.id + "-" + y.id + " 的键级变成 " + b.order + "，不合理");
+    b.order = Math.max(0, Math.min(3, b.order));
+    return false;
+    }
+    return true;
+    }
+    var source = arrow.lone || arrow.fromAtom;
+    if (source &&!arrow.fromBond) {
+    var src = atom(source);
+    if (src &&!half && (src.charge > 0 || (src.el === "H" && src.charge >= 0))) {
+    issues.push("箭头从 " + source.id + " 的孤对出发，但它" +
+    (src.charge > 0? "带正电": "是普通氢") + "，没有可给的电子对");
+    }
+    if (arrow.toBond) {
+    if (changeBond(arrow.toBond[0], arrow.toBond[1], 1)) {
+    charge(source, 2); charge(arrow.toBond[0], -1); charge(arrow.toBond[1], -1);
+    }
+    } else if (changeBond(source, arrow.toAtom, 1)) {
+    charge(source, 1); charge(arrow.toAtom, -1);
+    }
+    return;
+    }
+    if (!arrow.fromBond) return;
+    var x = arrow.fromBond[0], y = arrow.fromBond[1];
+    if (!arrow.toBond && arrow.toAtom &&
+    arrow.toAtom.id!== x.id && arrow.toAtom.id!== y.id &&!half) {
+    issues.push("键 " + x.id + "-" + y.id + " 的电子对指向外部原子 " + arrow.toAtom.id +
+    "：π 键进攻必须用 to_bond 写明正在形成的新键两端" +
+    "（如环双键进攻酰基碳，to_bond 写被进攻的环碳和酰基碳），" +
+    "断键箭头的终点只能是这根键的一端");
+    return;
+    }
+    if (!changeBond(x, y, -1)) return;
+    charge(x, 1); charge(y, 1);
+    if (arrow.toBond) {
+    if (changeBond(arrow.toBond[0], arrow.toBond[1], 1)) {
+    charge(arrow.toBond[0], -1); charge(arrow.toBond[1], -1);
+    }
+    } else charge(arrow.toAtom, -2);
+    }
+    function splitGraph(g) {
+    var seen = {}, parts = [];
+    g.atoms.forEach(function (a) {
+    if (seen[a.id]) return;
+    var ids = {}, queue = [a.id];
+    ids[a.id] = 1;
+    while (queue.length) {
+    var u = queue.pop();
+    g.bonds.forEach(function (b) {
+    if (b.order <= 0) return;
+    var v = b.a === u? b.b: b.b === u? b.a: null;
+    if (v &&!ids[v]) { ids[v] = 1; queue.push(v);}
+    });
+    }
+    Object.keys(ids).forEach(function (id) { seen[id] = 1;});
+    parts.push({
+    label: "",
+    atoms: g.atoms.filter(function (x) { return ids[x.id];}),
+    bonds: g.bonds.filter(function (b) { return b.order > 0 && ids[b.a] && ids[b.b];})
+    });
+    });
+    return parts.sort(function (p, q) { return graphHeavyCount(q) - graphHeavyCount(p);});
+    }
+    /* 执行 AI 的箭头清单：结构池从被点名的锁定结构和试剂开始，每步
+    底物按箭头碰到的原子从池里取（旁观物自然进不来），中间体程序
+    生成后回池。回 {data, issues, score}，issues 给重答用。 */
+    function executeLockedAnswer(ai, ctx) {
+    var issues = [], score = 0;
+    function issue(message, weight) { issues.push(message); score += weight || 10;}
+    var roles = {}, labels = {};
+    (Array.isArray(ai.structure_roles)? ai.structure_roles: []).forEach(function (r) {
+    if (!r ||!r.id) return;
+    var id = String(r.id).toUpperCase();
+    roles[id] = String(r.role || "").toLowerCase();
+    if (r.label) labels[id] = String(r.label).trim();
+    });
+    var rawSteps = (Array.isArray(ai.arrow_steps)? ai.arrow_steps: []).slice(0, 8);
+    var parsedSteps = rawSteps.map(function (s) {
+    s = s && typeof s === "object"? s: {};
+    return { raw: s,
+    arrows: (Array.isArray(s.arrows)? s.arrows: []).map(lockedArrowOf).filter(Boolean)};
+    });
+    /* 被箭头点名的来历才进池；第二分子（H2O_2）按原试剂复制一份，
+    原子编号换新前缀，结构还是程序的那份 */
+    function originEntry(id) {
+    if (ctx.byId[id]) return ctx.byId[id];
+    var m = id.match(/^(.+)_(\d+)$/);
+    if (!m ||!ctx.byId[m[1]]) return null;
+    var base = ctx.byId[m[1]];
+    return { id: id, label: base.label, smiles: base.smiles,
+    graph: graphFromSmiles(id, base.smiles, base.label || id)};
+    }
+    var origins = [];
+    parsedSteps.forEach(function (s) {
+    s.arrows.forEach(function (a) {
+    lockedArrowRefs(a).forEach(function (r) {
+    if (origins.indexOf(r.origin) < 0) origins.push(r.origin);
+    });
+    });
+    });
+    var pool = [], initial = [];
+    ctx.structures.map(function (x) { return x.id;})
+    .concat(origins.filter(function (id) {
+    return!ctx.structures.some(function (x) { return x.id === id;});
+    }))
+    .forEach(function (id) {
+    if (origins.indexOf(id) < 0) return;
+    var entry = originEntry(id);
+    if (!entry) { issue("箭头引用了结构表里没有的 " + id); return;}
+    if (roles[id] === "product" || roles[id] === "given_intermediate") {
+    issue(id + " 你自己标的是" + (roles[id] === "product"? "给定产物": "给定中间体") +
+    "，箭头不许直接拿它当底物：从起始物一步步生成它；" +
+    "题目只问后面某一步、它确实是这一步的起始物时，把它的 role 改成 substrate", 5);
+    }
+    var g = cloneGraph(entry.graph);
+    g.label = labels[id] || entry.label || id;
+    pool.push(g);
+    initial.push(cloneGraph(g));
+    });
+    if (!parsedSteps.length) issue("没有给出 arrow_steps 箭头清单", 6);
+    var steps = [], stages = [], precursors = [], generated = [];
+    var stopped = false;
+    parsedSteps.forEach(function (s, si) {
+    var raw = s.raw;
+    var title = String(raw.label || raw.title || ("第 " + (si + 1) + " 步")).trim();
+    stages.push({ label: title,
+    description: String(raw.description || raw.note || "").trim(),
+    electron_flow: String(raw.electron_flow || "").trim()});
+    if (stopped) return;
+    if (!s.arrows.length) {
+    issue("第 " + (si + 1) + " 步「" + title + "」没有可用的弯箭头" +
+    "（原子编号要写如 S1.2、S1.2H、ALCL3.1）");
+    stopped = true;
+    return;
+    }
+    var stepIssues = [];
+    /* 箭头点名的氢先补成真原子：宿主氢数减一，氢带稳定编号进结构 */
+    s.arrows.forEach(function (a) {
+    lockedArrowRefs(a).forEach(function (r) {
+    if (!r.hydrogen) return;
+    if (pool.some(function (g) { return graphAtom(g, r.id);})) return;
+    var hostId = r.origin + "." + r.index, host = null, owner = null;
+    pool.forEach(function (g) {
+    var hit = graphAtom(g, hostId);
+    if (hit) { host = hit; owner = g;}
+    });
+    if (!host) { stepIssues.push("原子 " + hostId + " 不在当前结构池里"); return;}
+    if (host.h <= 0) {
+    stepIssues.push(hostId + " 上已经没有氢，箭头却引用 " + r.id);
+    return;
+    }
+    host.h -= 1;
+    owner.atoms.push({ id: r.id, el: "H", charge: 0, h: 0, radical: false});
+    owner.bonds.push({ a: hostId, b: r.id, order: 1});
+    });
+    });
+    var refIds = {};
+    s.arrows.forEach(function (a) {
+    lockedArrowRefs(a).forEach(function (r) { refIds[r.id] = r;});
+    });
+    Object.keys(refIds).forEach(function (id) {
+    if (!pool.some(function (g) { return graphAtom(g, id);})) {
+    stepIssues.push("原子 " + id + " 不在当前结构池里" +
+    "（只能引用锁定结构、程序试剂和前面步骤生成物上的原始编号）");
+    }
+    });
+    var participants = pool.filter(function (g) {
+    return g.atoms.some(function (a) { return refIds[a.id];});
+    }).sort(function (a, b) { return graphHeavyCount(b) - graphHeavyCount(a); });
+    if (stepIssues.length ||!participants.length) {
+    stepIssues.forEach(function (m) { issue("第 " + (si + 1) + " 步：" + m);});
+    if (!participants.length) issue("第 " + (si + 1) + " 步的箭头没有碰到池里任何结构");
+    stopped = true;
+    return;
+    }
+    var left = participants.map(cloneGraph);
+    left.forEach(function (g) { precursors.push(cloneGraph(g));});
+    var merged = { label: "", atoms: [], bonds: []};
+    participants.forEach(function (g) {
+    var c = cloneGraph(g);
+    merged.atoms = merged.atoms.concat(c.atoms);
+    merged.bonds = merged.bonds.concat(c.bonds);
+    });
+    var broken = {};
+    s.arrows.forEach(function (a) { applyLockedArrow(merged, a, stepIssues, broken);});
+    merged.bonds = merged.bonds.filter(function (b) { return b.order > 0;});
+    stepIssues = stepIssues.concat(graphValenceIssues(merged));
+    stepIssues.forEach(function (m) { issue("第 " + (si + 1) + " 步「" + title + "」：" + m);});
+    var right = splitGraph(merged);
+    /* AI 给的短名按「含哪个原子」对到程序拆出的片段上，对不上就
+    沿用来历的名字，名字错了也不影响结构 */
+    var named = Array.isArray(raw.species_labels)? raw.species_labels: [];
+    right.forEach(function (g) {
+    named.forEach(function (n) {
+    var ref = n && lockedAtomRef(n.contains_atom || n.atom || n.id);
+    if (ref && n.label && graphAtom(g, ref.id)) g.label = String(n.label).trim();
+    });
+    if (!g.label) {
+    var from = left.filter(function (l) {
+    return g.atoms.some(function (a) { return graphAtom(l, a.id);});
+    })[0];
+    g.label = from? from.label: "中间体";
+    }
+    generated.push(cloneGraph(g));
+    });
+    pool = pool.filter(function (g) { return participants.indexOf(g) < 0;}).concat(right);
+    /* 画图编号：被箭头碰到的原子标 11 起的映射号，箭头逐支翻译，
+    渲染那边走精确模式，不再自动改箭头 */
+    var maps = {}, next = 11;
+    Object.keys(refIds).forEach(function (id) { maps[id] = next++;});
+    var keepH = {};
+    Object.keys(refIds).forEach(function (id) { keepH[id] = 1;});
+    steps.push({
+    label: title,
+    left: left.map(function (g) {
+    return { label: g.label, smiles: graphSmiles(g, keepH, maps)};
+    }),
+    arrows: s.arrows.map(function (a) {
+    var out = { electrons: a.electrons};
+    if (a.fromBond) out.from_bond = [maps[a.fromBond[0].id], maps[a.fromBond[1].id]];
+    else if (a.lone) out.from_lone_pair = maps[a.lone.id];
+    else if (a.fromAtom) out.from_atom = maps[a.fromAtom.id];
+    if (a.toBond) out.to_bond = [maps[a.toBond[0].id], maps[a.toBond[1].id]];
+    else if (a.toAtom) out.to_atom = maps[a.toAtom.id];
+    return out;
+    }),
+    transition_state: [],
+    right: right.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};}),
+    right_label: String(raw.right_label || "").trim() ||
+    (si === parsedSteps.length - 1? "产物": "中间体"),
+    conditions: String(raw.conditions || "").trim(),
+    note: String(raw.note || "").trim(),
+    _program: true
+    });
+    });
+    /* 图上给定中间体/产物是现成的答案钥匙：程序生成物对不上，
+    多半是进攻位点选错，带回去让 AI 改箭头 */
+    ctx.structures.forEach(function (x) {
+    var role = roles[x.id];
+    if (role!== "product" && role!== "given_intermediate") return;
+    var want = smilesIdentity(x.smiles);
+    var hit = (role === "product"? pool: generated).some(function (g) {
+    return identityFingerprint(graphToStruct(g)) === want;
+    });
+    if (!hit && steps.length) {
+    issue("程序生成的" + (role === "product"? "最终产物": "中间体") +
+    "与图上给定的 " + x.id + "（" + x.smiles + "）对不上：" +
+    "检查进攻位点、成键和断键的原子编号，骨架不要改、只改箭头", 3);
+    }
+    });
+    /* 总清单程序算：进池的锁定结构和试剂是反应物，池里剩的是产物，
+    两边都有的催化剂消掉。原子从头到尾同一批，守恒是构造保证的。 */
+    var reactants = initial.length ? initial.slice()
+    : ctx.structures.map(function (x) { var g = cloneGraph(x.graph); g.label = labels[x.id] || x.id; return g; });
+    var products = pool.slice();
+    reactants.slice().forEach(function (g) {
+    var fp = identityFingerprint(graphToStruct(g));
+    var at = -1;
+    products.forEach(function (p, i) {
+    if (at < 0 && identityFingerprint(graphToStruct(p)) === fp) at = i;
+    });
+    if (at >= 0 && products.length > 1 && reactants.length > 1) {
+    products.splice(at, 1);
+    reactants.splice(reactants.indexOf(g), 1);
+    }
+    });
+    function item(g) {
+    return { name: g.label, smiles: graphSmiles(g),
+    formula: graphFormula(g).replace(/ \([^)]*\)$/, ""),
+    coefficient: 1,
+    charge: g.atoms.reduce(function (t, a) { return t + a.charge;}, 0)};
+    }
+    var data = ai;
+    delete data.arrow_steps; delete data.mechanism_diagram;
+    delete data.reactants; delete data.products; delete data.equation;
+    data.reactants = reactants.map(item);
+    data.products = steps.length? products.map(item): [];
+    if (steps.length && reactants.length && products.length) {
+    data.equation = reactants.map(graphFormula).join(" + ") + " → " +
+    products.map(graphFormula).join(" + ");
+    }
+    data.mechanism_diagram = { steps: steps};
+    data.visualization = { type: "mechanism",
+    title: String(ai.title || (ai.visualization && ai.visualization.title) || ""),
+    stages: stages};
+    data._locked = true;
+    data._lockedWarnings = issues.slice();
+    /* 逆合成核验的对照组：题目起始物（清洗后的 DECIMER 结构和进池
+    试剂）为主，机理每步前体为辅（单步逆合成多半只倒推到中间体） */
+    var main = products.slice().sort(function (a, b) {
+    return graphHeavyCount(b) - graphHeavyCount(a);
+    })[0];
+    data._retro = {
+    product: main && steps.length? { label: main.label, smiles: graphSmiles(main)}: null,
+    starting: initial.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};}),
+    precursors: precursors.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};})
+    };
+    return { data: data, issues: issues, score: score};
+    }
+
+    /* ============ 逆合成核验（Hugging Face，失败不阻塞） ============
+    产物 SMILES 交逆合成模型倒推原料，再和题目起始物逐个认亲。
+    它是单步预测、不是证明：对上是多一份把握，没对上只标不确定
+    （多步题它可能只倒推到中间体），模型无响应就明说这一项没核验，
+    主流程的机理图和讲解照常出。 */
+    var RETRO_MODEL = "arun-elr/retro-lm-0.6b";
+    function retroTexts(payload, out) {
+    out = out || [];
+    if (typeof payload === "string") { out.push(payload); return out;}
+    if (Array.isArray(payload)) {
+    payload.forEach(function (x) { retroTexts(x, out);});
+    return out;
+    }
+    if (payload && typeof payload === "object") {
+    ["generated_text", "translation_text", "summary_text", "reactants",
+    "precursors", "prediction", "predictions", "smiles", "output", "text"]
+    .forEach(function (k) { if (payload[k]!= null) retroTexts(payload[k], out);});
+    }
+    return out;
+    }
+    /* 模型回的可能是反应 SMILES、点号连的原料或带说明的文本：
+    抽出能解析的片段，去掉产物本身和重复，剩下的才是倒推原料 */
+    function retroPrecursors(payload, productSmiles) {
+    var productFp = smilesIdentity(productSmiles);
+    var seen = {}, out = [];
+    retroTexts(payload).forEach(function (text) {
+    String(text).split(/\s+/).forEach(function (token) {
+    token = token.replace(/^[\"'`,;:]+|[\"'`,;:]+$/g, "");
+    if (token.indexOf(">>") >= 0) token = token.split(">>")[0];
+    if (!/[CNOS]/.test(token) ||!/^[A-Za-z0-9\[\]()=#@+\-\/\\.%]+$/.test(token)) return;
+    token.split(".").filter(Boolean).forEach(function (frag) {
+    var smiles = normalizeSmilesFragment(frag);
+    var fp = smilesIdentity(smiles);
+    if (!fp || fp === productFp || seen[fp]) return;
+    var st;
+    try { st = parseSMILES(smiles);} catch (e) { return;}
+    if (!st.atoms.some(function (a) { return a.el === "C";})) return;
+    seen[fp] = 1;
+    out.push(smiles);
+    });
+    });
+    });
+    return out.slice(0, 6);
+    }
+    /* 程序生成的串每个原子都带方括号和氢数，逆合成模型没见过这种
+       写法：送出去前把中性原子还原成普通 SMILES，电荷原子保留 */
+    function plainSmiles(smiles) {
+      return String(smiles || "")
+        .replace(/\[(C|N|O|P|S|F|Cl|Br|I|B)H?\d?\]/g, "$1")
+        .replace(/\[H\]/g, "[H]");
+    }
+    function callRetrosynthesis(smiles, attempt) {
+      smiles = plainSmiles(smiles);
+    var controller = window.AbortController? new AbortController(): null;
+    var timer = controller? setTimeout(function () { controller.abort();}, 60000): null;
+    var opts = {
+    method: "POST",
+    headers: { "Content-Type": "application/json"},
+    body: JSON.stringify({ inputs: smiles,
+    parameters: { max_new_tokens: 160, return_full_text: false, do_sample: false}})
+    };
+    if (controller) opts.signal = controller.signal;
+    return fetch("https://router.huggingface.co/hf-inference/models/" + RETRO_MODEL, opts)
+    .then(function (resp) {
+    if (timer) clearTimeout(timer);
+    /* 模型冷启动回 503：等一会儿再试一次，还不行就报没核验 */
+    if (resp.status === 503 &&!attempt) {
+    return new Promise(function (resolve) { setTimeout(resolve, 9000);})
+    .then(function () { return callRetrosynthesis(smiles, 1);});
+    }
+    if (!resp.ok) throw new Error("HF " + resp.status);
+    return resp.json();
+    }, function (err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+    });
+    }
+    function retroCheckOf(data) {
+    if (data._retro && data._retro.product) return data._retro;
+    var products = structureList(data, "products").filter(function (x) {
+    return smilesIdentity(speciesItemSmiles(x));
+    });
+    if (!products.length) return null;
+    var main = products.slice().sort(function (a, b) {
+    function heavy(x) {
+    var st = parseSpeciesQuiet(x);
+    return st? st.atoms.filter(function (t) { return t.el!== "H";}).length: 0;
+    }
+    return heavy(b) - heavy(a);
+    })[0];
+    return {
+    product: { label: speciesItemLabel(main), smiles: speciesItemSmiles(main)},
+    starting: structureList(data, "reactants").map(function (x) {
+    return { label: speciesItemLabel(x), smiles: speciesItemSmiles(x)};
+    }).filter(function (x) { return x.smiles;}),
+    precursors: []
+    };
+    }
+    function mountRetrosynthesis(host, data) {
+    var check = host && retroCheckOf(data);
+    if (!check ||!check.starting.length) return;
+    host.innerHTML = '<p class="muted small" role="status">逆合成核验进行中：' +
+    "把产物交 Hugging Face 逆合成模型倒推原料，再和题目起始物比对…</p>";
+    callRetrosynthesis(check.product.smiles, 0).then(function (payload) {
+    var predicted = retroPrecursors(payload, check.product.smiles);
+    if (!predicted.length) throw new Error("没有可解析的倒推原料");
+    function matches(list) {
+    var hits = [];
+    predicted.forEach(function (smiles) {
+    var fp = smilesIdentity(smiles);
+    list.forEach(function (x) {
+    if (smilesIdentity(x.smiles) === fp && hits.indexOf(x.label || smiles) < 0) {
+    hits.push(x.label || smiles);
+    }
+    });
+    });
+    return hits;
+    }
+    var startHits = matches(check.starting);
+    var precursorHits = startHits.length? []: matches(check.precursors || []);
+    var list = '<span class="retro-smiles">' + predicted.map(function (s) {
+    return "<code>" + esc(s) + "</code>";
+    }).join(" ") + "</span>";
+    if (startHits.length) {
+    host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上</span>' +
+    "<p>模型从产物倒推出的原料里有题目起始物（" + esc(startHits.join("、")) +
+    "）。倒推原料：" + list + "</p></div>";
+    } else if (precursorHits.length) {
+    host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上机理前体</span>' +
+    "<p>逆合成是单步预测，这次倒推到的是机理里的前体（" +
+    esc(precursorHits.join("、")) + "），不是最开始的起始物。倒推原料：" +
+    list + "</p></div>";
+    } else {
+    host.innerHTML = '<div class="notice retro-box"><b>逆合成核验不确定。</b>' +
+    "模型从产物倒推出的原料和题目起始物没对上——多步题它可能只倒推到别的中间体，" +
+    "也可能是机理位点或产物有错，对课本再核一遍。倒推原料：" + list + "</div>";
+    }
+    }).catch(function () {
+    host.innerHTML = '<p class="muted small">逆合成核验未完成：Hugging Face 模型（' +
+    esc(RETRO_MODEL) + "）无响应或没回可解析的原料。这一项没有核验，" +
+    "上面的机理不受影响。</p>";
+    });
+    }
+
     /* 拍照解题结果的平面机理图：优先用 AI 的 mechanism_diagram（分步、
        带中间体和弯箭头编号）；AI 没给时退回反应物 → 产物结构图，
        不编弯箭头，并明说箭头看文字。校验失败照画、图上标注。 */
@@ -6928,7 +7716,7 @@
          可用池随步骤推进，衔接校验查池、不强制接上一步 */
       var pool = initialSpeciesPool(structureList(data, "reactants"));
       steps.forEach(function (step, si) {
-        if (!fallback) cleanMechanismStep(step);
+        if (!fallback && !step._program) cleanMechanismStep(step);
         var available = pool.slice();
         var title = String(step.label || step.title || ("第 " + (si + 1) + " 步")).trim();
         var leftList = mechSpeciesList(step, ["left", "reactants", "before"]);
@@ -6937,7 +7725,7 @@
         var panels = [], errors = [], autoNotes = [];
         if (leftList.length) {
           panels.push(mechSideSVG(leftList, Array.isArray(step.arrows) ? step.arrows : [],
-            { aria: title + "：起始结构与红色弯箭头",
+            { aria: title + "：起始结构与红色弯箭头", exactArrows: !!step._program,
               stepText: title + " " + String(step.note || step.description || "") +
                 " " + String(step.conditions || "") }));
         }
@@ -7983,6 +8771,73 @@
       "stage.electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，和 arrows 一一对应。只给 SMILES 和编号，绝对不要给坐标，不要另外输出 reactants/products 清单。" +
       CONDITION_RULE + SAFETY_RULE;
 
+
+    /* 骨架锁定解题（有 DECIMER/RDKit 清洗结构时走这条，不再分段让 AI
+    写结构）：AI 只定角色、给每步弯箭头和讲解，程序从锁定结构池取
+    底物、按箭头生成中间体。箭头执行不过（键不存在、碳超四价、产物
+    对不上给定产物）解锁后带问题重答，最多三稿；试用只有一次调用，
+    问题标在结果上。没有锁定结构时才回退上面的分段/一次答完流程。 */
+    var PHOTO_LOCKED_SYSTEM =
+    "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
+    "用户拍了一道化学题，视觉模型转述后用户已经核对修改；图里的结构已由 DECIMER 识别、RDKit 清洗，程序编成了锁定结构表（每个原子有稳定编号，如 S1.2 是 S1 的 2 号原子），另有程序试剂表。分工是写死的：结构全部归程序，你只负责定每个结构的角色、给出每一步的弯箭头和讲解。程序会按你的箭头在锁定骨架上改键、算电荷、生成中间体和产物，所以你绝对不要写任何 SMILES、reactants、products、equation、结构式或坐标，写了也会被程序扔掉。" +
+    "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
+    "{\"recognized_question\":\"题目要点复述\",\"recognition_confidence\":\"高/中/低\",\"recognition_note\":\"拿不准的地方；完全清楚填空字符串\"," +
+    "\"direct_answer\":\"先给结论，2到3句\",\"title\":\"机理标题\",\"conditions\":\"反应条件\"," +
+    "\"structure_roles\":[{\"id\":\"S1\",\"role\":\"substrate\",\"label\":\"短名\"}]," +
+    "\"arrow_steps\":[{\"label\":\"步骤名\",\"conditions\":\"箭头上方短条件或空字符串\",\"note\":\"一句话\",\"right_label\":\"中间体或产物\"," +
+    "\"arrows\":[{\"from_lone_pair\":\"TBUO.4\",\"to_atom\":\"S1.2H\",\"electrons\":2},{\"from_bond\":[\"S1.2\",\"S1.2H\"],\"to_atom\":\"S1.2\",\"electrons\":2}]," +
+    "\"species_labels\":[{\"contains_atom\":\"S1.2\",\"label\":\"这一步生成物的短名\"}]," +
+    "\"description\":\"这一步发生什么、中间体是什么、电荷在哪、立体化学如何\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}]," +
+    "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
+    "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null}。" +
+    "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。箭头只能引用 substrate、reagent 和程序试剂表的原子；given_intermediate 和 product 是答案钥匙，用来核对你的进攻位点对不对，不许直接拿它们当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。" +
+    "原子编号规则：编号只能照抄结构表和试剂表（S1.2、ALCL3.1、TBUO.4），中间体上的原子沿用原始编号，成环、断键、换分子都不变。原子表里标了氢数的原子，它的一个氢写编号加 H（S1.2H 是 S1.2 上的氢，H2O.0H 是水的一个氢，HBR.0H 是 HBr 的氢）；同一步或后面还要用同一原子上另一个氢，写 S1.2H2。图上没画的试剂只能从程序试剂表点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O），需要第二分子同一试剂写如 H2O_2.0；试剂表和结构表里都没有的底物不许凭空编。" +
+    "箭头规则（程序逐字执行，最重要）：每支箭头四选一——{\"from_lone_pair\":\"A\",\"to_atom\":\"B\"} 是 A 的孤对电子进攻 B、形成 A-B 键；{\"from_lone_pair\":\"A\",\"to_bond\":[\"A\",\"C\"]} 是 A 的孤对变成 A=C 双键；{\"from_bond\":[\"X\",\"Y\"],\"to_atom\":\"Y\"} 是 X-Y 键电子对跟 Y 走、这根键降一级或断开，终点必须是这根键的一端；{\"from_bond\":[\"X\",\"Y\"],\"to_bond\":[\"P\",\"Q\"]} 是 X-Y 键电子对移去形成或加强 P-Q 键。electrons 双电子填 2，自由基半箭头填 1 且起点用 from_atom 或 from_bond。这一步每一根形成、断裂、升降级的键都必须有一支箭头交代，漏一支程序就会算出超价原子或没断开的旧键并打回来重答；电荷不用你标，程序按电子对记账。参与物不用你列，程序按箭头碰到的原子从结构池取，旁观物、反离子、上一步副产物不要用箭头碰它。" +
+    "基元步照此写箭头（先认步类型再填编号）：（1）夺质子两支：碱孤对到那个氢，X-H 键到 X。（2）SN2 两支：亲核孤对到连离去基团的碳，C-离去基团键到离去原子，分子内关环也一样。（3）SN1 电离一支 C-X 键到 X，捕获一支亲核孤对到碳正离子。（4）羰基加成两支：亲核孤对到羰基碳，C=O 键到氧；四面体塌陷两支：氧孤对 to_bond 写氧和中心碳，C-离去基团键到离去原子。（5）E2 三支：碱孤对到 β-H，C-H 键 to_bond 写两个碳，C-离去基团键到离去原子；夺 α-H 生成烯醇负离子三支：碱到 H，C-H 键 to_bond 写 α 碳和羰基碳，C=O 键到氧。（6）烯烃质子化两支：C=C 键 to_bond 写成键的那个碳和酸的氢，H-X 键到 X；π 键进攻任何外部原子都必须用 to_bond 写明新键两端，不许只写 to_atom。（7）AlCl3 活化酰氯两支：酰氯的 Cl 孤对到 Al，C-Cl 键到 Cl，程序自动得到酰基正离子和 AlCl4-。（8）芳香亲电进攻：环内双键一支 from_bond 写双键两个碳、to_bond 写被进攻的环碳和亲电原子（酰基碳/硝酰氮/Br），被进攻的碳必须是那根双键的一端且留着氢，程序自动把双键降为单键、该碳变 sp3 留氢、正电荷落到双键另一端，这就是 σ 络合物，不许从环氮孤对出发、不许把取代基连到环氮；硝化再加一支 N=O 键到氧，溴化再加一支 Br-Br 键到另一个 Br。（9）去质子恢复芳香性：碱孤对到 σ 络合物 sp3 环碳上的氢，C-H 键 to_bond 写该环碳和相邻带正电的环原子；碱是 AlCl4- 的一个 Cl 时必须再加第三支 Al-Cl 键到那个 Cl，AlCl3 才断得开、HCl 才成得了。（10）重排：迁移的 C-H 或 C-C 键 from_bond 写那根键，to_bond 写迁移原子和相邻碳正离子。（11）Diels-Alder 三支：三根 π 键分别 to_bond 到两根新 σ 键和中间新双键。（12）酯化等质子穿梭：H3O 捐出质子后同一批原子就是水，后面夺质子继续用它的氧编号，不要另编分子。" +
+    "拆步规则：arrow_steps 按基元步给 1 到 8 步，有中间体就单独一步，质子转移单独一步，SN2、E2 就是一步，酯化给全五步。每步 species_labels 给每个生成片段一个短名，contains_atom 写那个片段里任意一个原子编号（σ 络合物、氯离子、叔丁醇这类都要命名）。description 和 electron_flow 与 arrows 一一对应，箭头永远从电子对出发。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
+    "输出前逐支自检：每个编号都在表里；from_bond 的键在这一步开始时真的存在（把前面步骤改过的键算进去，如关环后氮多了一根键、活化后 Cl 连在 Al 上）；被夺的氢那个原子上真的有氢；成新键的碳同时有一根旧键断开或降级，碳不超过四价；生成物能对上图上给定的中间体和产物（进攻位点以给定产物为准）。确认内容里没有的官能团、条件和数字不要编造；结构仍不确定时 recognition_confidence 填中或低并在 recognition_note 写明，但骨架以锁定结构表为准、不要自己改。" +
+    PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
+    function solvePhotoLocked(host, question, ctx) {
+    var maxAttempts = savedCode? 3: 1;
+    function paint(message) {
+    host.innerHTML = '<div class="card" role="status"><p class="loading-text">' +
+    esc(message) + "</p>" +
+    '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>' +
+    '<p class="muted small">骨架锁定在 DECIMER/RDKit 清洗后的结构上：AI 只给弯箭头和讲解，' +
+    "每步底物和中间体由程序生成并校验价态与给定产物。</p></div>";
+    }
+    function attempt(n, best, issues) {
+    var user = question + (issues
+    ? "\n\n【上一稿箭头没通过程序执行】问题：" + issues.join("；").slice(0, 1000) +
+    "。锁定结构表不变，只改角色、步序和箭头编号，重新给完整 JSON；不要写 SMILES 或结构。"
+    : "");
+    return callAI(PHOTO_LOCKED_SYSTEM, user).then(function (text) {
+    var ai = parseAIJSON(text);
+    if (!ai ||!(ai.direct_answer || Array.isArray(ai.arrow_steps))) {
+    if (n < maxAttempts) {
+    paint("上一稿格式不对，正在让 AI 按箭头清单重答…");
+    return attempt(n + 1, best, ["上一稿没有给出可用的 arrow_steps 箭头清单"]);
+    }
+    return best? best.data: { plain: text};
+    }
+    var result = executeLockedAnswer(ai, ctx);
+    if (!best || result.score < best.score) best = result;
+    if (!result.issues.length || n >= maxAttempts) return best.data;
+    paint("程序按箭头生成中间体时发现问题（" + result.issues[0] +
+    "），正在让 AI 只改箭头…");
+    return attempt(n + 1, best, result.issues);
+    }, function (err) {
+    if (best &&!ACCESS_ERRORS[err.code]) return best.data;
+    throw err;
+    });
+    }
+    paint("AI 正在定角色和分步弯箭头，程序随后生成每步中间体…");
+    if (host.scrollIntoView) {
+    host.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "start"});
+    }
+    return attempt(1, null, null);
+    }
+
     var photoDataUrl = "";
     /* DECIMER 单独留一份最长边 2048px 的图：结构切割吃分辨率，
        给视觉模型的 1280px 压缩图拿去认小结构容易糊掉键和杂原子 */
@@ -8169,12 +9024,11 @@
           var out = Array.isArray(payload) ? payload[0] : payload;
           if (!out || out.error) throw new Error("DECIMER 识别出错");
           var list = Array.isArray(out.structures) ? out.structures : [];
+          /* RDKit 清洗后的字段优先，前端再按同一口径兜一遍（最大片段、
+             R 换甲基、去反离子）；清洗不了的保留原文，让用户在核对卡改 */
           return list.map(function (item) {
-            if (typeof item === "string") return item.trim();
-            if (item && typeof item === "object") {
-              return String(item.smiles || item.SMILES || item.smi || "").trim();
-            }
-            return "";
+            var raw = decimerItemSmiles(item);
+            return cleanedDecimerSmiles(raw) || raw;
           }).filter(Boolean);
         });
     }
@@ -8215,8 +9069,17 @@
       }
       html += formulaCorrectionHTML(data);
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
+      if (data._locked) {
+        html += '<p class="muted small"><span class="badge good">骨架锁定</span> ' +
+          "每步底物来自 DECIMER/RDKit 清洗后的结构，AI 只给了弯箭头和讲解，中间体由程序按箭头生成。</p>";
+        if (data._lockedWarnings && data._lockedWarnings.length) {
+          html += '<div class="notice" style="margin:10px 0"><b>箭头执行仍有不确定处。</b>' +
+            esc(data._lockedWarnings.join("；")) +
+            "。骨架没有被改，但这几步的位点或箭头请对课本核对。</div>";
+        }
+      }
       /* 结果先给课本式平面机理图，方程式和文字讲解排在图后面 */
-      html += '<div class="photo-structures"></div>';
+      html += '<div class="photo-structures"></div><div class="photo-retro"></div>';
       if (data.equation) html += '<div class="eq">' + esc(data.equation) + "</div>";
       if (data.conditions) html += "<p><b>条件：</b>" + esc(data.conditions) + "</p>";
       html += '<div class="photo-stages"></div><div class="photo-preset"></div>';
@@ -8261,6 +9124,8 @@
       }
       var preset = presetMechanismOf(data);
       if (preset) mountPresetMechanism($(".photo-preset", card), preset, false);
+      /* 逆合成核验异步跑，慢或失败都不挡机理图和讲解 */
+      mountRetrosynthesis($(".photo-retro", card), data);
       wireQuiz(card);
       card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     }
@@ -8415,7 +9280,7 @@
       return '<div class="decimer-review"><div class="decimer-head"><h4>DECIMER 认出的结构</h4>' +
         '<span class="badge good">' + decimer.structures.length + ' 个结构 · 解题时以此为准</span></div>' +
         '<p class="muted" style="margin-top:6px">对照原图逐个看：不属于这道题、重复或认错的，把下面对应那一行删掉；' +
-        "AI 解题时只定每串是底物、试剂还是产物，骨架必须照抄这些 SMILES，不会自己重猜。</p>" +
+        "这些是 DECIMER/RDKit 清洗后的 SMILES（噪声片段和反离子已去掉，R 以甲基代替）。解题时骨架锁定在这些结构上，AI 只给弯箭头和讲解，中间体由程序生成。</p>" +
         '<div class="decimer-grid" id="photoDecimerGrid"></div>' +
         '<label class="field" for="photoDecimerSmiles">题目结构 SMILES（每行一个，可删改）</label>' +
         '<textarea id="photoDecimerSmiles" spellcheck="false" autocomplete="off">' +
@@ -8439,7 +9304,7 @@
         try { parseSMILES(smiles); }
         catch (err) {
           item.appendChild(el("span", "decimer-unparsed",
-            "本页预览画不出这串（含 R、* 或语法有问题），对照原图核对后再留。"));
+            "这串清洗后仍解析不了，不会进锁定结构表；对照原图改对或删掉。"));
         }
       });
     }
@@ -8822,37 +9687,56 @@
       var fieldLines = values.map(function (v) {
           return "【" + v.label + "】" + (v.value || "（未单独填写，按转述全文理解）");
         }).join("\n");
-      /* 结构清单放进 tail：一次答完和分段大纲（包括大纲重答）都带着它，
-         转述过长时先截转述，SMILES 一串都不截 */
-      var decimerBlock = decimer.length
-        ? "\n【DECIMER 认出的题目结构（用户已核对；画出结构必须用这些 SMILES，不许自己猜）】\n" +
-          decimer.map(function (smiles, i) { return "S" + (i + 1) + ": " + smiles; }).join("\n")
-        : "";
+      /* 有清洗后能解析的 DECIMER 结构就走骨架锁定：tail 带的是程序
+         编好原子号的锁定结构表和试剂表，AI 只回箭头；一串都解析不了
+         才回退旧流程。结构表一字不截，转述过长先截转述。 */
+      var locked = decimer.length ? prepareLockedContext(decimer) : null;
+      var decimerBlock = locked
+        ? "\n" + lockedContextText(locked)
+        : decimer.length
+          ? "\n【DECIMER 认出的题目结构（用户已核对；画出结构必须用这些 SMILES，不许自己猜）】\n" +
+            decimer.map(function (smiles, i) { return "S" + (i + 1) + ": " + smiles; }).join("\n")
+          : "";
+      if (locked && decimerBlock.length > 5600) {
+        msg.textContent = "锁定结构太多了（多半拍进了整页题）。只留下这道题的结构、删掉其余行，再确认。";
+        msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
+        return;
+      }
       var tail = decimerBlock + "\n" + fieldLines +
       (note ? "\n【用户补充说明】" + note : "") +
-      (decimer.length
-        ? "\n字段与转述冲突时以字段为准，但图上画出结构的骨架以 DECIMER SMILES 为准，转述和字段只定角色、条件和所问范围。只按以上确认内容解题，清单外不许凭空猜底物（题目中的 R、R2、NR2、CONR2 和 SMILES 里的 * 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。"
-        : "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。");
+      (locked
+        ? "\n字段与转述冲突时以字段为准，但骨架已锁定在上面的结构表里：转述和字段只定角色、条件和所问范围，你只按原子编号给弯箭头和讲解，不要写任何 SMILES 或结构。"
+        : decimer.length
+          ? "\n字段与转述冲突时以字段为准，但图上画出结构的骨架以 DECIMER SMILES 为准，转述和字段只定角色、条件和所问范围。只按以上确认内容解题，清单外不许凭空猜底物（题目中的 R、R2、NR2、CONR2 和 SMILES 里的 * 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。"
+          : "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。");
       var head = "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n";
-      var budget = 7600 - head.length - tail.length;
+      /* 锁定流程留出重答时附上程序问题清单的余量 */
+      var budget = (locked ? 7000 : 7600) - head.length - tail.length;
       if (transcript.length > budget) transcript = transcript.slice(0, Math.max(0, budget - 20)) + "…（转述过长已截断，字段为准）";
       var summary = values.filter(function (v) { return v.value;})
       .map(function (v) { return v.label + "：" + v.value;}).join("\n") || transcript;
-      if (decimer.length) {
+      if (locked) {
+        summary += "\nDECIMER/RDKit 清洗后的结构：" + locked.structures.map(function (x) {
+          return x.id + " " + x.smiles;
+        }).join("；");
+      } else if (decimer.length) {
         summary += "\nDECIMER 结构：" + decimer.map(function (smiles, i) {
           return "S" + (i + 1) + " " + smiles;
         }).join("；");
       }
       if (note) summary += "\n补充说明：" + note;
       buttons.forEach(function (b) { b.disabled = true; });
-      /* 解锁后分段答题（大纲 + 一步一个请求 + 每步单独校验）；免费试用
-         后端按每次调用计、只有 1 次，仍一次答完，呈现时每步单独校验 */
-      var segmented = !!savedCode;
-      btn.textContent = segmented ? "AI 分段解题中，多步题会慢一点…" : "AI 解题中，通常十几秒…";
+      /* 有锁定结构走骨架锁定（AI 只给箭头，程序生成中间体）；没有时
+         解锁后分段答题，免费试用后端按每次调用计、只有 1 次，仍一次答完 */
+      var segmented = !!savedCode && !locked;
+      btn.textContent = locked ? "AI 给箭头、程序生成中间体中…"
+        : segmented ? "AI 分段解题中，多步题会慢一点…" : "AI 解题中，通常十几秒…";
       host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在按你确认的题目生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
       '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
       var question = head + (transcript || "（转述已清空，只按下面字段解题）") + tail;
-      var request = segmented
+      var request = locked
+        ? solvePhotoLocked(host, question, locked)
+        : segmented
         ? solvePhotoInSegments(host, question, transcript, tail)
         : callAI(PHOTO_SYSTEM, question).then(function (text) {
             var answer = parseAIJSON(text);
