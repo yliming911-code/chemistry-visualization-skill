@@ -102,32 +102,38 @@ export default {
     if (imageDataUrl) {
       if (String(imageDataUrl).length > 4000000)
         return json({ error: "图片太大，请压缩后重试" }, 400, origin);
-      const vresp = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID)}/ai/v1/chat/completions`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${env.CF_API_TOKEN}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "@cf/meta/llama-3.2-11b-vision-instruct",
-            messages: [
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "text",
-                    text: "Transcribe this chemistry mechanism question exactly: all structures (describe each functional group and stereochemistry), reagents, conditions, and what is asked. If handwriting is present, note it separately. Be precise, do not solve.",
-                  },
+      const mime = String(imageDataUrl).startsWith("data:image/png") ? "image/png" : "image/jpeg";
+      const b64 = String(imageDataUrl).split(",")[1] || "";
+      const vresp = env.GEMINI_API_KEY
+        ? await fetch(
+            "https://aiplatform.googleapis.com/v1/projects/project-2f702c70-5c4b-4d7b-b02/locations/global/publishers/google/models/gemini-3.8-flash:generateContent",
+            {
+              method: "POST",
+              headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [
+                  { text: "Transcribe this chemistry mechanism question exactly: all structures (describe each functional group, ring, substituent position and stereochemistry), reagents written above/below arrows, conditions, step numbers, and what is asked. If handwriting is present, note it separately. Be precise, do not solve. If a structure is unclear, say so." },
+                  { inlineData: { mimeType: mime, data: b64 } },
+                ]}],
+                generationConfig: { maxOutputTokens: 2000, temperature: 0.1 },
+              }),
+            }
+          )
+        : await fetch(
+            `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID)}/ai/v1/chat/completions`,
+            {
+              method: "POST",
+              headers: { Authorization: `Bearer ${env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                model: "@cf/meta/llama-3.2-11b-vision-instruct",
+                messages: [{ role: "user", content: [
+                  { type: "text", text: "Transcribe this chemistry mechanism question exactly: all structures, reagents, conditions, and what is asked. Be precise, do not solve." },
                   { type: "image_url", image_url: { url: imageDataUrl } },
-                ],
-              },
-            ],
-            max_tokens: 1500,
-          }),
-        }
-      );
+                ]}],
+                max_tokens: 1500,
+              }),
+            }
+          );
       if (!vresp.ok) {
         // first use: accept Meta license, then retry once
         await fetch(
@@ -144,7 +150,7 @@ export default {
         return json({ error: "视觉模型首次启用中，请再点一次拍照解题" }, 502, origin);
       }
       const vdata = await vresp.json();
-      const transcription = vdata?.choices?.[0]?.message?.content ?? "";
+      const transcription = vdata?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || vdata?.choices?.[0]?.message?.content || "";
       if (!transcription.trim())
         return json({ error: "没识别出题目，请拍清楚一点重试" }, 502, origin);
       if (mode === "transcribe")
