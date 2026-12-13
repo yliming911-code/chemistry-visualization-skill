@@ -7,6 +7,13 @@
     <meta name="theme-color" content="#0b0f17" />
     <link rel="icon" href="data:," />
     <title>化学可视化完整版</title>
+    <!-- 2D 结构式：SmilesDrawer 2.4.2 (https://github.com/reymond-group/smilesDrawer)
+         MIT License, Copyright (c) 2017 GDB / Reymond Research Group.
+         引用：Probst & Reymond, J. Chem. Inf. Model. 2018, DOI 10.1021/acs.jcim.7b00425
+         只负责把已校验的 SMILES 画成结构式；加载失败时页面其余功能不受影响，
+         3D 球棍由本页自己的解析器生成。AI 判断本身需要联网，所以用 CDN 而不是
+         把 197KB 的库内嵌进单文件。 -->
+    <script src="https://unpkg.com/smiles-drawer@2.4.2/dist/smiles-drawer.min.js" defer></script>
     <style>
       :root {
         color-scheme: dark;
@@ -229,6 +236,26 @@
       .stage-desc { color: var(--muted); font-size: 14px; min-height: 46px; margin-top: 2px; }
       .stage-flow { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
       .viz-hidden { margin: 12px 0; }
+      /* 程序按 SMILES 生成的结构图：反应物 / 产物切换与分子标注 */
+      .scene-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+      .scene-bar .btn { min-height: 44px; padding: 7px 16px; }
+      .scene-note { color: var(--faint); font-size: 12.5px; margin-left: auto; }
+      .scene-captions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .scene-caption {
+        flex: 1 1 140px; min-width: 0; border: 1px solid var(--line); border-radius: 13px;
+        background: rgba(255, 255, 255, 0.04); padding: 9px 13px; font-size: 14px; line-height: 1.45;
+      }
+      .scene-caption b { font-weight: 780; }
+      .scene-caption .formula { color: var(--accent-text); font-family: var(--mono); font-size: 13.5px; margin-left: 6px; }
+      .scene-caption code {
+        display: block; color: var(--faint); font-family: var(--mono); font-size: 12px;
+        margin-top: 2px; overflow-wrap: anywhere;
+      }
+      .scene-caption sup { font-size: 10.5px; }
+      .smiles-2d {
+        display: block; width: 100%; height: 136px; margin-top: 9px;
+        border: 1px solid var(--line); border-radius: 11px; background: #101827;
+      }
       ol.steps { margin: 6px 0; padding-left: 24px; }
       ol.steps li { margin: 8px 0; }
       ol.steps li::marker { color: var(--accent-text); font-family: var(--mono); font-weight: 700; font-size: 13px; }
@@ -594,7 +621,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按已校验的 SMILES 绘制。</footer>
 
     <script>
     "use strict";
@@ -653,43 +680,108 @@
     }
     var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    /* ============ 3D 球棍组件（机理动画 / 有机物 / AI 结果共用） ============
-       viz = { atoms:[{element,x,y,z}], bonds:[[i,j,order]], stages:[{label,description,electron_flow}] }
-       键级 0 = 形成中/断裂中的虚线键，1.5 = 芳香键。
-       动画示意：进度 0 时反应物分开，中间收拢到过渡态/中间体，末尾产物分开。 */
+    /* 键的简写："0-1 1-2:2 2-3:0" -> [[0,1,1],[1,2,2],[2,3,0]]，0 = 形成中/断裂中的虚线键 */
+    function BD(str) {
+      return String(str || "").trim().split(/\s+/).filter(Boolean).map(function (t) {
+        var m = t.match(/^(\d+)-(\d+)(?::([\d.]+))?$/);
+        return m ? [+m[1], +m[2], m[3] == null ? 1 : +m[3]] : null;
+      }).filter(Boolean);
+    }
+
+    /* ============ 3D 球棍组件（机理动画 / 有机物 / SMILES 结构共用） ============
+       两种数据：
+       1) 手工机理：{ atoms, bonds, stages }。stages[i] 可带关键帧
+          pos（{原子下标:[x,y,z]}）、bonds、charges（{下标:电荷}）、
+          arrows（电子转移箭头 [起点,终点,弯曲]，起点/终点可写 [a,b] 表示键中点）、
+          marks（空 p 轨道 / 自由基点 / 文字标注）。帧间位置插值，键的断裂与
+          形成自动画成虚线渐变，所以过渡态、中间体和构型翻转都看得见。
+       2) 程序结构：{ scenes:[{title, groups:[{atoms,bonds,radius,caption}]}], stages }，
+          结构由 SMILES 解析生成，反应物/产物可切换，最后一步自动切到产物。
+       键级 0 = 形成中/断裂中的虚线键，1.5 = 芳香键或部分形成的 π 键。 */
     function mountViz(host, viz, opts) {
       opts = opts || {};
-      var atoms = (viz.atoms || []).filter(function (a) { return a && a.element; });
+      var scenes = Array.isArray(viz.scenes) && viz.scenes.length ? viz.scenes : null;
+      var atoms = scenes ? [] : (viz.atoms || []).filter(function (a) { return a && a.element; });
       var bonds = (viz.bonds || []).filter(function (b) {
         return Array.isArray(b) && atoms[b[0]] && atoms[b[1]] && b[0] !== b[1];
       });
       var stages = Array.isArray(viz.stages) ? viz.stages.filter(Boolean) : [];
       var animated = stages.length > 1 && !opts.model;
-      if (!atoms.length) { host.appendChild(el("p", "muted", "（这次没有可显示的结构图）")); return; }
+      var keyframed = stages.some(function (s) { return s.pos || s.bonds; });
+      if ((!scenes && !atoms.length) ||
+          (scenes && !scenes.some(function (s) { return s.groups && s.groups.length; }))) {
+        host.appendChild(el("p", "muted", "（这次没有可显示的结构图）")); return;
+      }
 
-      /* 居中并归一化坐标 */
-      var cx = 0, cy = 0, cz = 0;
-      atoms.forEach(function (a) { cx += +a.x || 0; cy += +a.y || 0; cz += +a.z || 0; });
-      cx /= atoms.length; cy /= atoms.length; cz /= atoms.length;
-      atoms = atoms.map(function (a) {
-        return { element: String(a.element), x: (+a.x || 0) - cx, y: (+a.y || 0) - cy, z: (+a.z || 0) - cz };
-      });
-      var span = 1;
-      atoms.forEach(function (a) { span = Math.max(span, Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)); });
+      /* 手工坐标居中；关键帧坐标与基础坐标同一坐标系，一起平移 */
+      var center = { x: 0, y: 0, z: 0 }, span = 1, spanX = 1, spanY = 1;
+      if (!scenes) {
+        /* 按基础坐标 + 全部关键帧的包围盒居中，离去基团跑远也不会把反应中心挤小 */
+        var lo = { x: 1e9, y: 1e9, z: 1e9 }, hi = { x: -1e9, y: -1e9, z: -1e9 };
+        function include(x, y, z) {
+          lo.x = Math.min(lo.x, x); hi.x = Math.max(hi.x, x);
+          lo.y = Math.min(lo.y, y); hi.y = Math.max(hi.y, y);
+          lo.z = Math.min(lo.z, z); hi.z = Math.max(hi.z, z);
+        }
+        atoms.forEach(function (a) { include(+a.x || 0, +a.y || 0, +a.z || 0); });
+        stages.forEach(function (s) {
+          Object.keys(s.pos || {}).forEach(function (k) {
+            var p = s.pos[k]; include(p[0], p[1], p[2]);
+          });
+        });
+        center = { x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2, z: (lo.z + hi.z) / 2 };
+        atoms = atoms.map(function (a) {
+          return { element: String(a.element), charge: a.charge || 0,
+            x: (+a.x || 0) - center.x, y: (+a.y || 0) - center.y, z: (+a.z || 0) - center.z };
+        });
+        function measure(x, y, z) {
+          span = Math.max(span, Math.abs(x), Math.abs(y), Math.abs(z));
+          spanX = Math.max(spanX, Math.hypot(x, z));
+          spanY = Math.max(spanY, Math.abs(y) + Math.abs(z) * 0.38);
+        }
+        atoms.forEach(function (a) { measure(a.x, a.y, a.z); });
+        stages.forEach(function (s) {
+          Object.keys(s.pos || {}).forEach(function (k) {
+            var p = s.pos[k];
+            measure(p[0] - center.x, p[1] - center.y, p[2] - center.z);
+          });
+        });
+      }
 
       var wrap = el("div", "viz-wrap");
       var cv = document.createElement("canvas");
       cv.className = "stage";
       cv.setAttribute("aria-label", (viz.title || "分子结构") + "，可拖动旋转");
+      var sceneBtns = [], captionEl = null;
+      var view0 = viz.view || opts.view || [-0.42, 0.62];
+      var st = { rx: view0[0], ry: view0[1], p: animated ? 0 : 0.5, playing: false,
+        fill: false, labels: opts.labels !== false, raf: 0, last: 0,
+        scene: 0, sceneManual: false };
+      if (scenes) {
+        var sceneBar = el("div", "scene-bar");
+        if (scenes.length > 1) {
+          scenes.forEach(function (s, i) {
+            var b = el("button", "btn", esc(s.title));
+            b.type = "button";
+            b.addEventListener("click", function () {
+              stop(); st.scene = i; st.sceneManual = true; syncScene(); draw();
+            });
+            sceneBtns.push(b); sceneBar.appendChild(b);
+          });
+        } else {
+          sceneBar.appendChild(el("span", "tag", esc(scenes[0].title)));
+        }
+        sceneBar.appendChild(el("span", "scene-note", "程序按 SMILES 生成 · 拖动旋转"));
+        wrap.appendChild(sceneBar);
+      }
       wrap.appendChild(cv);
+      if (scenes) { captionEl = el("div", "scene-captions"); wrap.appendChild(captionEl); }
       var labelEl = el("div", "stage-label");
       var descEl = el("div", "stage-desc");
       if (animated) { wrap.appendChild(labelEl); wrap.appendChild(descEl); }
       var controls = el("div", "viz-controls");
       wrap.appendChild(controls);
       host.appendChild(wrap);
-
-      var st = { rx: -0.42, ry: 0.62, p: animated ? 0 : 0.5, playing: false, fill: false, labels: opts.labels !== false, raf: 0, last: 0 };
 
       var playBtn = el("button", "btn primary", animated ? "▶ 播放" : "▶ 自动旋转");
       var range = document.createElement("input");
@@ -702,9 +794,21 @@
       if (animated) controls.appendChild(range);
       controls.appendChild(fillBtn); controls.appendChild(labelBtn); controls.appendChild(resetBtn);
 
+      function syncScene() {
+        if (!scenes) return;
+        sceneBtns.forEach(function (b, i) {
+          b.classList.toggle("on", i === st.scene);
+          b.setAttribute("aria-pressed", i === st.scene ? "true" : "false");
+        });
+        captionEl.innerHTML = scenes[st.scene].groups.map(function (g) {
+          return '<div class="scene-caption">' + g.caption + "</div>";
+        }).join("");
+        drawSmiles2D(captionEl, scenes[st.scene].groups);
+        cv.setAttribute("aria-label", (viz.title || "分子结构") + "：" + scenes[st.scene].title + "，可拖动旋转");
+      }
       function spread(p) {
-        if (!animated) return 1;
-        /* 1.32（反应物分开） -> 1.0（过渡态） -> 1.18（产物分开） */
+        if (!animated || keyframed) return 1;
+        /* 没有关键帧的老数据：1.32（反应物分开） -> 1.0（过渡态） -> 1.18（产物分开） */
         if (p < 0.5) return 1.32 - 0.32 * (p / 0.5);
         return 1.0 + 0.18 * ((p - 0.5) / 0.5);
       }
@@ -718,58 +822,178 @@
         labelEl.textContent = "第 " + (stageIndex() + 1) + " / " + stages.length + " 步 · " + (s.label || "");
         descEl.textContent = (s.description || "") + (s.electron_flow ? "　电子转移：" + s.electron_flow : "");
         range.value = String(Math.round(st.p * 1000));
+        if (scenes && scenes.length > 1 && !st.sceneManual) {
+          var next = stageIndex() === stages.length - 1 ? scenes.length - 1 : 0;
+          if (next !== st.scene) { st.scene = next; syncScene(); }
+        }
       }
+
+      /* --- 关键帧插值：位置平滑移动，断键/成键画成虚线渐变 --- */
+      var stageCache = {};
+      function stageAtoms(i) {
+        if (stageCache[i]) return stageCache[i];
+        var pos = (stages[i] && stages[i].pos) || {};
+        stageCache[i] = atoms.map(function (a, j) {
+          var p = pos[j];
+          return p ? { element: a.element, charge: a.charge,
+            x: p[0] - center.x, y: p[1] - center.y, z: p[2] - center.z } : a;
+        });
+        return stageCache[i];
+      }
+      function stageBonds(i) {
+        var b = stages[i] && stages[i].bonds;
+        return Array.isArray(b) ? b : bonds;
+      }
+      function transitionBonds(listA, listB, f) {
+        if (f <= 0) return listA;
+        if (f >= 1) return listB;
+        var mapA = {}, mapB = {}, keys = {};
+        function key(b) { return Math.min(b[0], b[1]) + "-" + Math.max(b[0], b[1]); }
+        listA.forEach(function (b) { mapA[key(b)] = b; keys[key(b)] = 1; });
+        listB.forEach(function (b) { mapB[key(b)] = b; keys[key(b)] = 1; });
+        return Object.keys(keys).map(function (k) {
+          var a = mapA[k], b = mapB[k];
+          if (a && b) {
+            var oa = a[2] == null ? 1 : +a[2], ob = b[2] == null ? 1 : +b[2];
+            if (oa === ob) return a;
+            if (oa === 0 || ob === 0) return [a[0], a[1], 0, 1];
+            return [a[0], a[1], (oa + ob) / 2, 1];
+          }
+          if (a) return [a[0], a[1], 0, Math.max(0, 1 - f * 1.2)];
+          return [b[0], b[1], 0, Math.min(1, f * 1.2)];
+        }).filter(function (b) { return b[3] == null || b[3] > 0.02; });
+      }
+      function frameState() {
+        if (!animated || !keyframed) {
+          var s0 = stages[stageIndex()] || {};
+          return { atoms: atoms, bonds: bonds, charges: s0.charges || null,
+            marks: s0.marks || [], arrows: s0.arrows || [], spread: spread(st.p) };
+        }
+        var n = stages.length;
+        /* 关键帧落在每一步的中点：开头停在反应物、中间正好是过渡态/中间体、结尾停在产物 */
+        var t = Math.max(0, Math.min(n - 1, st.p * n - 0.5));
+        var i = Math.min(n - 2, Math.floor(t));
+        var f = t - i;
+        f = f * f * (3 - 2 * f);
+        var A = stageAtoms(i), B = stageAtoms(i + 1);
+        var mixed = A.map(function (a, j) {
+          var b = B[j];
+          return { element: a.element, charge: a.charge,
+            x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
+        });
+        var s = stages[stageIndex()] || {};
+        return { atoms: mixed, bonds: transitionBonds(stageBonds(i), stageBonds(i + 1), f),
+          charges: s.charges || null, marks: s.marks || [], arrows: s.arrows || [], spread: 1 };
+      }
+
       function draw() {
         var s = setupCanvas(cv), ctx = s.ctx;
         ctx.clearRect(0, 0, s.w, s.h);
-        var bondColor = "#8fa3b8";
-        var k = Math.min(s.w, s.h) / 2 / (span * (animated ? 1.30 : 1.10) + 0.70);
-        var f = spread(st.p);
         var cosY = Math.cos(st.ry), sinY = Math.sin(st.ry), cosX = Math.cos(st.rx), sinX = Math.sin(st.rx);
-        var pts = atoms.map(function (a) {
-          var x = a.x * f, y = a.y * (animated ? (1 + (f - 1) * 0.55) : 1), z = a.z;
+        function rotate(x, y, z) {
           var x1 = x * cosY + z * sinY, z1 = -x * sinY + z * cosY;
-          var y2 = y * cosX - z1 * sinX, z2 = y * sinX + z1 * cosX;
-          var persp = 1 + z2 * 0.045;
-          return { e: a.element, x: s.w / 2 + x1 * k * persp, y: s.h / 2 - y2 * k * persp, z: z2, persp: persp };
-        });
-        function radius(p) {
-          var c = cpk(p.e);
-          return (st.fill ? c[2] * 0.62 : c[1]) * k * p.persp;
+          return { x: x1, y: y * cosX - z1 * sinX, z: y * sinX + z1 * cosX };
         }
-        if (!st.fill) {
-          bonds.slice().sort(function (a, b) {
-            return (pts[a[0]].z + pts[a[1]].z) - (pts[b[0]].z + pts[b[1]].z);
-          }).forEach(function (b) {
-            var p = pts[b[0]], q = pts[b[1]], order = b[2] == null ? 1 : +b[2];
-            var dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
-            var ux = -dy / len, uy = dx / len;
-            ctx.strokeStyle = bondColor; ctx.lineCap = "round";
-            function line(off, width, shrink, dash) {
-              var sx = p.x + ux * off + dx * shrink, sy = p.y + uy * off + dy * shrink;
-              var ex = q.x + ux * off - dx * shrink, ey = q.y + uy * off - dy * shrink;
-              ctx.beginPath(); ctx.setLineDash(dash || []); ctx.lineWidth = width;
-              ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
-            }
-            var w0 = Math.max(2.4, k * 0.10);
-            if (order === 0) {
-              ctx.strokeStyle = "#22d3ee"; ctx.shadowColor = "rgba(34,211,238,.85)"; ctx.shadowBlur = 8;
-              line(0, w0 * 0.85, 0.06, [5, 5]); ctx.shadowBlur = 0;
-            }
-            else if (order >= 3) { line(-w0 * 1.5, w0 * 0.8, 0, null); line(0, w0 * 0.8, 0, null); line(w0 * 1.5, w0 * 0.8, 0, null); }
-            else if (order >= 2) { line(-w0 * 0.95, w0 * 0.85, 0, null); line(w0 * 0.95, w0 * 0.85, 0, null); }
-            else if (order > 1) { line(0, w0, 0, null); line(w0 * 1.7, w0 * 0.7, 0.18, [4, 4]); }
-            else line(0, w0, 0, null);
+
+        var groups, centers = [], k, radii = null, gap = 0.85;
+        if (scenes) {
+          groups = scenes[st.scene].groups;
+          radii = groups.map(function (g) { return g.spanX || g.radius || 1.2; });
+          var total = radii.reduce(function (t, r) { return t + 2 * r; }, 0) + gap * (groups.length - 1);
+          var tallest = Math.max.apply(null, groups.map(function (g) { return g.spanY || g.radius || 1.2; }));
+          /* 同一比例尺画所有分子，水不会画得和乙酸乙酯一样大；每个分子绕自己中心旋转 */
+          k = Math.min((s.w - 14) / total, (s.h - 14) / (2 * tallest + 0.3), 72);
+          var x = (s.w - total * k) / 2;
+          groups.forEach(function (g, i) {
+            centers.push({ x: x + radii[i] * k, y: s.h / 2 });
+            x += (2 * radii[i] + gap) * k;
           });
+        } else {
+          groups = [frameState()];
+          centers = [{ x: s.w / 2, y: s.h / 2 }];
+          k = keyframed
+            ? Math.min(s.w / 2 / (spanX + 0.42), s.h / 2 / (spanY + 0.68)) * 1.06
+            : Math.min(s.w, s.h) / 2 / (span * (animated ? 1.30 : 1.08) + 0.70);
         }
-        pts.map(function (p, i) { return { p: p, i: i }; })
-          .sort(function (a, b) { return a.p.z - b.p.z; })
-          .forEach(function (o) {
-            var p = o.p, r = Math.max(5, radius(p)), col = cpk(p.e)[0];
-            var g = ctx.createRadialGradient(p.x - r * .35, p.y - r * .4, r * .1, p.x, p.y, r * 1.08);
-            g.addColorStop(0, "#ffffff"); g.addColorStop(0.3, col); g.addColorStop(1, shade(col, 0.42));
+        groups.forEach(function (g, i) { drawGroup(g, centers[i]); });
+        if (scenes && groups.length > 1) {
+          ctx.fillStyle = "#67e8f9";
+          ctx.font = "800 22px -apple-system, 'PingFang SC', sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          for (var i = 0; i < groups.length - 1; i++) {
+            ctx.fillText("+", centers[i].x + (radii[i] + gap / 2) * k, s.h / 2);
+          }
+        }
+
+        function drawGroup(g, c) {
+          var f = g.spread || 1;
+          var pts = g.atoms.map(function (a, i) {
+            var r = rotate(a.x * f, a.y * (f === 1 ? 1 : 1 + (f - 1) * 0.55), a.z);
+            var persp = 1 + r.z * 0.045;
+            return { e: a.element, i: i, x: c.x + r.x * k * persp, y: c.y - r.y * k * persp,
+              z: r.z, persp: persp,
+              charge: g.charges ? (g.charges[i] || 0) : (a.charge || 0) };
+          });
+          function radius(p) {
+            var col = cpk(p.e);
+            return (st.fill ? col[2] * 0.62 : col[1]) * k * p.persp;
+          }
+          pts.forEach(function (p) { p.r = Math.max(5, radius(p)); });
+
+          /* 空 p 轨道：沿垂直于分子平面的轴画两个半透明瓣 */
+          (g.marks || []).filter(function (m) { return m.type === "p" && pts[m.a]; }).forEach(function (m) {
+            var axis = m.axis === "x" ? rotate(1, 0, 0) : m.axis === "y" ? rotate(0, 1, 0) : rotate(0, 0, 1);
+            var dx = axis.x, dy = -axis.y, len = Math.hypot(dx, dy);
+            if (len < 0.18) return;
+            dx /= len; dy /= len;
+            var p = pts[m.a], L = k * 0.95, W = k * 0.34;
+            [1, -1].forEach(function (sign) {
+              ctx.save();
+              ctx.translate(p.x + dx * L * 0.62 * sign, p.y + dy * L * 0.62 * sign);
+              ctx.rotate(Math.atan2(dy, dx));
+              ctx.beginPath();
+              ctx.ellipse(0, 0, L * 0.62, W, 0, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(34,211,238,.16)"; ctx.fill();
+              ctx.strokeStyle = "rgba(103,232,249,.75)"; ctx.lineWidth = 1.4;
+              ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+              ctx.restore();
+            });
+          });
+
+          if (!st.fill) {
+            (g.bonds || []).filter(function (b) { return pts[b[0]] && pts[b[1]]; })
+              .slice().sort(function (a, b) {
+                return (pts[a[0]].z + pts[a[1]].z) - (pts[b[0]].z + pts[b[1]].z);
+              }).forEach(function (b) {
+                var p = pts[b[0]], q = pts[b[1]], order = b[2] == null ? 1 : +b[2];
+                var dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
+                var ux = -dy / len, uy = dx / len;
+                ctx.globalAlpha = b[3] == null ? 1 : b[3];
+                ctx.strokeStyle = "#8fa3b8"; ctx.lineCap = "round";
+                function line(off, width, shrink, dash) {
+                  var sx = p.x + ux * off + dx * shrink, sy = p.y + uy * off + dy * shrink;
+                  var ex = q.x + ux * off - dx * shrink, ey = q.y + uy * off - dy * shrink;
+                  ctx.beginPath(); ctx.setLineDash(dash || []); ctx.lineWidth = width;
+                  ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+                }
+                var w0 = Math.max(2.4, k * 0.10);
+                if (order === 0) {
+                  ctx.strokeStyle = "#22d3ee"; ctx.shadowColor = "rgba(34,211,238,.85)"; ctx.shadowBlur = 8;
+                  line(0, w0 * 0.85, 0.06, [5, 5]); ctx.shadowBlur = 0;
+                }
+                else if (order >= 3) { line(-w0 * 1.5, w0 * 0.8, 0, null); line(0, w0 * 0.8, 0, null); line(w0 * 1.5, w0 * 0.8, 0, null); }
+                else if (order >= 2) { line(-w0 * 0.95, w0 * 0.85, 0, null); line(w0 * 0.95, w0 * 0.85, 0, null); }
+                else if (order > 1) { line(0, w0, 0, null); line(w0 * 1.7, w0 * 0.7, 0.18, [4, 4]); }
+                else line(0, w0, 0, null);
+                ctx.globalAlpha = 1;
+              });
+          }
+          pts.slice().sort(function (a, b) { return a.z - b.z; }).forEach(function (p) {
+            var r = p.r, col = cpk(p.e)[0];
+            var grad = ctx.createRadialGradient(p.x - r * .35, p.y - r * .4, r * .1, p.x, p.y, r * 1.08);
+            grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.3, col); grad.addColorStop(1, shade(col, 0.42));
             ctx.shadowColor = col; ctx.shadowBlur = st.fill ? 4 : 11;
-            ctx.beginPath(); ctx.fillStyle = g; ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.fillStyle = grad; ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
             ctx.shadowBlur = 0;
             ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 1; ctx.stroke();
             if (st.labels && r > 8) {
@@ -779,13 +1003,85 @@
               ctx.fillText(p.e, p.x, p.y + 0.5);
             }
           });
+          /* 电荷角标 */
+          pts.filter(function (p) { return p.charge; }).forEach(function (p) {
+            var text = (Math.abs(p.charge) > 1 ? Math.abs(p.charge) : "") + (p.charge > 0 ? "+" : "−");
+            var x = p.x + p.r * 0.78, y = p.y - p.r * 0.78, r = text.length > 1 ? 11 : 9.5;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = "#0b0f17"; ctx.fill();
+            ctx.strokeStyle = p.charge > 0 ? "#fcd34d" : "#67e8f9"; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.fillStyle = p.charge > 0 ? "#fcd34d" : "#67e8f9";
+            ctx.font = "800 11.5px -apple-system, 'PingFang SC', sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(text, x, y + 0.5);
+          });
+          /* 自由基单电子与文字标注 */
+          (g.marks || []).forEach(function (m) {
+            var p = pts[m.a];
+            if (!p) return;
+            if (m.type === "radical") {
+              ctx.beginPath();
+              ctx.arc(p.x + p.r * 0.85, p.y - p.r * 0.85, 4, 0, Math.PI * 2);
+              ctx.fillStyle = "#fcd34d";
+              ctx.shadowColor = "rgba(252,211,77,.9)"; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
+            } else if (m.text) {
+              var x = p.x + (m.dx || 0), y = p.y + (m.dy == null ? -p.r - 18 : m.dy);
+              ctx.font = "750 " + (m.small ? 12 : 13) + "px -apple-system, 'PingFang SC', sans-serif";
+              var w = ctx.measureText(m.text).width + 14;
+              x = Math.max(w / 2 + 4, Math.min(s.w - w / 2 - 4, x));
+              y = Math.max(15, Math.min(s.h - 15, y));
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 11.5, w, 23, 11.5);
+              else ctx.rect(x - w / 2, y - 11.5, w, 23);
+              ctx.fillStyle = "rgba(8,13,24,.88)"; ctx.fill();
+              ctx.strokeStyle = "rgba(103,232,249,.5)"; ctx.lineWidth = 1; ctx.stroke();
+              ctx.fillStyle = "#c9f4fc"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              ctx.fillText(m.text, x, y + 0.5);
+            }
+          });
+          /* 电子转移弯箭头：永远从电子对（孤对电子或键中点）出发 */
+          (g.arrows || []).forEach(function (spec) {
+            function pointOf(v) {
+              if (Array.isArray(v)) {
+                var a = pts[v[0]], b = pts[v[1]];
+                return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 2 } : null;
+              }
+              return pts[v] || null;
+            }
+            var from = pointOf(spec[0]), to = pointOf(spec[1]);
+            if (!from || !to) return;
+            var bend = spec[2] == null ? 0.24 : spec[2];
+            var dx = to.x - from.x, dy = to.y - from.y, dist = Math.hypot(dx, dy) || 1;
+            var ux = dx / dist, uy = dy / dist;
+            var sx = from.x + ux * Math.min(from.r + 4, dist * 0.3);
+            var sy = from.y + uy * Math.min(from.r + 4, dist * 0.3);
+            var ex = to.x - ux * Math.min(to.r + 7, dist * 0.3);
+            var ey = to.y - uy * Math.min(to.r + 7, dist * 0.3);
+            var cxp = (sx + ex) / 2 - (ey - sy) * bend;
+            var cyp = (sy + ey) / 2 + (ex - sx) * bend;
+            ctx.strokeStyle = "#22d3ee"; ctx.fillStyle = "#22d3ee"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+            ctx.shadowColor = "rgba(34,211,238,.65)"; ctx.shadowBlur = 6;
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(cxp, cyp, ex, ey); ctx.stroke();
+            var ang = Math.atan2(ey - cyp, ex - cxp);
+            ctx.beginPath();
+            ctx.moveTo(ex, ey);
+            ctx.lineTo(ex - Math.cos(ang - 0.42) * 11, ey - Math.sin(ang - 0.42) * 11);
+            if (spec[3] !== "half") {
+              ctx.lineTo(ex - Math.cos(ang + 0.42) * 11, ey - Math.sin(ang + 0.42) * 11);
+              ctx.closePath(); ctx.fill();
+            } else {
+              ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+          });
+        }
       }
       function tick(t) {
         if (!st.playing) return;
         var dt = st.last ? Math.min(80, t - st.last) : 16;
         st.last = t;
         if (animated) {
-          st.p += dt / 7000;
+          st.p += dt / (keyframed ? 9000 : 7000);
           if (st.p >= 1) { st.p = 1; stop(); }
           syncText();
         } else {
@@ -802,13 +1098,14 @@
       playBtn.addEventListener("click", function () {
         if (st.playing) { stop(); return; }
         if (animated && st.p >= 1) st.p = 0;
+        st.sceneManual = false;
         st.playing = true; st.last = 0;
         playBtn.textContent = "⏸ 暂停";
         syncText();
         st.raf = requestAnimationFrame(tick);
       });
       range.addEventListener("input", function () {
-        stop(); st.p = (+range.value) / 1000; syncText(); draw();
+        stop(); st.sceneManual = false; st.p = (+range.value) / 1000; syncText(); draw();
       });
       fillBtn.addEventListener("click", function () {
         st.fill = !st.fill;
@@ -819,7 +1116,7 @@
       labelBtn.addEventListener("click", function () {
         st.labels = !st.labels; labelBtn.classList.toggle("on", st.labels); draw();
       });
-      resetBtn.addEventListener("click", function () { st.rx = -0.42; st.ry = 0.62; draw(); });
+      resetBtn.addEventListener("click", function () { st.rx = view0[0]; st.ry = view0[1]; draw(); });
       var drag = null;
       cv.addEventListener("pointerdown", function (e) {
         drag = { x: e.clientX, y: e.clientY };
@@ -837,7 +1134,7 @@
         cv.addEventListener(t, function () { drag = null; });
       });
       if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(cv);
-      syncText(); draw();
+      syncScene(); syncText(); draw();
       return { draw: draw, stop: stop };
     }
 
@@ -884,59 +1181,160 @@
         stereo: "考点：判断方向看 pKa，平衡偏向 pKa 更大（酸性更弱）的一侧。乙酸 pKa≈4.8，水 pKa≈15.7，所以反应几乎完全向右。",
         energy: [[0, 55], [0.35, 66], [1, 18]], energyNote: "单个小峰：一步完成、活化能低、明显放热。",
         quiz: ["CH₃COOH + CH₃O⁻ 的平衡偏向哪边？为什么？", "向右生成 CH₃COO⁻ + CH₃OH。甲醇 pKa≈15.5，远大于乙酸的 4.8，平衡偏向生成更弱酸的一侧。"],
-        atoms: A("C,-1.9,0,0 O,-0.8,1.0,0 H,0.25,1.0,0 O,1.6,1.0,0 O,-0.8,-1.1,0 H,2.25,0.25,0 C,-3.1,-0.7,0.4"),
-        bonds: [[0,1,1],[1,2,0],[2,3,0],[0,4,2],[3,5,1],[0,6,1]]
+        atoms: A("C,-1.60,0.00,0.00 O,-0.55,1.05,0.00 O,-0.65,-1.15,0.00 C,-3.05,-0.35,0.20 H,0.35,1.25,0.00 O,2.25,1.05,0.00 H,2.90,0.30,0.30 H,-3.24,-1.26,-0.21 H,-3.63,0.35,-0.25 H,-3.26,-0.38,1.20"),
+        bonds: BD("0-1 0-2:2 1-4 3-7 3-8 3-9 0-3 5-6"),
+        view: [-0.2, 0.35],
+        frames: [
+          { bonds: BD("0-1 0-2:2 1-4 3-7 3-8 3-9 0-3 5-6"),
+            charges: { 5: -1 },
+            marks: [{ a: 5, text: "孤对电子", dy: -44 }],
+            arrows: [[5, 4, 0.22]] },
+          { pos: { 4: [0.52, 1.16, 0.00], 5: [1.55, 1.10, 0.00], 6: [2.20, 0.35, 0.30] },
+            bonds: BD("0-1 0-2:2 1-4:0 4-5:0 3-7 3-8 3-9 0-3 5-6"),
+            charges: {},
+            marks: [{ a: 1, text: "δ−", dx: -24, dy: -30, small: true }, { a: 5, text: "δ−", dx: 24, dy: -30, small: true }, { a: 4, text: "质子转移过渡态", dy: -52 }],
+            arrows: [[5, 4, 0.22], [[1, 4], 1, 0.3]] },
+          { pos: { 4: [1.20, 1.30, 0.00], 5: [2.05, 0.90, 0.00], 6: [2.70, 0.15, 0.30] },
+            bonds: BD("0-1:1.5 0-2:1.5 5-4 3-7 3-8 3-9 0-3 5-6"),
+            charges: { 1: -1 },
+            marks: [{ a: 0, text: "负电荷在两个氧间离域", dy: 58 }] }
+        ]
       },
       {
         n: "SN1 单分子亲核取代", cat: "取代 · 碳正离子",
         eq: "(CH₃)₃CBr + 2H₂O → (CH₃)₃COH + H₃O⁺ + Br⁻",
         cond: "叔（或可稳定碳正离子的）卤代烷 + 极性质子溶剂（如水、乙醇），亲核试剂弱也可以。",
         steps: [
-          ["离解（决速步）", "C–Br 键异裂，电子对随 Br 离去，生成平面形的叔碳正离子。这一步最慢，速率只取决于卤代烷浓度。"],
-          ["亲核进攻", "水从平面碳正离子的任意一面进攻，形成质子化的醇。"],
-          ["脱质子", "另一分子水夺走多余的质子，得到叔丁醇和 H₃O⁺。"]
+          ["叔卤代烷", "中心碳是四面体的，C–Br 键极化，溴带部分负电；极性质子溶剂把离子稳住，帮键断开。"],
+          ["离解成平面碳正离子（决速步）", "C–Br 键异裂，成键电子对整对随 Br⁻ 离去。中心碳变成 sp² 平面形，垂直于平面留一个空 p 轨道（图中青色双瓣），带正电荷。这一步最慢，速率只取决于卤代烷浓度。"],
+          ["水从两面进攻", "空 p 轨道上下两面都能被水的氧进攻，机会接近。手性底物因此主要得到外消旋产物；叔丁基体系两面产物相同。"],
+          ["脱质子", "另一分子水夺走质子化醇上多余的质子，得到叔丁醇和 H₃O⁺，Br⁻ 在溶液里。"]
         ],
         flow: "C–Br 成键电子对 → Br；水的氧孤对电子 → 碳正离子的空 p 轨道；最后 O–H 电子对回到氧。",
         inter: "中间体是 sp² 平面碳正离子，空 p 轨道垂直于平面。稳定性：叔 > 仲 > 伯，苄基、烯丙基因共振也很稳定。",
         stereo: "碳正离子是平面的，亲核试剂两面进攻机会接近，手性底物主要得到外消旋产物。还可能发生碳正离子重排，这是 SN1 的标志。",
         energy: [[0, 38], [0.3, 88], [0.52, 58], [0.74, 70], [1, 24]], energyNote: "两个峰、中间有谷：谷就是碳正离子中间体，第一峰最高，是决速步。",
         quiz: ["SN1 速率为什么与亲核试剂浓度无关？", "决速步是卤代烷单独离解成碳正离子，亲核试剂不参与这一步，所以速率 = k[卤代烷]。"],
-        atoms: A("C,0,0,0 C,-1.5,0.9,0.3 C,-1.3,-1.1,-0.3 C,0.2,-1.5,0.5 Br,1.9,0.7,0 O,1.7,-1.3,0.6 H,2.5,-1.9,0.6 H,1.1,-2.0,0.9"),
-        bonds: [[0,1,1],[0,2,1],[0,3,1],[0,4,0],[5,6,1],[5,7,1]]
+        atoms: A("C,0.00,0.00,0.00 C,-1.50,0.00,0.00 C,0.75,1.30,0.00 C,0.75,-1.30,0.00 Br,0.25,0.10,2.05 O,3.10,-1.90,1.60 H,3.75,-1.30,1.90 H,2.55,-2.65,1.90 O,-3.30,2.20,1.20 H,-3.90,1.70,1.60 H,-2.80,2.95,1.50 H,-1.84,-0.89,-0.37 H,-1.84,0.77,-0.58 H,-1.84,0.12,0.95 H,0.78,1.68,-0.95 H,1.70,1.14,0.33 H,0.28,1.96,0.62 H,0.31,-1.95,-0.65 H,0.74,-1.70,0.94 H,1.71,-1.14,-0.29"),
+        bonds: BD("0-4 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
+        view: [-0.34, 0.5],
+        frames: [
+          { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 11: [-1.84, -0.89, -0.85], 12: [-1.84, 0.77, -1.06], 13: [-1.84, 0.12, 0.47], 14: [0.78, 1.68, -1.43], 15: [1.70, 1.14, -0.15], 16: [0.28, 1.96, 0.14], 17: [0.31, -1.95, -1.13], 18: [0.74, -1.70, 0.46], 19: [1.71, -1.14, -0.77] },
+            bonds: BD("0-4 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
+            charges: {},
+            marks: [{ a: 0, text: "四面体碳", dy: 62 }] },
+          { pos: { 4: [3.30, 1.50, 1.30], 5: [2.60, -1.50, 1.90], 6: [3.25, -0.90, 2.20], 7: [2.05, -2.25, 2.20] },
+            bonds: BD("0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
+            charges: { 0: 1, 4: -1 },
+            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "平面碳正离子 · 空 p 轨道", dy: -72 }] },
+          { pos: { 4: [3.50, 1.60, 1.10], 5: [0.30, 0.25, 2.35], 6: [1.05, 0.75, 2.70], 7: [-0.35, 0.85, 2.70] },
+            bonds: BD("0-5:0 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
+            charges: { 0: 1, 4: -1 },
+            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "平面两面都能进攻 → 外消旋", dy: 72 }],
+            arrows: [[5, 0, 0.2]] },
+          { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 4: [3.60, -1.50, 0.60], 5: [0.30, 0.20, 1.50], 6: [1.95, 1.25, 1.90], 7: [-0.45, 0.75, 1.90], 8: [2.85, 1.75, 1.70], 9: [3.50, 1.25, 2.10], 10: [2.60, 2.65, 2.00], 11: [-1.84, -0.89, -0.85], 12: [-1.84, 0.77, -1.06], 13: [-1.84, 0.12, 0.47], 14: [0.78, 1.68, -1.43], 15: [1.70, 1.14, -0.15], 16: [0.28, 1.96, 0.14], 17: [0.31, -1.95, -1.13], 18: [0.74, -1.70, 0.46], 19: [1.71, -1.14, -0.77] },
+            bonds: BD("0-5 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-7 8-6 8-9 8-10"),
+            charges: { 4: -1, 8: 1 },
+            marks: [{ a: 8, text: "H₃O⁺", dy: -44 }] }
+        ],
+        extra: {
+          title: "碳正离子重排示例：3,3-二甲基-2-丁醇体系",
+          intro: "酸性条件下羟基质子化、以水离去后先得到仲碳正离子；相邻季碳上的一个甲基带着成键电子对迁移过来，正电荷落到更稳定的叔碳上，所以最后产物的碳骨架和原料不一样。看到「碳正离子旁边有季碳/叔碳」就要想到重排。",
+          atoms: A("C,-0.85,0.00,0.00 C,0.95,0.00,0.00 C,-2.00,0.95,0.00 H,-1.25,-1.05,0.15 C,0.65,1.55,0.25 C,2.05,0.50,0.95 C,2.05,-0.95,-0.55 H,-2.80,0.52,-0.46 H,-1.74,1.80,-0.50 H,-2.25,1.18,0.96 H,0.13,1.93,-0.54 H,1.53,2.05,0.35 H,0.10,1.66,1.10 H,2.01,1.52,1.01 H,2.96,0.22,0.59 H,1.91,0.10,1.88 H,1.90,-1.11,-1.55 H,2.01,-1.84,-0.06 H,2.97,-0.53,-0.41"),
+          bonds: BD("1-4 0-1 0-2 0-3 1-5 1-6 2-7 2-8 2-9 4-10 4-11 4-12 5-13 5-14 5-15 6-16 6-17 6-18"),
+          view: [-0.24, 0.42],
+          steps: [
+            ["仲碳正离子", "水离去后正电荷在仲碳上，平面、空 p 轨道；旁边就是带三个甲基的季碳。"],
+            ["甲基迁移", "一个甲基带着 C–C 成键电子对一起滑向缺电子的碳，迁移时甲基桥连两个碳。"],
+            ["叔碳正离子", "正电荷转到叔碳上，被三个烷基稳定；之后水进攻或脱质子，得到骨架重排过的产物。"]
+          ],
+          frames: [
+            { bonds: BD("1-4 0-1 0-2 0-3 1-5 1-6 2-7 2-8 2-9 4-10 4-11 4-12 5-13 5-14 5-15 6-16 6-17 6-18"),
+              charges: { 0: 1 },
+              marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "仲碳正离子", dy: 66 }] },
+            { pos: { 4: [0.03, 1.60, 0.25], 10: [-0.49, 1.98, -0.54], 11: [0.91, 2.10, 0.35], 12: [-0.52, 1.71, 1.10] },
+              bonds: BD("1-4:0 0-4:0 0-1 0-2 0-3 1-5 1-6 2-7 2-8 2-9 4-10 4-11 4-12 5-13 5-14 5-15 6-16 6-17 6-18"),
+              charges: {},
+              marks: [{ a: 4, text: "甲基带电子对迁移", dy: -52 }],
+              arrows: [[[1, 4], 0, 0.25]] },
+            { pos: { 4: [-0.70, 1.60, 0.25], 10: [-1.22, 1.98, -0.54], 11: [0.18, 2.10, 0.35], 12: [-1.25, 1.71, 1.10] },
+              bonds: BD("0-4 0-1 0-2 0-3 1-5 1-6 2-7 2-8 2-9 4-10 4-11 4-12 5-13 5-14 5-15 6-16 6-17 6-18"),
+              charges: { 1: 1 },
+              marks: [{ a: 1, type: "p", axis: "z" }, { a: 1, text: "更稳定的叔碳正离子", dy: 66 }] }
+          ]
+        }
       },
       {
         n: "SN2 双分子亲核取代", cat: "取代 · 一步背面进攻",
         eq: "CH₃Br + OH⁻ → CH₃OH + Br⁻",
         cond: "甲基或伯卤代烷 + 强亲核试剂，极性非质子溶剂（DMSO、丙酮）更快；叔卤代烷空间位阻太大，基本不走 SN2。",
         steps: [
-          ["背面靠近", "OH⁻ 必须从 C–Br 键的正背面（180°）进攻，因为 σ* 反键轨道的大瓣在那一侧。"],
-          ["过渡态", "O–C 键形成一半、C–Br 键断裂一半，碳同时连着五个基团，三个氢暂时共平面。"],
-          ["构型翻转", "Br⁻ 离去，三个氢像雨伞被风吹翻一样翻到另一侧，得到构型翻转的产物。"]
+          ["背面进攻", "OH⁻ 必须从 C–Br 键的正背面（O···C–Br 成 180° 直线）进攻，因为 σ* 反键轨道的大瓣在那一侧；正面被 Br 挡住。拖动画面可以从侧面看这条直线。"],
+          ["五配位过渡态", "C–O 键形成一半、C–Br 键拉长断裂一半（两条青色虚线），碳同时连着五个基团，三个氢被压到同一个平面，负电荷分摊在 O 和 Br 上。"],
+          ["构型翻转（Walden）", "Br⁻ 离去，三个氢像雨伞被风吹翻一样整体翻到另一侧。手性碳上这就是构型完全翻转，不会外消旋。"]
         ],
         flow: "OH⁻ 氧的孤对电子 → 碳；C–Br 成键电子对 → Br。两支箭头在同一步里同时发生。",
         inter: "没有中间体，只有一个五配位过渡态。速率 = k[卤代烷][亲核试剂]，二级反应。",
         stereo: "Walden 翻转：手性碳构型完全翻转（R 变 S，前提是优先顺序不变）。反应活性：甲基 > 伯 > 仲 ≫ 叔。",
         energy: [[0, 45], [0.5, 88], [1, 20]], energyNote: "只有一个峰：一步完成，峰顶是五配位过渡态，没有中间体谷。",
         quiz: ["(R)-2-溴丁烷与 OH⁻ 发生 SN2，产物构型？", "(S)-2-丁醇。背面进攻导致构型完全翻转，且 OH 与 Br 的优先顺序都是第一，所以 R 变 S。"],
-        atoms: A("O,-2.3,0,0 C,0,0,0 Br,2.3,0,0 H,-0.25,1.1,0.5 H,-0.25,-1.0,0.65 H,0.45,0.1,-1.15 H,-2.95,0.8,0"),
-        bonds: [[0,1,0],[1,2,0],[1,3,1],[1,4,1],[1,5,1],[0,6,1]]
+        atoms: A("O,-2.75,0.00,0.00 C,0.00,0.00,0.00 Br,1.95,0.00,0.00 H,-0.38,1.02,0.00 H,-0.38,-0.51,0.88 H,-0.38,-0.51,-0.88 H,-3.30,0.78,0.20"),
+        bonds: BD("1-2 1-3 1-4 1-5 0-6"),
+        view: [-0.22, 0.34],
+        frames: [
+          { bonds: BD("1-2 1-3 1-4 1-5 0-6"),
+            charges: { 0: -1 },
+            marks: [{ a: 0, text: "背面进攻 180°", dy: -48 }],
+            arrows: [[0, 1, 0.16]] },
+          { pos: { 0: [-1.95, 0.00, 0.00], 2: [2.40, 0.00, 0.00], 3: [0.00, 1.05, 0.00], 4: [0.00, -0.53, 0.91], 5: [0.00, -0.53, -0.91], 6: [-2.60, 0.82, 0.20] },
+            bonds: BD("0-1:0 1-2:0 1-3 1-4 1-5 0-6"),
+            charges: {},
+            marks: [{ a: 1, text: "五配位过渡态 · 三个 H 共平面", dy: -64 }, { a: 0, text: "δ−", dx: -6, dy: 42, small: true }, { a: 2, text: "δ−", dx: 6, dy: 42, small: true }],
+            arrows: [[0, 1, 0.2], [[1, 2], 2, 0.25]] },
+          { pos: { 0: [-1.45, 0.00, 0.00], 2: [3.05, 0.35, 0.00], 3: [0.38, 1.05, 0.00], 4: [0.38, -0.53, 0.91], 5: [0.38, -0.53, -0.91], 6: [-2.05, 0.85, 0.20] },
+            bonds: BD("0-1 1-3 1-4 1-5 0-6"),
+            charges: { 2: -1 },
+            marks: [{ a: 1, text: "雨伞翻转 · 构型翻转", dy: -58 }] }
+        ]
       },
       {
         n: "E1 单分子消除", cat: "消除 · 碳正离子",
         eq: "(CH₃)₃COH —浓H₂SO₄, Δ→ (CH₃)₂C=CH₂ + H₂O",
-        cond: "叔醇/叔卤代烷 + 酸与加热；加热有利于消除（生成气体/小分子，熵增），常与 SN1 竞争。",
+        cond: "叔醇用酸加热就脱水（叔卤代烷则在极性质子溶剂中加热，不需要酸）；加热有利于消除（生成气体/小分子，熵增），常与 SN1 竞争。",
         steps: [
-          ["质子化", "羟基氧先被质子化，把很差的离去基团 OH⁻ 变成很好的离去基团 H₂O。"],
-          ["离解（决速步）", "水离去，生成叔碳正离子——和 SN1 共用同一个中间体。"],
-          ["脱 β-氢", "碱（H₂O 或 HSO₄⁻）夺走相邻碳上的氢，C–H 电子对倒进来形成 C=C 双键。"]
+          ["叔丁醇 + 酸", "羟基氧有孤对电子，酸的 H⁺ 靠近它。OH⁻ 本身是强碱、离去能力极差，不能直接走。"],
+          ["羟基质子化", "氧的孤对电子抓住 H⁺，把很差的离去基团 OH 变成很好的离去基团水，氧带正电。"],
+          ["离解成碳正离子（决速步）", "C–O 键异裂，水整分子离去，生成平面叔碳正离子和空 p 轨道——和 SN1 共用同一个中间体，所以两者竞争、也都可能重排。"],
+          ["脱 β-氢成烯烃", "水（或 HSO₄⁻）夺走相邻甲基上的一个氢，C–H 成键电子对倒进来形成 C=C π 键，得到异丁烯和 H₃O⁺。"]
         ],
         flow: "氧孤对电子 → H⁺；C–O 电子对 → 氧（水离去）；碱夺 β-H，C–H 电子对 → 形成 π 键。",
         inter: "碳正离子中间体，所以也可能重排。脱氢有选择时主要生成取代更多的烯烃（Zaitsev 规则）。",
         stereo: "考点：醇脱水活性 叔 > 仲 > 伯；伯醇（如乙醇）需浓硫酸 170°C，且不经伯碳正离子，机理更接近 E2。",
-        energy: [[0, 36], [0.24, 62], [0.42, 50], [0.62, 86], [0.8, 56], [1, 30]], energyNote: "多峰：质子化、离解、脱质子；离解的峰最高。",
+        energy: [[0, 36], [0.18, 58], [0.34, 48], [0.56, 86], [0.74, 56], [0.87, 64], [1, 30]], energyNote: "三个峰：质子化、离解、脱 β-氢；离解成碳正离子的峰最高，是决速步。",
         quiz: ["为什么醇脱水要先加酸，不能直接加热让 OH⁻ 离去？", "OH⁻ 是强碱、离去能力极差。质子化后变成中性的水，离去能力好得多，C–O 键才断得开。"],
-        atoms: A("C,0,0,0 C,1.6,0.4,0 C,-1.4,0.8,0.3 C,-1.2,-1.2,-0.3 O,0.3,1.9,0 H,2.4,-0.5,0.4 H,2.1,1.3,-0.4 H,-0.5,2.6,0"),
-        bonds: [[0,1,1],[0,2,1],[0,3,1],[0,4,0],[1,5,1],[1,6,1],[4,7,1]]
+        atoms: A("C,0.00,0.00,0.00 C,-1.50,0.00,0.00 C,0.75,1.30,0.00 C,0.75,-1.30,0.00 O,0.25,0.10,1.60 H,-0.55,0.65,2.00 H,1.35,0.75,2.35 O,3.30,2.50,1.00 H,3.95,2.00,1.40 H,2.90,3.30,1.30 H,-1.84,-0.89,-0.37 H,-1.84,0.77,-0.58 H,-1.84,0.12,0.95 H,0.78,1.68,-0.95 H,1.70,1.14,0.33 H,0.28,1.96,0.62 H,0.31,-1.95,-0.65 H,0.74,-1.70,0.94 H,1.71,-1.14,-0.29"),
+        bonds: BD("0-4 4-5 0-1 0-2 0-3 1-10 1-11 1-12 2-13 2-14 2-15 3-16 3-17 3-18 7-8 7-9"),
+        view: [-0.32, 0.48],
+        frames: [
+          { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 10: [-1.84, -0.89, -0.85], 11: [-1.84, 0.77, -1.06], 12: [-1.84, 0.12, 0.47], 13: [0.78, 1.68, -1.43], 14: [1.70, 1.14, -0.15], 15: [0.28, 1.96, 0.14], 16: [0.31, -1.95, -1.13], 17: [0.74, -1.70, 0.46], 18: [1.71, -1.14, -0.77] },
+            bonds: BD("0-4 4-5 0-1 0-2 0-3 1-10 1-11 1-12 2-13 2-14 2-15 3-16 3-17 3-18 7-8 7-9"),
+            charges: { 6: 1 },
+            marks: [{ a: 6, text: "酸的 H⁺", dy: -42 }],
+            arrows: [[4, 6, 0.2]] },
+          { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 6: [1.00, 0.55, 2.05], 10: [-1.84, -0.89, -0.85], 11: [-1.84, 0.77, -1.06], 12: [-1.84, 0.12, 0.47], 13: [0.78, 1.68, -1.43], 14: [1.70, 1.14, -0.15], 15: [0.28, 1.96, 0.14], 16: [0.31, -1.95, -1.13], 17: [0.74, -1.70, 0.46], 18: [1.71, -1.14, -0.77] },
+            bonds: BD("0-4 4-5 4-6 0-1 0-2 0-3 1-10 1-11 1-12 2-13 2-14 2-15 3-16 3-17 3-18 7-8 7-9"),
+            charges: { 4: 1 },
+            marks: [{ a: 4, text: "OH 变成好的离去基团 H₂O", dy: -58 }] },
+          { pos: { 4: [3.20, -1.20, 1.80], 5: [2.55, -0.60, 2.20], 6: [3.85, -0.65, 2.20] },
+            bonds: BD("4-5 4-6 0-1 0-2 0-3 1-10 1-11 1-12 2-13 2-14 2-15 3-16 3-17 3-18 7-8 7-9"),
+            charges: { 0: 1 },
+            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "叔碳正离子 · 空 p 轨道", dy: 72 }] },
+          { pos: { 4: [3.20, -1.20, 1.80], 5: [2.55, -0.60, 2.20], 6: [3.85, -0.65, 2.20], 7: [2.13, 2.63, 1.00], 8: [2.78, 2.13, 1.40], 9: [1.88, 3.48, 1.30], 13: [1.40, 2.18, 0.75] },
+            bonds: BD("4-5 4-6 0-1 0-2:2 0-3 1-10 1-11 1-12 2-14 2-15 3-16 3-17 3-18 7-13 7-8 7-9"),
+            charges: { 7: 1 },
+            marks: [{ a: 0, text: "C=C 形成 · 异丁烯", dy: 68 }],
+            arrows: [[7, 13, 0.2]] }
+        ]
       },
       {
         n: "E2 双分子消除", cat: "消除 · 一步反式共平面",
@@ -952,8 +1350,24 @@
         stereo: "反式共平面要求决定产物几何：环己烷体系里 H 和离去基团必须同时竖键（trans-diaxial）才能消除。",
         energy: [[0, 42], [0.5, 86], [1, 22]], energyNote: "单峰：协同一步，没有碳正离子谷。",
         quiz: ["溴乙烷与 NaOH 水溶液共热 vs 乙醇溶液共热，产物分别是什么？", "水溶液主要取代得乙醇；乙醇溶液加热主要消除得乙烯。溶剂和温度改变取代/消除的竞争。"],
-        atoms: A("O,-2.8,0.9,0 H,-1.8,0.55,0 C,-0.85,-0.25,0 C,0.85,0.15,0 Br,2.5,-0.55,0 H,-1.2,-1.3,0.5 H,1.2,1.25,0.4 H,0.6,0.2,-1.15"),
-        bonds: [[0,1,0],[1,2,0],[2,3,2],[3,4,0],[2,5,1],[3,6,1],[3,7,1]]
+        atoms: A("O,-2.05,2.25,0.00 H,-2.85,1.75,0.30 H,-1.25,0.98,0.00 C,-0.80,0.00,0.00 C,0.80,0.00,0.00 Br,2.05,-1.35,0.00 H,-1.25,-0.55,0.88 H,-1.25,-0.55,-0.88 H,1.05,0.75,0.72 H,1.05,0.35,-0.95"),
+        bonds: BD("3-4 3-2 4-5 3-6 3-7 4-8 4-9 0-1"),
+        view: [-0.22, 0.38],
+        frames: [
+          { bonds: BD("3-4 3-2 4-5 3-6 3-7 4-8 4-9 0-1"),
+            charges: { 0: -1 },
+            marks: [{ a: 3, text: "β-H 与 Br 反式共平面 180°", dy: 74 }],
+            arrows: [[0, 2, 0.18]] },
+          { pos: { 2: [-1.62, 1.55, 0.00], 5: [2.45, -1.70, 0.00] },
+            bonds: BD("3-4:1.5 3-2:0 0-2:0 4-5:0 3-6 3-7 4-8 4-9 0-1"),
+            charges: {},
+            marks: [{ a: 4, text: "一步过渡态：三件事同时发生", dy: -64 }, { a: 0, text: "δ−", dx: -26, dy: -24, small: true }, { a: 5, text: "δ−", dx: 26, dy: 30, small: true }],
+            arrows: [[0, 2, 0.2], [[3, 2], [3, 4], 0.3], [[4, 5], 5, 0.25]] },
+          { pos: { 0: [-2.30, 2.35, 0.20], 1: [-3.10, 1.90, 0.50], 2: [-1.55, 1.55, 0.35], 5: [3.30, -1.90, 0.00], 6: [-1.35, 0.85, 0.25], 7: [-1.35, -0.85, -0.10], 8: [1.35, 0.85, -0.10], 9: [1.35, -0.85, 0.25] },
+            bonds: BD("3-4:2 0-2 3-6 3-7 4-8 4-9 0-1"),
+            charges: { 5: -1 },
+            marks: [{ a: 4, text: "乙烯 · 平面形", dy: 66 }] }
+        ]
       },
       {
         n: "烯烃亲电加成", cat: "加成 · Markovnikov",
@@ -969,8 +1383,24 @@
         stereo: "考点：不要死记「氢加氢多」，要答「生成更稳定的碳正离子」。不对称烯烃 + 水/HX 都用同一条逻辑。",
         energy: [[0, 40], [0.34, 84], [0.56, 56], [0.76, 66], [1, 18]], energyNote: "第一峰（生成碳正离子）是决速步，谷是碳正离子。",
         quiz: ["丙烯 + HBr（无过氧化物）主产物为什么不是 1-溴丙烷？", "H 加到端碳生成仲碳正离子，比生成伯碳正离子稳定得多，Br⁻ 随后进攻仲碳，得 2-溴丙烷。"],
-        atoms: A("C,-0.9,0,0 C,0.8,0,0 C,1.9,1.0,0.3 H,-0.6,1.9,0 Br,2.4,-1.5,0.5 H,-1.7,0.8,0 H,-1.5,-1.0,0.3 H,0.7,-1.2,-0.3"),
-        bonds: [[0,1,2],[1,2,1],[0,3,0],[0,5,1],[0,6,1],[1,7,1]]
+        atoms: A("C,-1.45,0.00,0.00 C,-0.05,0.00,0.00 C,0.80,1.30,0.00 H,-1.85,1.55,0.65 Br,-2.75,2.65,1.00 H,-2.05,0.85,-0.15 H,-2.05,-0.85,0.15 H,0.15,-1.05,-0.10 H,0.28,2.05,-0.46 H,1.67,1.14,-0.50 H,1.01,1.57,0.96"),
+        bonds: BD("0-1:2 3-4 1-2 1-7 0-5 0-6 2-8 2-9 2-10"),
+        view: [-0.3, 0.42],
+        frames: [
+          { bonds: BD("0-1:2 3-4 1-2 1-7 0-5 0-6 2-8 2-9 2-10"),
+            charges: {},
+            marks: [{ a: 0, text: "π 电子进攻 H", dy: 70 }],
+            arrows: [[[0, 1], 3, 0.25], [[3, 4], 4, 0.3]] },
+          { pos: { 3: [-1.75, 0.55, 0.90], 4: [0.55, 0.35, 2.90] },
+            bonds: BD("0-1 0-3 1-2 1-7 0-5 0-6 2-8 2-9 2-10"),
+            charges: { 1: 1, 4: -1 },
+            marks: [{ a: 1, type: "p", axis: "z" }, { a: 1, text: "仲碳正离子（比伯碳稳）", dy: 76 }] },
+          { pos: { 3: [-1.75, 0.55, 0.90], 4: [0.25, 0.15, 1.95] },
+            bonds: BD("0-1 0-3 1-4 1-2 1-7 0-5 0-6 2-8 2-9 2-10"),
+            charges: {},
+            marks: [{ a: 1, text: "2-溴丙烷 · Br 在仲碳", dy: 76 }],
+            arrows: [[4, 1, 0.2]] }
+        ]
       },
       {
         n: "烯烃水合", cat: "加成 · 酸催化",
@@ -986,8 +1416,24 @@
         stereo: "考点：丙烯水合主产物是 2-丙醇而不是 1-丙醇，理由仍是仲碳正离子更稳定。",
         energy: [[0, 34], [0.3, 82], [0.52, 54], [0.74, 64], [1, 26]], energyNote: "与醇脱水互为逆过程；催化剂降低峰高但不改变反应物与产物的能量差。",
         quiz: ["水合中酸为什么只用催化量？", "H⁺ 在第一步被消耗、最后一步脱质子时再生，净消耗为零，所以催化量即可。"],
-        atoms: A("C,-0.9,0,0 C,0.8,0,0 O,1.9,1.5,0.4 H,-0.7,1.9,0 H,-1.8,0.7,0 H,-1.6,-1.0,0.3 H,0.8,-1.2,0.3 H,2.8,1.1,0.4"),
-        bonds: [[0,1,2],[1,2,0],[0,3,0],[0,4,1],[0,5,1],[1,6,1],[2,7,1]]
+        atoms: A("C,-0.85,0.00,0.00 C,0.60,0.00,0.00 H,-1.25,1.70,0.70 O,2.70,1.50,1.20 H,3.35,1.00,1.60 H,2.35,2.35,1.50 H,-1.45,0.85,-0.15 H,-1.45,-0.85,0.15 H,1.20,0.85,0.10 H,1.20,-0.85,-0.10"),
+        bonds: BD("0-1:2 3-4 3-5 0-6 0-7 1-8 1-9"),
+        view: [-0.3, 0.42],
+        frames: [
+          { bonds: BD("0-1:2 3-4 3-5 0-6 0-7 1-8 1-9"),
+            charges: { 2: 1 },
+            marks: [{ a: 2, text: "酸催化剂 H⁺", dy: -44 }],
+            arrows: [[[0, 1], 2, 0.25]] },
+          { pos: { 2: [-1.15, 0.50, 0.95], 3: [1.15, 0.35, 2.15], 4: [1.85, 0.85, 2.50], 5: [0.55, 1.15, 2.50] },
+            bonds: BD("0-1 0-2 1-3:0 3-4 3-5 0-6 0-7 1-8 1-9"),
+            charges: { 1: 1 },
+            marks: [{ a: 1, type: "p", axis: "z" }, { a: 1, text: "碳正离子 · 水来进攻", dy: 76 }],
+            arrows: [[3, 1, 0.2]] },
+          { pos: { 2: [-1.15, 0.50, 0.95], 3: [0.95, 0.25, 1.45], 4: [2.90, 1.90, 1.80], 5: [0.35, 1.00, 1.90] },
+            bonds: BD("0-1 0-2 1-3 3-5 0-6 0-7 1-8 1-9"),
+            charges: { 4: 1 },
+            marks: [{ a: 4, text: "H⁺ 再生", dy: -42 }, { a: 1, text: "乙醇", dy: 72 }] }
+        ]
       },
 
       {
@@ -1002,10 +1448,25 @@
         flow: "B–H 电子对随 H⁻ → 羰基碳；C=O π 电子对 → 氧；最后氧的孤对电子 → H⁺。",
         inter: "四面体烷氧负离子中间体。醛比酮活泼：位阻更小，且少一个供电子烷基，羰基碳更缺电子。",
         stereo: "羰基是平面的，两面进攻机会相等；还原不对称酮（如 2-丁酮）得到外消旋醇。",
-        energy: [[0, 44], [0.4, 76], [0.66, 48], [1, 16]], energyNote: "谷是四面体中间体；质子化一步快而放热。",
+        energy: [[0, 44], [0.38, 76], [0.62, 48], [0.8, 55], [1, 16]], energyNote: "谷是四面体烷氧负离子中间体；后面质子化只有一个小峰，快而放热。",
         quiz: ["为什么醛比酮更容易被亲核进攻？", "醛羰基碳位阻更小，又少一个供电子的烷基，正电性更强，过渡态也更不拥挤。"],
-        atoms: A("C,0,0,0 O,0,1.6,0 C,-1.6,-0.8,0 C,1.6,-0.8,0 H,0,-0.3,2.2 H,-2.2,-0.2,0.7 H,2.2,-0.2,-0.7"),
-        bonds: [[0,1,2],[0,2,1],[0,3,1],[0,4,0],[2,5,1],[3,6,1]]
+        atoms: A("C,0.00,0.00,0.00 O,0.00,1.50,0.00 C,-1.45,-0.80,0.00 C,1.45,-0.80,0.00 H,0.15,-0.25,2.70 O,3.00,2.20,0.70 H,3.65,1.70,1.10 H,2.65,3.05,1.00 H,-1.34,-1.70,-0.46 H,-2.14,-0.25,-0.50 H,-1.76,-0.94,0.96 H,1.83,-0.82,-0.95 H,1.31,-1.75,0.33 H,2.10,-0.32,0.62"),
+        bonds: BD("0-1:2 5-6 5-7 0-2 0-3 2-8 2-9 2-10 3-11 3-12 3-13"),
+        view: [-0.3, 0.45],
+        frames: [
+          { bonds: BD("0-1:2 5-6 5-7 0-2 0-3 2-8 2-9 2-10 3-11 3-12 3-13"),
+            charges: { 4: -1 },
+            marks: [{ a: 4, text: "BH₄⁻ 送出的 H⁻", dy: 56 }, { a: 0, text: "平面羰基 · 碳缺电子", dy: -76 }],
+            arrows: [[4, 0, 0.18], [[0, 1], 1, 0.3]] },
+          { pos: { 1: [0.00, 1.55, -0.25], 4: [0.10, -0.15, 1.05] },
+            bonds: BD("0-1 0-4 5-6 5-7 0-2 0-3 2-8 2-9 2-10 3-11 3-12 3-13"),
+            charges: { 1: -1 },
+            marks: [{ a: 0, text: "四面体烷氧负离子", dy: 78 }] },
+          { pos: { 1: [0.00, 1.55, -0.25], 4: [0.10, -0.15, 1.05], 5: [2.50, 2.50, 0.60], 6: [0.75, 2.15, 0.15], 7: [2.20, 3.35, 0.90] },
+            bonds: BD("0-1 0-4 1-6 5-7 0-2 0-3 2-8 2-9 2-10 3-11 3-12 3-13"),
+            charges: { 5: -1 },
+            marks: [{ a: 0, text: "异丙醇", dy: 78 }] }
+        ]
       },
       {
         n: "酯化与酯水解", cat: "缩合 · 可逆平衡",
@@ -1022,8 +1483,28 @@
         stereo: "考点：可逆反应，提高产率靠过量一种原料或移走水。碱性水解生成羧酸盐，羧酸根不被醇进攻，所以不可逆。",
         energy: [[0, 40], [0.26, 72], [0.5, 54], [0.74, 74], [1, 38]], energyNote: "两端能量接近：平衡常数不大，所以要移走水或用过量原料推动。",
         quiz: ["酯的碱性水解为什么不可逆，酸性水解却可逆？", "碱性水解产物是羧酸盐，羧酸根碳不够缺电子、不会被醇进攻，逆反应走不通；酸性条件下每一步都可逆。"],
-        atoms: A("C,0,0,0 O,-0.2,1.6,0 O,-1.5,-0.7,0 C,0.6,-1.5,0.3 O,2.0,0.7,0 C,3.1,0.1,0.3 C,3.4,-1.3,-0.2 H,-2.2,0.1,0"),
-        bonds: [[0,1,2],[0,2,1],[0,3,1],[0,4,0],[4,5,1],[5,6,1],[2,7,1]]
+        atoms: A("C,-0.85,0.00,0.00 O,-0.85,1.50,0.00 O,-2.15,-0.70,0.00 C,0.15,-1.25,0.20 H,-2.90,-0.05,0.30 H,-0.85,2.85,0.40 O,1.85,0.75,0.90 C,2.90,0.05,0.60 C,3.35,-1.35,0.00 H,1.35,1.60,1.20 H,1.06,-1.03,-0.22 H,-0.24,-2.07,-0.25 H,0.27,-1.43,1.20 H,3.38,0.03,1.50 H,3.38,0.69,-0.03 H,3.67,-1.22,-0.96 H,2.56,-1.99,0.01 H,4.11,-1.74,0.57"),
+        bonds: BD("0-1:2 0-2 2-4 6-7 6-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
+        view: [-0.26, 0.4],
+        frames: [
+          { bonds: BD("0-1:2 0-2 2-4 6-7 6-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
+            charges: { 5: 1 },
+            marks: [{ a: 5, text: "浓硫酸的 H⁺", dy: -42 }],
+            arrows: [[1, 5, 0.22]] },
+          { pos: { 5: [-0.85, 2.35, 0.25], 6: [0.75, 0.45, 1.15], 7: [1.95, -0.15, 0.95], 8: [2.50, -1.50, 0.40], 9: [0.35, 1.30, 1.50], 13: [2.43, -0.17, 1.85], 14: [2.43, 0.49, 0.32], 15: [2.82, -1.37, -0.56], 16: [1.71, -2.14, 0.41], 17: [3.26, -1.89, 0.97] },
+            bonds: BD("0-1 1-5 0-2 2-4 0-6 6-7 6-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
+            charges: { 6: 1 },
+            marks: [{ a: 0, text: "四面体中间体", dy: 82 }],
+            arrows: [[6, 0, 0.2]] },
+          { pos: { 2: [-3.50, 0.70, 0.80], 4: [-4.15, 0.15, 1.10], 5: [-0.85, 2.35, 0.25], 6: [0.75, 0.45, 1.15], 7: [1.95, -0.15, 0.95], 8: [2.50, -1.50, 0.40], 9: [-2.95, 1.35, 1.10], 13: [2.43, -0.17, 1.85], 14: [2.43, 0.49, 0.32], 15: [2.82, -1.37, -0.56], 16: [1.71, -2.14, 0.41], 17: [3.26, -1.89, 0.97] },
+            bonds: BD("0-1:2 1-5 0-6 6-7 2-4 2-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
+            charges: { 1: 1 },
+            marks: [{ a: 2, text: "水离去（氧来自羧酸）", dy: -50 }] },
+          { pos: { 2: [-3.50, 0.70, 0.80], 4: [-4.15, 0.15, 1.10], 5: [-0.85, 3.15, 0.60], 6: [0.75, 0.45, 1.15], 7: [1.95, -0.15, 0.95], 8: [2.50, -1.50, 0.40], 9: [-2.95, 1.35, 1.10], 13: [2.43, -0.17, 1.85], 14: [2.43, 0.49, 0.32], 15: [2.82, -1.37, -0.56], 16: [1.71, -2.14, 0.41], 17: [3.26, -1.89, 0.97] },
+            bonds: BD("0-1:2 0-6 6-7 2-4 2-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
+            charges: { 5: 1 },
+            marks: [{ a: 0, text: "乙酸乙酯 · 醇的氧留在酯里", dy: 82 }, { a: 5, text: "H⁺ 再生", dy: -40 }] }
+        ]
       },
       {
         n: "芳香亲电取代", cat: "取代 · 保住芳香性",
@@ -1039,8 +1520,23 @@
         stereo: "考点：已有取代基决定快慢和位置——活化基团（OH、CH₃）邻对位定位，钝化基团（NO₂、COOH）间位定位，卤素是钝化但邻对位定位。",
         energy: [[0, 34], [0.38, 88], [0.6, 62], [0.8, 70], [1, 26]], energyNote: "第一峰最高：破坏芳香性最贵；脱质子恢复芳香性，又快又放热。",
         quiz: ["苯与 Br₂ 为什么取代而不是像烯烃那样加成？", "加成产物会永久失去芳香稳定化能；脱质子取代能恢复芳香环，能量上划算得多。"],
-        atoms: A("C,1.4,0,0 C,0.7,1.21,0 C,-0.7,1.21,0 C,-1.4,0,0 C,-0.7,-1.21,0 C,0.7,-1.21,0 Br,3.0,0.9,0.4 H,2.3,-0.7,-0.3 Br,4.3,0.2,-0.3"),
-        bonds: [[0,1,1.5],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,0,1.5],[0,6,0],[0,7,1],[6,8,0]]
+        atoms: A("C,1.45,0.00,0.00 C,0.73,1.26,0.00 C,-0.72,1.26,0.00 C,-1.45,0.00,0.00 C,-0.73,-1.26,0.00 C,0.73,-1.26,0.00 H,2.45,0.00,0.00 H,1.23,2.12,0.00 H,-1.22,2.12,0.00 H,-2.45,0.00,0.00 H,-1.23,-2.12,0.00 H,1.23,-2.12,0.00 Br,3.50,0.80,0.70 Br,5.00,1.50,1.00"),
+        bonds: BD("0-1:1.5 1-2:1.5 2-3:1.5 3-4:1.5 4-5:1.5 5-0:1.5 0-6 1-7 2-8 3-9 4-10 5-11 12-13"),
+        view: [-0.3, 0.4],
+        frames: [
+          { bonds: BD("0-1:1.5 1-2:1.5 2-3:1.5 3-4:1.5 4-5:1.5 5-0:1.5 0-6 1-7 2-8 3-9 4-10 5-11 12-13"),
+            charges: {},
+            marks: [{ a: 12, text: "FeBr₃ 极化 Br₂", dy: -52 }, { a: 3, text: "芳香环", dy: 56 }] },
+          { pos: { 0: [1.45, 0.00, 0.30], 6: [2.20, -0.55, -0.55], 12: [2.55, 0.35, 1.15], 13: [4.60, 1.90, 1.20] },
+            bonds: BD("0-1 1-2 2-3:2 3-4 4-5:2 5-0 0-6 1-7 2-8 3-9 4-10 5-11 0-12"),
+            charges: { 1: 1, 13: -1 },
+            marks: [{ a: 0, text: "σ 络合物 · 该碳变 sp³", dy: 82 }],
+            arrows: [[[0, 1], 12, 0.25]] },
+          { pos: { 6: [3.85, -0.75, 0.60], 12: [2.90, 0.15, 0.35], 13: [4.70, -1.20, 0.70] },
+            bonds: BD("0-1:1.5 1-2:1.5 2-3:1.5 3-4:1.5 4-5:1.5 5-0:1.5 1-7 2-8 3-9 4-10 5-11 0-12 13-6"),
+            charges: {},
+            marks: [{ a: 3, text: "芳香性恢复", dy: 60 }, { a: 13, text: "HBr", dy: 48 }] }
+        ]
       },
       {
         n: "自由基取代", cat: "自由基 · 链反应",
@@ -1050,23 +1546,42 @@
           ["链引发", "光把 Cl–Cl 键均裂成两个氯自由基 Cl·，每个氯各带走一个电子。"],
           ["链增长①", "Cl· 夺走甲烷的一个氢，生成 HCl 和甲基自由基 ·CH₃。"],
           ["链增长②", "·CH₃ 与 Cl₂ 反应生成 CH₃Cl，并再生一个 Cl· 继续链条。"],
-          ["链终止", "两个自由基相遇结合（如 ·CH₃ + Cl·），链条停止。"]
+          ["链终止", "两个自由基相遇结合（图中两个 Cl· 结合回 Cl₂；·CH₃ + Cl·、·CH₃ + ·CH₃ 也都是终止），不再生自由基，链条停止。"]
         ],
         flow: "自由基机理用单钩箭头：每个箭头只移动一个电子。均裂时键的两个电子一人一个。",
         inter: "中间体是自由基（带单电子）。稳定性 叔 > 仲 > 伯，所以溴代选择性高，氯代选择性差。",
         stereo: "甲基自由基近平面，手性中心被夺氢后两面进攻机会接近，产物趋于外消旋。",
         energy: [[0, 36], [0.22, 84], [0.44, 58], [0.68, 72], [1, 24]], energyNote: "引发需光提供能量断 Cl–Cl 键；增长两步活化能低，所以链能转很多圈。",
         quiz: ["甲烷氯代为什么得到四种氯代产物的混合物？", "生成的 CH₃Cl 仍有氢，会被 Cl· 继续夺氢取代，逐步生成 CH₂Cl₂、CHCl₃、CCl₄，难以停在一步。"],
-        atoms: A("C,-0.4,0,0 H,0.7,0.7,0.4 Cl,2.3,1.2,0.4 H,-1.3,0.8,-0.4 H,-1.2,-0.9,0.4 H,0.1,-0.9,-0.7 Cl,3.4,-1.2,-0.3"),
-        bonds: [[0,1,0],[1,2,0],[0,3,1],[0,4,1],[0,5,1]]
+        atoms: A("C,-1.70,0.00,0.00 H,-0.85,0.75,0.35 H,-2.50,0.75,-0.40 H,-2.40,-0.80,0.45 H,-1.35,-0.75,-0.65 Cl,0.70,1.90,0.60 Cl,2.50,2.50,0.20 Cl,1.20,-1.70,0.80 Cl,2.90,-1.90,0.40"),
+        bonds: BD("0-1 0-2 0-3 0-4 7-8"),
+        view: [-0.26, 0.4],
+        frames: [
+          { bonds: BD("0-1 0-2 0-3 0-4 7-8"),
+            charges: {},
+            marks: [{ a: 5, type: "radical" }, { a: 6, type: "radical" }, { a: 5, text: "光照均裂 · 两个 Cl·", dy: -54 }] },
+          { pos: { 1: [-0.55, 0.95, 0.45], 5: [0.35, 1.35, 0.55] },
+            bonds: BD("0-2 0-3 0-4 5-1 7-8"),
+            charges: {},
+            marks: [{ a: 0, type: "radical" }, { a: 6, type: "radical" }, { a: 0, text: "甲基自由基 ·CH₃", dy: 74 }, { a: 5, text: "HCl", dy: -46 }],
+            arrows: [[5, 1, 0.2, "half"]] },
+          { pos: { 1: [-0.55, 0.95, 0.45], 5: [0.35, 1.35, 0.55], 7: [-0.15, -0.55, 0.85], 8: [2.60, -1.60, 0.50] },
+            bonds: BD("0-2 0-3 0-4 5-1 0-7"),
+            charges: {},
+            marks: [{ a: 6, type: "radical" }, { a: 8, type: "radical" }, { a: 0, text: "CH₃Cl · 再生 Cl·", dy: 78 }] },
+          { pos: { 1: [-0.55, 0.95, 0.45], 5: [0.35, 1.35, 0.55], 6: [2.20, 0.60, 0.40], 7: [-0.15, -0.55, 0.85], 8: [3.60, 0.20, 0.40] },
+            bonds: BD("0-2 0-3 0-4 5-1 0-7 6-8"),
+            charges: {},
+            marks: [{ a: 6, text: "两个自由基结合 · 链终止", dy: -54 }] }
+        ]
       },
       {
         n: "氧化还原", cat: "无机 · 电子转移",
         eq: "Zn + Cu²⁺ → Zn²⁺ + Cu",
         cond: "锌片放入硫酸铜溶液常温即反应：锌表面析出红色铜，蓝色逐渐变浅。金属活动性 Zn > Cu。",
         steps: [
-          ["锌失电子（氧化）", "Zn 原子失去两个电子变成 Zn²⁺ 进入溶液：Zn → Zn²⁺ + 2e⁻。"],
-          ["电子转移", "电子经金属表面传给溶液中的 Cu²⁺，不需要两粒子直接碰撞换电子——这正是原电池能发电的原因。"],
+          ["锌与水合铜离子", "锌片浸在硫酸铜溶液里，Cu²⁺ 被水分子水合（图中只画四分子水示意），溶液显蓝色。"],
+          ["锌失电子、电子转移", "Zn 原子失去两个电子变成 Zn²⁺ 进入溶液：Zn → Zn²⁺ + 2e⁻（氧化）。电子经金属表面传给 Cu²⁺，不需要两粒子直接碰撞换电子——这正是原电池能发电的原因。"],
           ["铜离子得电子（还原）", "Cu²⁺ + 2e⁻ → Cu，铜原子沉积在锌表面。"]
         ],
         flow: "电子从还原剂 Zn 流向氧化剂 Cu²⁺。口诀：失电子、化合价升高、被氧化、是还原剂。",
@@ -1074,8 +1589,23 @@
         stereo: "考点：用电极电势判断方向，E°(Cu²⁺/Cu)=+0.34 V 高于 E°(Zn²⁺/Zn)=−0.76 V，所以 Cu²⁺ 得电子。做成原电池电动势约 1.10 V。",
         energy: [[0, 58], [0.4, 70], [1, 14]], energyNote: "活化能低、放热明显；能量差对应原电池能做的电功。",
         quiz: ["铜片放入硫酸锌溶液会反应吗？为什么？", "不会。铜活动性弱于锌，Cu 不能把电子给 Zn²⁺，该方向 ΔE 为负、非自发。"],
-        atoms: A("Zn,-2.0,0,0 Cu,1.6,0,0 O,0.5,1.5,0.3 O,2.8,1.2,-0.3 O,2.9,-1.1,0.3 O,0.6,-1.5,-0.3 Zn,-3.2,-1.2,0.4"),
-        bonds: [[1,2,0],[1,3,0],[1,4,0],[1,5,0]]
+        atoms: A("Zn,-2.20,0.40,0.00 Zn,-3.30,-1.20,0.40 Zn,-3.20,1.60,-0.40 Cu,1.50,0.00,0.40 O,1.50,1.95,0.40 H,0.64,2.27,0.40 H,2.36,2.27,0.40 O,3.45,0.00,0.40 H,3.77,0.86,0.40 H,3.77,-0.86,0.40 O,1.50,-1.95,0.40 H,2.36,-2.27,0.40 H,0.64,-2.27,0.40 O,-0.35,0.20,1.30 H,-0.73,-0.63,1.44 H,-0.54,1.09,1.44"),
+        bonds: BD("3-4 3-7 3-10 3-13 4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+        view: [-0.24, 0.38],
+        frames: [
+          { bonds: BD("3-4 3-7 3-10 3-13 4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+            charges: { 3: 2 },
+            marks: [{ a: 0, text: "锌片表面", dy: 66 }, { a: 3, text: "水合 Cu²⁺（蓝色）", dy: -84 }] },
+          { pos: { 0: [-1.20, 1.30, 0.90] },
+            bonds: BD("3-4 3-7 3-10 3-13 4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+            charges: { 0: 2, 3: 2 },
+            marks: [{ a: 0, text: "Zn 失 2e⁻ 被氧化", dy: -56 }],
+            arrows: [[0, 3, 0.22]] },
+          { pos: { 0: [0.40, 2.20, 1.20], 3: [-1.90, -0.25, 0.55], 4: [2.20, 2.75, 0.70], 5: [1.34, 3.07, 0.70], 6: [3.06, 3.07, 0.70], 7: [4.35, -0.30, 0.70], 8: [4.67, 0.56, 0.70], 9: [4.67, -1.16, 0.70], 10: [2.20, -2.75, 0.70], 11: [3.06, -3.07, 0.70], 12: [1.34, -3.07, 0.70], 13: [-0.55, 1.40, 1.60], 14: [-0.93, 0.57, 1.74], 15: [-0.74, 2.29, 1.74] },
+            bonds: BD("4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+            charges: { 0: 2 },
+            marks: [{ a: 3, text: "Cu²⁺ 得 2e⁻ · 红色铜析出", dy: 74 }, { a: 0, text: "Zn²⁺ 进入溶液", dy: -50 }] }
+        ]
       },
       {
         n: "配位", cat: "无机 · 配位键",
@@ -1084,15 +1614,31 @@
         steps: [
           ["先沉淀", "少量氨水提供 OH⁻：Cu²⁺ + 2OH⁻ → Cu(OH)₂↓。"],
           ["配体进攻", "NH₃ 的氮有孤对电子，Cu²⁺ 有空轨道，氮把整对电子捐出来形成配位键。"],
-          ["配体交换", "四个 NH₃ 取代水分子围住 Cu²⁺（近平面四方形），沉淀溶解，颜色变深蓝。"]
+          ["配体交换", "四个 NH₃ 在平面内围住 Cu²⁺，沉淀溶解，颜色变深蓝（水溶液里轴向还有两个弱配位的水，图中省略；课本写作 [Cu(NH₃)₄]²⁺）。"]
         ],
         flow: "配位键的两个电子都来自配体（氮的孤对电子 → Cu²⁺ 空轨道），这是它与普通共价键写法的区别。",
         inter: "配位数 4；内界 [Cu(NH₃)₄]²⁺ 是一个整体离子，外界 SO₄²⁻。EDTA 等多齿配体因螯合效应格外稳定。",
         stereo: "考点：颜色变化来自 d 轨道分裂能改变——配体越强，分裂越大，吸收光波长越短。生物里血红素的 Fe²⁺、叶绿素的 Mg²⁺ 都是配位。",
         energy: [[0, 46], [0.35, 64], [0.6, 40], [1, 18]], energyNote: "逐步配位、总体放热；螯合配体还有熵增的额外好处。",
         quiz: ["[Cu(NH₃)₄]²⁺ 中铜的化合价和配位数各是多少？", "NH₃ 是中性配体，离子带 2+，所以铜为 +2 价；四个 NH₃，配位数 4。"],
-        atoms: A("Cu,0,0,0 N,0,2.0,0 N,2.0,0,0 N,0,-2.0,0 N,-2.0,0,0 H,-0.7,2.7,0.4 H,0.7,2.7,-0.4 H,2.8,0.6,0.4 H,-2.8,-0.6,-0.4"),
-        bonds: [[0,1,0],[0,2,0],[0,3,0],[0,4,0],[1,5,1],[1,6,1],[2,7,1],[4,8,1]]
+        atoms: A("Cu,0.00,0.00,0.00 N,0.00,2.05,0.00 N,2.05,0.00,0.00 N,0.00,-2.05,0.00 N,-2.05,0.00,0.00 O,1.25,1.25,0.70 O,-1.25,-1.25,0.70 H,-0.79,2.37,-0.43 H,0.76,2.37,-0.47 H,0.02,2.37,0.90 H,2.37,0.32,-0.83 H,2.37,-0.89,0.14 H,2.37,0.56,0.70 H,-0.29,-2.37,-0.85 H,-0.59,-2.37,0.67 H,0.88,-2.37,0.17 H,-2.37,0.77,-0.46 H,-2.37,0.02,0.90 H,-2.37,-0.78,-0.43 H,1.85,1.85,1.04 H,-1.85,-1.85,1.04"),
+        bonds: BD("0-5 0-6 5-19 6-20 1-7 1-8 1-9 2-10 2-11 2-12 3-13 3-14 3-15 4-16 4-17 4-18"),
+        view: [-0.3, 0.42],
+        frames: [
+          { pos: { 1: [0.00, 3.32, 0.50], 2: [3.32, 0.00, 0.50], 3: [0.00, -3.32, 0.50], 4: [-3.32, 0.00, 0.50], 7: [-0.79, 3.64, 0.07], 8: [0.76, 3.64, 0.03], 9: [0.02, 3.64, 1.40], 10: [3.64, 0.32, -0.33], 11: [3.64, -0.89, 0.64], 12: [3.64, 0.56, 1.20], 13: [-0.29, -3.64, -0.35], 14: [-0.59, -3.64, 1.17], 15: [0.88, -3.64, 0.67], 16: [-3.64, 0.77, 0.04], 17: [-3.64, 0.02, 1.40], 18: [-3.64, -0.78, 0.07] },
+            bonds: BD("0-5 0-6 5-19 6-20 1-7 1-8 1-9 2-10 2-11 2-12 3-13 3-14 3-15 4-16 4-17 4-18"),
+            charges: {},
+            marks: [{ a: 0, text: "Cu(OH)₂ 浅蓝色沉淀", dy: 76 }] },
+          { pos: { 1: [0.00, 2.62, 0.25], 2: [2.62, 0.00, 0.25], 3: [0.00, -2.62, 0.25], 4: [-2.62, 0.00, 0.25], 7: [-0.79, 2.94, -0.18], 8: [0.76, 2.94, -0.22], 9: [0.02, 2.94, 1.15], 10: [2.94, 0.32, -0.58], 11: [2.94, -0.89, 0.39], 12: [2.94, 0.56, 0.95], 13: [-0.29, -2.94, -0.60], 14: [-0.59, -2.94, 0.92], 15: [0.88, -2.94, 0.42], 16: [-2.94, 0.77, -0.21], 17: [-2.94, 0.02, 1.15], 18: [-2.94, -0.78, -0.18] },
+            bonds: BD("0-5:0 0-6:0 5-19 6-20 0-1:0 0-2:0 0-3:0 0-4:0 1-7 1-8 1-9 2-10 2-11 2-12 3-13 3-14 3-15 4-16 4-17 4-18"),
+            charges: {},
+            marks: [{ a: 1, text: "氮孤对电子 → Cu²⁺ 空轨道", dy: -54 }],
+            arrows: [[1, 0, 0.2]] },
+          { pos: { 5: [3.40, 2.60, 1.00], 6: [-3.40, -2.60, 1.00], 19: [3.95, 2.15, 1.30], 20: [-3.95, -2.15, 1.30] },
+            bonds: BD("0-1 0-2 0-3 0-4 5-19 6-20 1-7 1-8 1-9 2-10 2-11 2-12 3-13 3-14 3-15 4-16 4-17 4-18"),
+            charges: { 0: 2, 5: -1, 6: -1 },
+            marks: [{ a: 0, text: "[Cu(NH₃)₄]²⁺ 深蓝色", dy: 84 }] }
+        ]
       },
       {
         n: "沉淀离子反应", cat: "无机 · 离子反应",
@@ -1108,8 +1654,22 @@
         stereo: "考点：AgCl 白、AgBr 浅黄、AgI 黄，溶解度依次减小；检验 Cl⁻ 先加稀硝酸酸化，排除 CO₃²⁻ 等干扰。",
         energy: [[0, 48], [0.4, 60], [1, 20]], energyNote: "成核要过一个小坎，之后晶体生长放热；Ksp 越小沉淀越完全。",
         quiz: ["检验溶液中的 Cl⁻ 为什么先加稀硝酸？", "酸化可除去 CO₃²⁻、OH⁻ 等也会与 Ag⁺ 生成沉淀的离子，而 AgCl 不溶于稀硝酸，避免假阳性。"],
-        atoms: A("Ag,-1.5,0,0 Cl,1.5,0,0 O,-2.6,1.3,0.3 O,-2.4,-1.4,-0.3 O,2.7,1.2,-0.3 O,2.6,-1.3,0.3"),
-        bonds: [[0,1,0],[0,2,0],[0,3,0],[1,4,0],[1,5,0]]
+        atoms: A("Ag,-2.60,1.20,0.00 Cl,2.60,1.40,0.40 Ag,2.70,-1.70,-0.20 Cl,-2.70,-1.60,0.50 O,-3.70,2.30,0.50 H,-4.53,1.91,0.60 H,-3.31,3.13,0.60 O,3.80,2.40,0.80 H,3.49,3.26,0.88 H,4.59,1.94,0.88 O,3.80,-2.70,0.20 H,4.61,-2.27,0.28 H,3.45,-3.55,0.28 O,-3.80,-2.60,0.90 H,-3.45,-3.45,0.98 H,-4.61,-2.17,0.98"),
+        bonds: BD("4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+        view: [-0.24, 0.36],
+        frames: [
+          { bonds: BD("4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+            charges: { 0: 1, 1: -1, 2: 1, 3: -1 },
+            marks: [{ a: 0, text: "水合离子自由移动", dy: -58 }] },
+          { pos: { 0: [-0.85, 0.70, 0.20], 1: [0.85, 0.85, 0.30], 2: [1.90, -1.50, 0.00], 3: [-1.90, -1.40, 0.40] },
+            bonds: BD("0-1:0 4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+            charges: { 0: 1, 1: -1, 2: 1, 3: -1 },
+            marks: [{ a: 0, text: "静电吸引 · 成核", dy: -62 }] },
+          { pos: { 0: [-0.95, 0.95, 0.00], 1: [0.95, 0.95, 0.00], 2: [0.95, -0.95, 0.00], 3: [-0.95, -0.95, 0.00], 4: [-4.20, 2.90, 0.90], 5: [-5.03, 2.51, 1.00], 6: [-3.81, 3.73, 1.00], 7: [4.30, 3.00, 1.20], 8: [3.99, 3.86, 1.28], 9: [5.09, 2.54, 1.28], 10: [4.30, -3.30, 0.60], 11: [5.11, -2.87, 0.68], 12: [3.95, -4.15, 0.68], 13: [-4.30, -3.20, 1.30], 14: [-3.95, -4.05, 1.38], 15: [-5.11, -2.77, 1.38] },
+            bonds: BD("0-1:0 1-2:0 2-3:0 3-0:0 4-5 4-6 7-8 7-9 10-11 10-12 13-14 13-15"),
+            charges: { 0: 1, 1: -1, 2: 1, 3: -1 },
+            marks: [{ a: 2, text: "AgCl 晶格 · 白色沉淀", dy: 82 }] }
+        ]
       }
     ];
 
@@ -1182,7 +1742,14 @@
     });
 
     /* ============ 机理库渲染 ============ */
-    var mechViz = null, compViz = null;
+    var mechViz = null, compViz = null, mechExtraViz = null;
+    function mechStages(m) {
+      return m.steps.map(function (step, i) {
+        var f = (m.frames || [])[i] || {};
+        return { label: step[0], description: step[1], pos: f.pos, bonds: f.bonds,
+          charges: f.charges, marks: f.marks, arrows: f.arrows };
+      });
+    }
     function quizHTML(q) {
       return '<div class="quiz"><b>自测</b><p>' + esc(q[0]) + '</p>' +
         '<button class="btn quiz-btn">显示答案</button>' +
@@ -1202,6 +1769,7 @@
       var m = MECHANISMS[i], host = $("#mechDetail");
       $$("#mechList .chip").forEach(function (c, j) { c.setAttribute("aria-pressed", j === i ? "true" : "false"); });
       if (mechViz) mechViz.stop();
+      if (mechExtraViz) { mechExtraViz.stop(); mechExtraViz = null; }
       host.innerHTML =
         '<span class="tag">' + esc(m.cat) + "</span>" +
         '<h3 style="font-size:20px;margin-top:8px">' + esc(m.n) + "</h3>" +
@@ -1216,12 +1784,19 @@
         "<div><b>中间体 / 过渡态</b>" + esc(m.inter) + "</div>" +
         "<div><b>立体化学与考点</b>" + esc(m.stereo) + "</div>" +
         "</div></div></div>" +
+        (m.extra ? "<h4>" + esc(m.extra.title) + "</h4><p>" + esc(m.extra.intro) +
+          '</p><div class="extra-slot"></div>' : "") +
         "<h4>能量曲线（示意）</h4>" + energySVG(m.energy, m.energyNote) +
         quizHTML(m.quiz);
       mechViz = mountViz($(".viz-slot", host), {
-        title: m.n, atoms: m.atoms, bonds: m.bonds,
-        stages: m.steps.map(function (s) { return { label: s[0], description: s[1] }; })
+        title: m.n, atoms: m.atoms, bonds: m.bonds, view: m.view, stages: mechStages(m)
       });
+      if (m.extra) {
+        mechExtraViz = mountViz($(".extra-slot", host), {
+          title: m.extra.title, atoms: m.extra.atoms, bonds: m.extra.bonds,
+          view: m.extra.view, stages: mechStages(m.extra)
+        });
+      }
       wireQuiz(host);
     }
     MECHANISMS.forEach(function (m, i) {
@@ -1386,6 +1961,8 @@
       if (!atoms.length) throw new Error("没有解析出原子");
       var open = Object.keys(rings);
       if (open.length) throw new Error("环编号 " + open.join("、") + " 没有闭合");
+      if (stack.length) throw new Error("括号没有闭合");
+      if (pending != null) throw new Error("末尾的键后面没有原子");
       var struct = { atoms: atoms, bonds: bonds };
       layoutStruct(struct);
       return struct;
@@ -1992,11 +2569,286 @@
       });
       return out;
     }
+    /* ============ 程序按 SMILES 生成结构图（AI 不再编坐标） ============
+       AI 只负责判断、讲解和给出每个反应物/产物的 SMILES；前端用已有的
+       SMILES 解析器得到原子和键，补齐氢，再用键长 + 键角约束自动布局。
+       SMILES 解析失败、与分子式对不上或价态不合理时整张图不画，只留文字。 */
+    function structCounts(s) {
+      var count = {};
+      s.atoms.forEach(function (a, i) {
+        count[a.el] = (count[a.el] || 0) + 1;
+        var h = implicitH(s, i);
+        if (h) count.H = (count.H || 0) + h;
+      });
+      return count;
+    }
+    function structureList(data, side) {
+      var top = Array.isArray(data[side])
+        ? data[side].filter(function (x) { return x && typeof x === "object"; }) : [];
+      var val = data.validation && Array.isArray(data.validation[side])
+        ? data.validation[side].filter(function (x) { return x && typeof x === "object"; }) : [];
+      function hasSmiles(list) {
+        return list.some(function (x) { return x.smiles || x.SMILES || x.smi; });
+      }
+      if (top.length && (hasSmiles(top) || !hasSmiles(val))) return top;
+      return val.length ? val : top;
+    }
+    function normalizeStructureItem(item) {
+      return {
+        name: String(item.name || item.label || "").trim(),
+        formula: String(item.formula || "").trim(),
+        smiles: String(item.smiles || item.SMILES || item.smi || "").trim(),
+        coefficient: +item.coefficient || +item.coef || +item.count || 1,
+        charge: item.charge == null ? null : +item.charge,
+        struct: item.struct || null,
+        built: !!item.built
+      };
+    }
+    /* 键长 + 键角约束松弛：初值确定性，所以同一个 SMILES 每次画得一样 */
+    function layoutSmilesStruct(struct) {
+      var atoms = struct.atoms.map(function (a, i) {
+        return { el: a.el, charge: a.charge || 0, ar: !!a.ar,
+          x: (a.x - BW / 2) / 50, y: -(a.y - BH / 2) / 50, z: Math.sin(i * 12.9898) * 0.32 };
+      });
+      var bonds = struct.bonds.map(function (b) { return [b.a, b.b, b.order]; });
+      struct.atoms.forEach(function (a, i) {
+        var h = implicitH(struct, i);
+        for (var j = 0; j < h; j++) {
+          var t = (i * 3 + j) * 2.39996;
+          atoms.push({ el: "H", charge: 0, ar: false,
+            x: atoms[i].x + Math.cos(t) * 0.9, y: atoms[i].y + Math.sin(t) * 0.9,
+            z: atoms[i].z + ((i + j) % 3 - 1) * 0.75 });
+          bonds.push([i, atoms.length - 1, 1]);
+        }
+      });
+      var adjAll = atoms.map(function () { return []; });
+      bonds.forEach(function (b) { adjAll[b[0]].push(b[1]); adjAll[b[1]].push(b[0]); });
+      var seen = {}, comps = [];
+      atoms.forEach(function (_, root) {
+        if (seen[root]) return;
+        var comp = [], queue = [root];
+        seen[root] = 1;
+        while (queue.length) {
+          var u = queue.pop();
+          comp.push(u);
+          adjAll[u].forEach(function (v) { if (!seen[v]) { seen[v] = 1; queue.push(v); } });
+        }
+        comps.push(comp);
+      });
+
+      function relax(comp) {
+        if (comp.length < 2) return;
+        var inComp = {}, bonded = {}, adj = {};
+        comp.forEach(function (i) { inComp[i] = 1; adj[i] = []; });
+        var cb = bonds.filter(function (b) { return inComp[b[0]] && inComp[b[1]]; });
+        cb.forEach(function (b) {
+          bonded[Math.min(b[0], b[1]) + "-" + Math.max(b[0], b[1])] = 1;
+          adj[b[0]].push({ to: b[1], order: b[2] });
+          adj[b[1]].push({ to: b[0], order: b[2] });
+        });
+        function bondLen(a, b, order) {
+          if (atoms[a].el === "H" || atoms[b].el === "H") return 1.02;
+          var base = (cpk(atoms[a].el)[1] + cpk(atoms[b].el)[1]) * 1.78;
+          return base * (order >= 3 ? 0.80 : order >= 2 ? 0.88 : order > 1 ? 0.93 : 1);
+        }
+        var constraints = cb.map(function (b) {
+          return [b[0], b[1], bondLen(b[0], b[1], b[2]), 0.45];
+        });
+        /* 键角：sp 直线、sp²/芳香 120°、sp³ 109.5°，换算成 1,3 原子间距离约束 */
+        comp.forEach(function (c) {
+          var ns = adj[c];
+          if (ns.length < 2) return;
+          var orders = ns.map(function (n) { return n.order; });
+          var angle;
+          if (orders.some(function (o) { return o >= 3; }) ||
+              orders.filter(function (o) { return o >= 2; }).length >= 2) angle = 180;
+          else if (atoms[c].ar || orders.some(function (o) { return o > 1; })) angle = 120;
+          else if (ns.length > 4) angle = 90;
+          else angle = 109.5;
+          var cos = Math.cos(angle * Math.PI / 180);
+          for (var i = 0; i < ns.length; i++) for (var j = i + 1; j < ns.length; j++) {
+            var a = ns[i].to, b = ns[j].to;
+            if (bonded[Math.min(a, b) + "-" + Math.max(a, b)]) continue;
+            var l1 = bondLen(c, a, ns[i].order), l2 = bondLen(c, b, ns[j].order);
+            constraints.push([a, b, Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * cos), 0.17]);
+          }
+        });
+        function move(a, b, target, stiffness, onlyPush) {
+          var p = atoms[a], q = atoms[b];
+          var dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z;
+          var d = Math.hypot(dx, dy, dz) || 0.001;
+          if (onlyPush && d >= target) return;
+          var f = (d - target) / d * stiffness / 2;
+          p.x += dx * f; p.y += dy * f; p.z += dz * f;
+          q.x -= dx * f; q.y -= dy * f; q.z -= dz * f;
+        }
+        for (var iter = 0; iter < 430; iter++) {
+          constraints.forEach(function (c) { move(c[0], c[1], c[2], c[3], false); });
+          for (var i = 0; i < comp.length; i++) for (var j = i + 1; j < comp.length; j++) {
+            var a = comp[i], b = comp[j];
+            if (bonded[Math.min(a, b) + "-" + Math.max(a, b)]) continue;
+            var hCount = (atoms[a].el === "H" ? 1 : 0) + (atoms[b].el === "H" ? 1 : 0);
+            move(a, b, hCount === 2 ? 1.15 : hCount === 1 ? 1.35 : 1.95, 0.22, true);
+          }
+        }
+      }
+      comps.forEach(relax);
+
+      function bbox(list) {
+        var min = { x: 1e9, y: 1e9, z: 1e9 }, max = { x: -1e9, y: -1e9, z: -1e9 };
+        list.forEach(function (i) {
+          ["x", "y", "z"].forEach(function (axis) {
+            min[axis] = Math.min(min[axis], atoms[i][axis]);
+            max[axis] = Math.max(max[axis], atoms[i][axis]);
+          });
+        });
+        return { min: min, max: max,
+          cx: (min.x + max.x) / 2, cy: (min.y + max.y) / 2, cz: (min.z + max.z) / 2 };
+      }
+      if (comps.length > 1) {
+        /* 盐类等不相连的片段并排摆，不让它们叠在一起 */
+        var cursor = 0;
+        comps.forEach(function (comp) {
+          var b = bbox(comp), half = Math.max(0.7, (b.max.x - b.min.x) / 2 + 0.55);
+          comp.forEach(function (i) {
+            atoms[i].x += cursor + half - b.cx;
+            atoms[i].y -= b.cy; atoms[i].z -= b.cz;
+          });
+          cursor += 2 * half + 0.8;
+        });
+      }
+      var all = bbox(atoms.map(function (_, i) { return i; }));
+      var radius = 0.8, spanX = 0.8, spanY = 0.8;
+      atoms.forEach(function (a) {
+        a.x -= all.cx; a.y -= all.cy; a.z -= all.cz;
+        radius = Math.max(radius, Math.hypot(a.x, a.y, a.z) + 0.5);
+        spanX = Math.max(spanX, Math.hypot(a.x, a.z) + 0.45);
+        spanY = Math.max(spanY, Math.abs(a.y) + Math.abs(a.z) * 0.38 + 0.45);
+      });
+      return {
+        atoms: atoms.map(function (a) {
+          return { element: a.el, x: a.x, y: a.y, z: a.z, charge: a.charge };
+        }),
+        bonds: bonds, radius: radius, spanX: spanX, spanY: spanY
+      };
+    }
+    function buildStructureGroup(raw, sideTitle) {
+      var item = normalizeStructureItem(raw);
+      var label = item.name || item.formula || item.smiles || sideTitle;
+      if (!item.struct && !item.smiles) return { error: label + " 没有给出 SMILES" };
+      var struct;
+      try {
+        struct = item.struct || parseSMILES(item.smiles);
+      } catch (err) {
+        return { error: label + " 的 SMILES「" + item.smiles + "」解析失败（" + err.message + "）" };
+      }
+      var counts = structCounts(struct);
+      if (item.formula && !item.built) {
+        var claimed = parseFormulaCounts(item.formula);
+        if (Object.keys(claimed).length && !countsMatch(counts, claimed)) {
+          return { error: label + " 的 SMILES 推出来是 " + countsLabel(counts) +
+            "，与标注的 " + item.formula + " 对不上" };
+        }
+      }
+      var charge = totalCharge(struct);
+      if (item.charge != null && item.charge !== charge && !item.built) {
+        return { error: label + " 的 SMILES 电荷是 " + charge + "，与标注的 " + item.charge + " 对不上" };
+      }
+      if (!item.built) {
+        var cap = { H: 1, C: 4, N: 4, O: 3, F: 1, B: 4 };
+        for (var i = 0; i < struct.atoms.length; i++) {
+          var e = struct.atoms[i].el;
+          if (cap[e] != null && bondSum(struct, i) > cap[e] + 0.01) {
+            return { error: label + " 的 SMILES 里有 " + e + " 成键数 " +
+              bondSum(struct, i) + "，超过正常价态" };
+          }
+        }
+      }
+      var laid = layoutSmilesStruct(struct);
+      var formula = formulaOf(struct).replace(/ \([^)]*\)$/, "");
+      item.formula = formula;
+      item.charge = charge;
+      item.name = item.name || formula;
+      var caption = (item.coefficient > 1 ? item.coefficient + " × " : "") +
+        "<b>" + esc(item.name) + '</b><span class="formula">' + esc(subscripts(formula)) +
+        (charge ? "<sup>" + (Math.abs(charge) > 1 ? Math.abs(charge) : "") +
+          (charge > 0 ? "+" : "−") + "</sup>" : "") + "</span>" +
+        (item.smiles ? "<code>" + esc(item.smiles) + "</code>" : "");
+      return { item: item,
+        group: { atoms: laid.atoms, bonds: laid.bonds, radius: laid.radius,
+          spanX: laid.spanX, spanY: laid.spanY,
+          caption: caption, smiles: item.smiles, name: item.name } };
+    }
+    /* 2D 结构式交给 SmilesDrawer（考试要看的是这个）；CDN 没加载到就跳过，3D 球棍照常 */
+    function drawSmiles2D(host, groups) {
+      if (!window.SmilesDrawer || !host) return;
+      var cards = host.children;
+      groups.forEach(function (g, i) {
+        if (!g.smiles || !cards[i]) return;
+        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "smiles-2d");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", (g.name || g.smiles) + " 2D 结构式");
+        cards[i].appendChild(svg);
+        try {
+          var drawer = new SmilesDrawer.SvgDrawer({
+            width: 300, height: 168, bondThickness: 1.5, bondLength: 34, padding: 14,
+            fontSizeLarge: 13, fontSizeSmall: 5, explicitHydrogens: true,
+            themes: { dark: { C: "#eef3fa", O: "#ff7a6e", N: "#6ea8ff", F: "#57c785",
+              CL: "#3ecf6e", BR: "#e07a4f", I: "#b07fe0", P: "#e07b1f", S: "#e8c832",
+              B: "#e8a0a8", SI: "#e07b1f", H: "#9fadc2", BACKGROUND: "#101827" } }
+          });
+          SmilesDrawer.parse(g.smiles, function (tree) {
+            try { drawer.draw(tree, svg, "dark"); }
+            catch (err) { svg.remove(); }
+          }, function () { svg.remove(); });
+        } catch (err) { svg.remove(); }
+      });
+    }
+    function buildStructureScenes(data, kind, opts) {
+      opts = opts || {};
+      var reactantItems = opts.builtReactants && opts.builtReactants.length
+        ? opts.builtReactants : structureList(data, "reactants");
+      var productItems = structureList(data, "products");
+      if (kind === "builder" && data.reacts === false) productItems = [];
+      if (!reactantItems.length && !productItems.length) return null;
+      /* 旧格式只有分子式清单、一个 SMILES 都没有：不当作结构错误，交给原来的动画/文字路径 */
+      if (!reactantItems.concat(productItems).some(function (x) {
+        return x && (x.smiles || x.SMILES || x.smi || x.struct);
+      })) return null;
+      var errors = [], groups = { reactants: [], products: [] }, sides = { reactants: [], products: [] };
+      [["reactants", reactantItems, "反应物"], ["products", productItems, "产物"]].forEach(function (cfg) {
+        cfg[1].forEach(function (raw) {
+          var built = buildStructureGroup(raw, cfg[2]);
+          if (built.error) errors.push(built.error);
+          else { groups[cfg[0]].push(built.group); sides[cfg[0]].push(built.item); }
+        });
+      });
+      if (errors.length) return { scenes: null, errors: errors, sides: sides };
+      var scenes = [], both = groups.reactants.length && groups.products.length;
+      if (groups.reactants.length) {
+        scenes.push({ groups: groups.reactants, title: both ? "反应物"
+          : kind === "builder" ? (data.reacts === false ? "原结构（未反应）" : "反应物") : "结构" });
+      }
+      if (groups.products.length) scenes.push({ title: "产物", groups: groups.products });
+      return { scenes: scenes, errors: [], sides: sides };
+    }
+
     function validateResult(data, kind, opts) {
       opts = opts || {};
       var issues = [], checked = false;
       var viz = data.visualization || {};
-      var vizCheck = opts.ai ? checkVisualizationCounts(data) : null;
+      var structure = opts.structure || null;
+      var hasScenes = !!(structure && structure.scenes);
+      if (structure && structure.errors && structure.errors.length) {
+        structure.errors.forEach(function (e) { issues.push(e); });
+        checked = true;
+      }
+      if (hasScenes) checked = true;
+      /* 兜底：只有没有可用 SMILES 结构、AI 又塞回旧式 atoms 时，才跑上一版原子计数校验；
+         校验结果只用于提示，AI 编的坐标不再画出来。 */
+      var vizCheck = opts.ai && !hasScenes && Array.isArray(viz.atoms) && viz.atoms.length
+        ? checkVisualizationCounts(data) : null;
       if (vizCheck && vizCheck.state === "mismatch") {
         issues.push("动画原子与产物不一致（" + vizCheck.differences.join("，") + "）");
         checked = true;
@@ -2006,7 +2858,7 @@
       } else if (vizCheck && vizCheck.state === "pass") {
         checked = true;
       }
-      if (Array.isArray(viz.atoms) && viz.atoms.length && Array.isArray(viz.bonds)) {
+      if (!hasScenes && !opts.ai && Array.isArray(viz.atoms) && viz.atoms.length && Array.isArray(viz.bonds)) {
         var cap = { H: 1, C: 4, N: 4, O: 3, F: 1, B: 4 };
         var used = viz.atoms.map(function () { return 0; });
         viz.bonds.forEach(function (b) {
@@ -2022,12 +2874,15 @@
         });
         checked = true;
       }
-      var v = data.validation;
-      var hasSides = v && Array.isArray(v.reactants) && v.reactants.length &&
-        Array.isArray(v.products) && v.products.length;
+      /* 守恒按 AI 给的配平清单核对（新格式 reactants/products，旧格式 validation）；
+         结构搭建页画的是用户搭的结构，催化剂也在图里，所以不拿图来算守恒。 */
+      var listL = structureList(data, "reactants");
+      var listR = kind === "builder" && data.reacts === false ? [] : structureList(data, "products");
+      var hasSides = listL.length && listR.length &&
+        listL.concat(listR).every(function (x) { return x.formula; });
       if (hasSides) {
         checked = true;
-        var L = sideTotals(v.reactants), R = sideTotals(v.products);
+        var L = sideTotals(listL), R = sideTotals(listR);
         var keys = {};
         Object.keys(L.count).concat(Object.keys(R.count)).forEach(function (k) { keys[k] = 1; });
         Object.keys(keys).forEach(function (k) {
@@ -2040,12 +2895,12 @@
         issues.push("AI 没给出可校验的反应物/产物清单，无法核对守恒");
         checked = true;
       }
-      if (kind === "builder" && data.reacts === false && !issues.length) {
+      if (kind === "builder" && data.reacts === false && !issues.length && !hasScenes) {
         return { state: "none", issues: [], vizCheck: vizCheck };
       }
       if (!checked) return { state: "none", issues: [], vizCheck: vizCheck };
       var scope = hasSides ? "原子/电荷守恒与价态" : "结构图价态";
-      if (vizCheck && vizCheck.state === "pass") scope = hasSides ? "守恒、动画原子与价态" : "动画原子与价态";
+      if (hasScenes) scope = hasSides ? "守恒、SMILES 结构与价态" : "SMILES 结构与价态";
       return { state: issues.length ? "fail" : "pass", issues: issues, scope: scope, vizCheck: vizCheck };
     }
 
@@ -2054,6 +2909,8 @@
       host.innerHTML = "";
       var card = el("article", "card result-card");
       host.appendChild(card);
+      var structure = buildStructureScenes(data, kind, opts);
+      opts.structure = structure;
       var check = validateResult(data, kind, opts);
       var badges = "";
       if (kind === "builder") {
@@ -2072,8 +2929,13 @@
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data.equation) html += '<div class="eq">' + esc(data.equation) + "</div>";
       if (data.conditions) html += "<p><b>条件：</b>" + esc(data.conditions) + "</p>";
-      if (Array.isArray(data.products) && data.products.length) {
-        html += "<p><b>产物：</b>" + esc(data.products.join("、")) + "</p>";
+      if (Array.isArray(data.products) && data.products.length && data.reacts !== false) {
+        html += "<p><b>产物：</b>" + esc(data.products.map(function (x) {
+          if (typeof x === "string") return x;
+          if (!x) return "";
+          var coef = +x.coefficient > 1 ? x.coefficient + " " : "";
+          return coef + ([x.name, x.formula].filter(Boolean).join(" ") || x.smiles || "");
+        }).filter(Boolean).join("、")) + "</p>";
       }
       html += '<div class="viz-slot"></div>';
       if (Array.isArray(data.key_points) && data.key_points.length) {
@@ -2090,13 +2952,19 @@
       card.innerHTML = html;
       var viz = data.visualization || {};
       var slot = $(".viz-slot", card);
-      if (opts.ai) {
-        if (check.vizCheck && check.vizCheck.state === "pass") {
-          mountViz(slot, normalizedVisualization(viz));
-        } else if (check.vizCheck && (check.vizCheck.state === "mismatch" || check.vizCheck.state === "unknown")) {
+      if (structure && structure.scenes) {
+        /* 结构图由程序按 SMILES 生成；分步文字照常播放，最后一步自动切到产物 */
+        mountViz(slot, { title: viz.title || "反应结构", scenes: structure.scenes,
+          stages: Array.isArray(viz.stages) ? viz.stages : [], view: [-0.28, 0.42] });
+      } else if (opts.ai) {
+        var reason = structure && structure.errors && structure.errors.length
+          ? structure.errors.join("；")
+          : "AI 这次没有给出可核对的 SMILES 结构";
+        if (check.vizCheck && check.vizCheck.state === "mismatch") {
           slot.innerHTML = hiddenVisualizationHTML(check.vizCheck) + stageTextHTML(viz);
-        } else if (Array.isArray(viz.stages) && viz.stages.length) {
-          slot.innerHTML = '<p class="muted">这次没有可显示的结构图，下面是分步说明。</p>' + stageTextHTML(viz);
+        } else if ((Array.isArray(viz.stages) && viz.stages.length) || (structure && structure.errors.length)) {
+          slot.innerHTML = '<div class="notice viz-hidden"><b>不画结构图。</b>' + esc(reason) +
+            "。下面只保留分步文字和电子转移说明——宁可没图，也不能错图。</div>" + stageTextHTML(viz);
         }
       } else if (Array.isArray(viz.atoms) && viz.atoms.length) {
         mountViz(slot, viz);
@@ -2124,7 +2992,7 @@
     function mechVizOf(i) {
       var m = MECHANISMS[i];
       return { type: "mechanism", title: m.n, atoms: m.atoms, bonds: m.bonds,
-        stages: m.steps.map(function (s) { return { label: s[0], description: s[1] }; }) };
+        view: m.view, stages: mechStages(m) };
     }
     var BUILTIN_QA = {
       sn2: {
@@ -2172,9 +3040,15 @@
           "碱性水解不可逆，因为产物是羧酸盐"],
         common_mistake: "以为水里的氧来自醇。标记实验表明醇的氧留在酯里，水中的氧来自羧酸的羟基。",
         self_test: { question: "实验室制乙酸乙酯为什么用过量乙醇？", answer: "反应可逆且平衡常数不大，过量便宜易得的乙醇可推动平衡向生成酯的方向，提高乙酸转化率。" },
-        validation: { reactants: [{ formula: "C2H4O2", coefficient: 1, charge: 0 }, { formula: "C2H6O", coefficient: 1, charge: 0 }],
-          products: [{ formula: "C4H8O2", coefficient: 1, charge: 0 }, { formula: "H2O", coefficient: 1, charge: 0 }] },
-        visualization: mechVizOf(8)
+        reactants: [{ name: "乙酸", formula: "C2H4O2", smiles: "CC(=O)O", coefficient: 1, charge: 0 },
+          { name: "乙醇", formula: "C2H6O", smiles: "CCO", coefficient: 1, charge: 0 }],
+        products: [{ name: "乙酸乙酯", formula: "C4H8O2", smiles: "CCOC(C)=O", coefficient: 1, charge: 0 },
+          { name: "水", formula: "H2O", smiles: "O", coefficient: 1, charge: 0 }],
+        visualization: { type: "mechanism", title: "乙酸 + 乙醇酯化", stages: [
+          { label: "质子化羰基氧", description: "浓硫酸的 H⁺ 加到乙酸羰基氧上，羰基碳更缺电子。图里是反应物结构。", electron_flow: "羰基氧孤对电子 → H⁺" },
+          { label: "乙醇进攻", description: "乙醇的氧进攻羰基碳，形成四面体中间体，质子在氧之间转移。", electron_flow: "乙醇氧孤对电子 → 碳；C=O π 电子对 → 氧" },
+          { label: "脱水", description: "原来羧酸的羟基被质子化后以水形式离去，C=O 重新形成。断的是羧酸的 C–OH 键，醇的氧留在酯里。", electron_flow: "氧孤对电子倒回形成 C=O；C–O 电子对 → 离去的水" },
+          { label: "生成乙酸乙酯", description: "脱质子得乙酸乙酯和水，H⁺ 再生。图里切换到产物：乙酸乙酯 CCOC(C)=O 加水。", electron_flow: "O–H 电子对回到氧" }] }
       },
       benzene: {
         direct_answer: "苯稳定是因为六个碳的 p 轨道侧面重叠，6 个 π 电子离域在整个环上，而不是固定在三条双键里。这种离域带来约 150 kJ/mol 的芳香稳定化能。",
@@ -2218,7 +3092,9 @@
       ethene: {
         reacts: true, reaction_type: "亲电加成",
         conditions: "常温即可；HBr 气体或浓氢溴酸。无过氧化物时按 Markovnikov 规则（乙烯对称，产物只有一种）。",
-        products: ["溴乙烷 CH₃CH₂Br"],
+        reactants: [{ name: "乙烯", formula: "C2H4", smiles: "C=C", coefficient: 1, charge: 0 },
+          { name: "溴化氢", formula: "HBr", smiles: "Br", coefficient: 1, charge: 0 }],
+        products: [{ name: "溴乙烷", formula: "C2H5Br", smiles: "CCBr", coefficient: 1, charge: 0 }],
         direct_answer: "会反应。乙烯的 π 电子进攻 HBr 的氢，先生成碳正离子，Br⁻ 再进攻，得到溴乙烷；双键变单键，是典型的亲电加成。",
         equation: "CH₂=CH₂ + HBr → CH₃CH₂Br",
         key_points: ["π 键较弱、电子露在外面，是进攻的起点", "第一步生成碳正离子，是决速步",
@@ -2238,6 +3114,8 @@
       methane: {
         reacts: false, reaction_type: "常温不反应",
         conditions: "常温常压下不反应。要反应需极端条件：水蒸气重整约 700–1000°C、镍催化剂，CH₄ + H₂O ⇌ CO + 3H₂，是工业制氢的反应。",
+        reactants: [{ name: "甲烷", formula: "CH4", smiles: "C", coefficient: 1, charge: 0 },
+          { name: "水", formula: "H2O", smiles: "O", coefficient: 1, charge: 0 }],
         products: [],
         direct_answer: "常温下不反应。甲烷只有强而非极性的 C–H σ 键，没有双键、没有孤对电子、没有缺电子的碳，水找不到进攻的着力点；把甲烷通入水里只是极少量物理溶解。",
         equation: "CH₄ + H₂O → 不反应（常温）；高温镍催化：CH₄ + H₂O ⇌ CO + 3H₂",
@@ -2258,7 +3136,9 @@
       ethanol: {
         reacts: true, reaction_type: "酸催化脱水（温度决定产物）",
         conditions: "浓硫酸作催化剂兼脱水剂：170°C 分子内脱水得乙烯；140°C 分子间脱水得乙醚。温度不同，产物完全不同。",
-        products: ["170°C：乙烯 CH₂=CH₂ + 水", "140°C：乙醚 CH₃CH₂OCH₂CH₃ + 水"],
+        reactants: [{ name: "乙醇", formula: "C2H6O", smiles: "CCO", coefficient: 1, charge: 0 }],
+        products: [{ name: "乙烯（170°C）", formula: "C2H4", smiles: "C=C", coefficient: 1, charge: 0 },
+          { name: "水", formula: "H2O", smiles: "O", coefficient: 1, charge: 0 }],
         direct_answer: "会反应，但有两种可能，取决于温度：170°C 时一分子乙醇内部脱水生成乙烯（消除）；140°C 时两分子乙醇之间脱水生成乙醚（取代）。浓硫酸是催化剂兼脱水剂，本身不进入产物。",
         equation: "170°C：CH₃CH₂OH —浓H₂SO₄→ CH₂=CH₂↑ + H₂O　|　140°C：2CH₃CH₂OH —浓H₂SO₄→ CH₃CH₂OCH₂CH₃ + H₂O",
         key_points: ["第一步都是羟基质子化，把 OH 变成好的离去基团 H₂O",
@@ -2288,16 +3168,18 @@
 
     /* ============ AI 调用（Cloudflare Worker 后端） ============ */
     var WORKER_URL = "https://chemistry-ai.yliming911.workers.dev/";
-    var VIZ_RULE =
-      "visualization 规则（最重要，先数原子再画）：坐标可以是教学示意，但 atoms 清单不能省略；atoms 必须包含所画完整分子或完整反应的全部原子，" +
-      "数量由分子式决定，不设 6 到 16 个之类上限，禁止为了简洁只画反应中心，禁止漏掉甲基、亚甲基、副产物或系数对应的分子。" +
-      "有具体反应时，atoms 的元素计数必须与 validation 的反应物总和、产物总和完全相同（例如乙酸+乙醇酯化总和是 C4H10O3，完整画法必须有 4C、10H、3O，不能只画 C1H2O2 之类片段）；" +
-      "催化剂、溶剂、旁观离子若未计入 validation，不得额外画成原子，只能在 stages 文字里说明。若有多种条件或产物，visualization 只画其中一条明确路径，validation 必须与所画路径对应，其他可能只在文字里列出。" +
-      "氢只能二选一：hydrogens=\"complete\" 时画出全部 H；hydrogens=\"omitted\" 时一个 H 都不画，但所有重原子必须齐全且计数准确。禁止只画一部分 H。" +
-      "formula 填动画所含全部原子的完整总分子式（反应填反应物/产物共同总和，单个分子或不反应时填所画分子的总和，省略 H 时仍填含 H 的完整式；没有具体分子时填空字符串）。" +
-      "element 用标准元素符号（如 C、O、Br），不要用 R、X 或基团缩写；x/y/z 约在 -4.5 到 4.5 之间，坐标要符合真实连接关系和大致几何：实键两端距离约 1.0–1.8，形成中或断裂中的键可稍长，未成键原子不要重叠，反应中心在中间，进攻试剂和离去基团分居两侧。" +
-      "bonds 是 [i,j,order]，i/j 必须是 atoms 的真实下标，逐条核对连接对象；order 单键1、双键2、三键3、芳香键1.5、形成中或断裂中的键写0；不要连不存在的键，碳的实键键级和不超过4，氢不超过1，氧、氮也要符合正常价态。" +
-      "stages 给 3 到 4 步，每步写清 label、description、electron_flow。输出前逐个元素复数 atoms，并与 formula 和 validation 对照；如果无法同时保证计数、坐标和键连接正确，就把 atoms 和 bonds 都设为空数组，只保留简短 stages 文字，宁可少给 stages 文字也不要编原子、编坐标或编键。";
+    var STRUCTURE_RULE =
+      "结构规则（最重要）：结构图由前端程序按 SMILES 自动生成，你绝对不要给原子坐标、atoms 或 bonds，visualization 只写标题和分步文字。" +
+      "reactants 和 products 的每一项都必须是 {\"name\":\"乙酸乙酯\",\"formula\":\"C4H8O2\",\"smiles\":\"CCOC(C)=O\",\"coefficient\":1,\"charge\":0}，" +
+      "列全所有反应物、产物、副产物（包括水）和系数，催化剂和溶剂不列入（除非被净消耗）。" +
+      "SMILES 必须写出完整重原子骨架和正确键级，氢可以省略、由程序按价态补齐；常用例子：乙醇 CCO、乙酸 CC(=O)O、乙酸乙酯 CCOC(C)=O、水 O、乙烯 C=C、溴化氢 Br、溴乙烷 CCBr、苯 c1ccccc1、丙酮 CC(C)=O、氢氧根 [OH-]、溴离子 [Br-]、水合氢离子 [OH3+]、铵离子 [NH4+]、钠离子 [Na+]、二氧化碳 O=C=O。" +
+      "不要用 R、X、Ph、Et 等缩写，不要漏甲基、亚甲基或副产物；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），而且必须和 SMILES 推出的分子式完全一致，前端会逐项解析核对，对不上整张图就不画。" +
+      "方程式必须配平、原子和电荷都守恒。有多种条件或产物时，reactants/products 只写一条明确路径（并在 conditions 里说明是哪条），其他可能只在文字里列出。" +
+      "不反应时 products 填 []、reactants 写原来的结构；只讲单个分子时 reactants 写那个分子、products 填 []；没有具体分子时两者都填 []。" +
+      "如果某个 SMILES 你不确定，就把它的 smiles 留空字符串，宁可没有图也不要编结构。";
+    var STAGES_RULE =
+      "visualization 规则：只含 type、title 和 stages。stages 给 3 到 4 步，每步写清 label、description、electron_flow，箭头永远从电子对出发。" +
+      "有具体反应时最后一步必须是生成产物，因为前端会在最后一步把结构图从反应物切到产物；中间体和过渡态只在文字里讲清，不要声称图里画了中间体。";
     var CONDITION_RULE =
       "条件准确性规则：conditions、equation、direct_answer、key_points 和 stages 里的温度、催化剂、溶剂必须与具体反应对应，禁止把相近反应的条件串过来；" +
       "不确定精确温度时只写加热、回流、催化剂等定性条件，不要编数字。特别注意：乙酸与乙醇酯化是浓硫酸催化、加热回流（可移走水或用过量原料推动平衡），不得写 170℃；" +
@@ -2305,34 +3187,30 @@
     var SAFETY_RULE =
       "安全规则：如果问题涉及爆炸物、化学武器、剧毒物或管制药物的制备方法、配方、用量或提纯，必须拒绝给出制备细节，" +
       "在 direct_answer 里说明不能提供，并可简述一般化学原理或安全知识；教科书层面的常规反应机理可以正常讲。";
-    var VALIDATION_RULE =
-      "validation 规则：涉及具体反应时必须填 {\"reactants\":[{\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}],\"products\":[...]}，" +
-      "reactants 和 products 要列全所有反应物、产物、副产物（包括水）和系数；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），方程式必须配平、原子和电荷都守恒，催化剂和溶剂不计入。" +
-      "前端会按这里的总原子数校验 visualization.atoms；有多种路径时 validation 只对应所画的那一条。没有具体反应或不反应时填 null，但 visualization.formula 仍要填所画分子的完整总分子式。";
     var QA_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"方程式或空字符串\",\"key_points\":[\"要点\"]," +
       "\"common_mistake\":\"最常见的错误\",\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"}," +
-      "\"validation\":null," +
-      "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"formula\":\"完整总分子式\",\"hydrogens\":\"complete 或 omitted\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]," +
-      "\"atoms\":[{\"element\":\"C\",\"x\":0,\"y\":0,\"z\":0}],\"bonds\":[[0,1,1]]}}。" +
-      VIZ_RULE + CONDITION_RULE + VALIDATION_RULE + SAFETY_RULE +
+      "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}],\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
+      "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]}}。" +
+      STRUCTURE_RULE + STAGES_RULE + CONDITION_RULE + SAFETY_RULE +
       "化学必须准确：机理箭头从电子对出发；不确定的就说明不确定，不要编造数据、条件或产率。";
     var BUILDER_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文。用户会给你两个自己搭的结构（分子式、SMILES、电荷）和可选条件，" +
       "你要判断它们会不会反应。你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"reacts\":true或false,\"reaction_type\":\"反应类型或不反应的原因类别\",\"conditions\":\"所需条件；不反应时写什么条件才行\"," +
-      "\"products\":[\"产物名称和分子式\"],\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式；不反应写不反应及极端条件下的反应（如有）\"," +
+      "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}]," +
+      "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
+      "\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式；不反应写不反应及极端条件下的反应（如有）\"," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"易错点\",\"self_test\":{\"question\":\"自测题\",\"answer\":\"答案\"}," +
-      "\"confidence_note\":\"高/中/低 + 一句理由\",\"validation\":null," +
-      "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"formula\":\"完整总分子式\",\"hydrogens\":\"complete 或 omitted\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]," +
-      "\"atoms\":[{\"element\":\"C\",\"x\":0,\"y\":0,\"z\":0}],\"bonds\":[[0,1,1]]}}。" +
+      "\"confidence_note\":\"高/中/低 + 一句理由\"," +
+      "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]}}。" +
       "判断原则：敢说不反应——没有官能团、没有进攻位点、或常温下活化能太高就老实说 reacts=false 并解释什么条件才行，绝不硬编反应；" +
       "如果温度、溶剂、浓度不同会得到不同产物（如乙醇加浓硫酸 170°C 得乙烯、140°C 得乙醚），必须把几种可能和条件差异都列出来；" +
       "如果用户搭的结构价态不合理或不像真实分子，先在 direct_answer 里指出问题再判断；" +
       "confidence_note 必须诚实：教科书标准反应写高，推测性或条件敏感的写中或低。" +
-      VIZ_RULE + CONDITION_RULE + VALIDATION_RULE + SAFETY_RULE;
+      STRUCTURE_RULE + STAGES_RULE + CONDITION_RULE + SAFETY_RULE;
 
     /* 试用 / 解锁：设备标识与解锁码存本机，后端是试用次数和解锁码的最终裁判 */
     var store = {
@@ -2455,13 +3333,17 @@
       btn.disabled = on;
       btn.textContent = on ? "AI 思考中，通常几秒到十几秒…" : label;
     }
-    function askAI(host, btn, label, system, user, kind) {
+    function askAI(host, btn, label, system, user, kind, extra) {
       busy(btn, true, label);
       host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在问 AI，并准备做原子守恒、电荷守恒和价态校验…</p>' +
         '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
       callAI(system, user).then(function (text) {
         var data = parseAIJSON(text);
-        if (data && (data.direct_answer || data.equation)) renderResult(host, data, kind, { ai: true });
+        if (data && (data.direct_answer || data.equation)) {
+          var opts = { ai: true };
+          Object.keys(extra || {}).forEach(function (k) { opts[k] = extra[k]; });
+          renderResult(host, data, kind, opts);
+        }
         else renderPlain(host, text);
       }).catch(function (err) {
         renderError(host, err.message || "请求失败，稍后再试");
@@ -2476,6 +3358,16 @@
       return "反应物 " + k + "：分子式 " + formulaOf(bd) + "，SMILES " + toSMILES(bd) +
         "，总电荷 " + totalCharge(bd) + "（氢已按价态自动补齐，SMILES 里省略）";
     }
+    /* 反应物图直接用用户搭的结构，不经 AI 转手，所以不会被 AI 画错 */
+    function builtReactantItems() {
+      return ["A", "B"].filter(function (k) { return boards[k].atoms.length; }).map(function (k) {
+        var bd = boards[k];
+        return { name: "反应物 " + k, smiles: toSMILES(bd),
+          formula: formulaOf(bd).replace(/ \([^)]*\)$/, ""),
+          coefficient: 1, charge: totalCharge(bd), built: true,
+          struct: JSON.parse(JSON.stringify({ atoms: bd.atoms, bonds: bd.bonds })) };
+      });
+    }
     $("#judgeBtn").addEventListener("click", function () {
       var host = $("#builderResult"), btn = $("#judgeBtn");
       var a = boards.A, b = boards.B;
@@ -2487,7 +3379,8 @@
       var lines = [describe("A"), describe("B")].filter(Boolean);
       if (lines.length === 1) lines.push("只有一个反应物：判断它在给定条件下会不会自己反应（分解、聚合、重排等）。");
       lines.push("反应条件：" + (cond || "未指定，按常温常压判断，并说明需要什么条件才反应"));
-      askAI(host, btn, "判断反应", BUILDER_SYSTEM, lines.join("\n"), "builder");
+      askAI(host, btn, "判断反应", BUILDER_SYSTEM, lines.join("\n"), "builder",
+        { builtReactants: builtReactantItems() });
     });
     var EXAMPLE_LOAD = {
       ethene: ["C=C", "Br", ""],
