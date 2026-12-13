@@ -158,6 +158,36 @@ export default {
       userText = `学生拍照上传的机理题，识别转述如下：\n${transcription}\n\n请按系统要求生成平面机理答案。${userText}`;
     }
 
+    if (env.GEMINI_API_KEY) {
+      const gresp = await fetch(
+        "https://aiplatform.googleapis.com/v1/projects/project-2f702c70-5c4b-4d7b-b02/locations/global/publishers/google/models/gemini-3.8-flash:generateContent",
+        {
+          method: "POST",
+          headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system || "" }] },
+            contents: [{ role: "user", parts: [{ text: userText }] }],
+            generationConfig: { maxOutputTokens: 6000, temperature: 0.2 },
+          }),
+        }
+      );
+      if (gresp.ok) {
+        const gdata = await gresp.json();
+        const text = gdata?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+        if (text.trim()) {
+          if (env.USAGE) {
+            if (!paid) {
+              const used = parseInt((await env.USAGE.get(`trial:${deviceId}`)) || "0", 10);
+              await env.USAGE.put(`trial:${deviceId}`, String(used + 1));
+            }
+            const ipUsed = parseInt((await env.USAGE.get(`ip:${today}:${ip}`)) || "0", 10);
+            await env.USAGE.put(`ip:${today}:${ip}`, String(ipUsed + 1), { expirationTtl: 172800 });
+          }
+          return json({ text, model: "gemini-3.8-flash", paid, trialLeft: paid ? null : 0 }, 200, origin);
+        }
+      }
+    }
+
     let lastStatus = 0;
     for (const model of MODELS) {
       const resp = await fetch(
