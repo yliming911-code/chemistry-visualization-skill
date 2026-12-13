@@ -3337,6 +3337,17 @@
     function subscripts(f) {
       return String(f).replace(/\d/g, function (d) { return "₀₁₂₃₄₅₆₇₈₉"[+d]; });
     }
+    /* 同位素/星号标记的统一口径：iso 是质量数（[18O]、[2H]、[13C]），
+       mark 是题目图上的星号（[O*]）。标记跟着原子走完整条机理，
+       画图、SMILES 往返、给定产物比对都认同一份。 */
+    function atomMarkKey(a) {
+      return a ? (a.iso ? a.iso + a.el : "") + (a.mark ? a.el + "*" : "") : "";
+    }
+    function isotopePrefix(a) {
+      return a && a.iso ? String(a.iso).replace(/\d/g, function (d) {
+        return "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d];
+      }) : "";
+    }
 
     /* 立体化学：手性中心存 SMILES 里四个配体的书写顺序和方向
        （@@ = 从第一个配体看过去其余三个顺时针，@ = 逆时针；隐含氢
@@ -3417,7 +3428,15 @@
         if (ch === "[") {
           var end = s.indexOf("]", i);
           if (end < 0) throw new Error("方括号没有闭合");
-          var bracket = s.slice(i + 1, end).replace(/^\d+/, "");
+          /* 同位素和星号是题目的标记，不是噪声：[18O]、[2H] 的质量数
+             和 [O*] 的星号都要留下来，画图时画 ¹⁸O、²H、O*，比对和
+             选位点时也用得上。旧版一上来把质量数剥掉，标记氧和普通
+             氧再也分不出来；[D]/[T] 是 [2H]/[3H] 的简写，一并认。 */
+          var rawBracket = s.slice(i + 1, end);
+          var isoM = rawBracket.match(/^(\d+)/);
+          var iso = isoM ? +isoM[1] : 0;
+          var marked = rawBracket.indexOf("*") >= 0;
+          var bracket = rawBracket.replace(/^\d+/, "").replace(/\*/g, "");
           var at = bracket.match(/@@?/);
           var inside = bracket.replace(/@@?/g, "");
           var m = inside.match(/^([A-Z][a-z]?|[a-z])(.*)$/);
@@ -3425,6 +3444,7 @@
           var raw = m[1], rest = m[2] || "";
           var ar2 = raw === raw.toLowerCase() && raw.length === 1;
           var name = ar2 ? raw.toUpperCase() : raw;
+          if (name === "D" || name === "T") { iso = iso || (name === "D" ? 2 : 3); name = "H"; }
           if (!KNOWN[name]) throw new Error("不认识元素 " + raw);
           var hm = rest.match(/H(\d?)/);
           var h = null;
@@ -3441,6 +3461,8 @@
           var radical = /[•·]/.test(rest);
           if (radical && !hm) h = 0;
           var added = addAtom(name, charge, ar2, h, mm ? +mm[1] : null);
+          if (iso) atoms[added].iso = iso;
+          if (marked) atoms[added].mark = 1;
           if (radical) atoms[added].radical = true;
           if (at) {
             chiralDir[added] = at[0] === "@@" ? 1 : -1;
@@ -3529,10 +3551,12 @@
       function token(i, dir) {
         var a = s.atoms[i];
         var organic = ["C", "N", "O", "P", "S", "F", "Cl", "Br", "I", "B"].indexOf(a.el) >= 0;
-        if (!dir && !a.charge && a.h == null && a.map == null && !a.radical && organic) {
+        if (!dir && !a.charge && a.h == null && a.map == null && !a.radical &&
+            !a.iso && !a.mark && organic) {
           return a.ar ? a.el.toLowerCase() : a.el;
         }
-        var out = "[" + (a.ar ? a.el.toLowerCase() : a.el);
+        var out = "[" + (a.iso || "") + (a.ar ? a.el.toLowerCase() : a.el) +
+          (a.mark ? "*" : "");
         if (dir) out += dir > 0 ? "@@" : "@";
         var h = a.h == null && dir ? implicitH(s, i) : a.h;
         if (h) out += "H" + (h > 1 ? h : "");
@@ -4495,10 +4519,11 @@
        向外扩展（链自然成锯齿），最后轻松弛修键长键角和重叠。确定性，
        同一个 SMILES 每次画得一样。 */
     function layoutDepiction(st) {
-      var BL = 48;
-      /* 显式氢的键不能短：水合氢画成 OH2 加一个 H，两端都是文字
-         标签，34 的键被标签裁剪吃光、看起来像少了一根键 */
-      var HL = 51;
+      var BL = 52;
+      /* 显式氢的键适度加长：水合氢画成 OH2 加一个 H，两端都是文字
+         标签，中间还压着红色断键箭头，键和普通键一样长就会被标签
+         白边和箭头盖住、看起来像消失了。只加到看得清，不拉成长杆。 */
+      var HL = 62;
       var adj = st.atoms.map(function () { return []; });
       st.bonds.forEach(function (b, bi) {
         adj[b.a].push({ to: b.b, order: b.order, bi: bi });
@@ -4749,12 +4774,16 @@
        带电碳只标红色电荷，和课本一样。 */
     function atomLabelText(st, i) {
       var a = st.atoms[i], h = implicitH(st, i);
-      if (a.el === "C" && st.atoms.length > 1) return null;
-      if (a.el === "H") return "H";
-      if (st.atoms.length === 1 && a.el === "O" && h === 2) return "H2O";
-      if (st.atoms.length === 1 && a.el === "O" && h === 3) return "H3O";
-      if (h === 1 && ["F", "Cl", "Br", "I"].indexOf(a.el) >= 0 && st.atoms.length === 1) return "H" + a.el;
-      return a.el + (h ? "H" + (h > 1 ? h : "") : "");
+      var tag = isotopePrefix(a), star = a.mark ? "*" : "";
+      /* 标记碳不能再当普通顶点藏掉：¹³C、星号碳要写出来 */
+      if (a.el === "C" && st.atoms.length > 1 && !tag && !star) return null;
+      if (a.el === "H") return tag + "H" + star;
+      if (st.atoms.length === 1 && a.el === "O" && h === 2 && !tag && !star) return "H2O";
+      if (st.atoms.length === 1 && a.el === "O" && h === 3 && !tag && !star) return "H3O";
+      if (h === 1 && ["F", "Cl", "Br", "I"].indexOf(a.el) >= 0 && st.atoms.length === 1) {
+        return "H" + tag + a.el + star;
+      }
+      return tag + a.el + star + (h ? "H" + (h > 1 ? h : "") : "");
     }
     function labelSVGText(x, y, text, charge) {
       var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="#141414" font-size="19" ' +
@@ -5077,7 +5106,7 @@
         var t = sp.labels[i];
         if (!t) return 0;
         var w = String(t).split("").reduce(function (sum, ch) {
-          return sum + (/\d/.test(ch) ? 8 : 13);
+          return sum + (/[⁰¹²³⁴⁵⁶⁷⁸⁹*]/.test(ch) ? 7 : /\d/.test(ch) ? 8 : 13);
         }, sp.st.atoms[i].charge ? 9 : 0);
         var halfW = w / 2 + 3, halfH = 11.5;
         var tx = Math.abs(vx) > 0.01 ? halfW / Math.abs(vx) : Infinity;
@@ -5107,10 +5136,10 @@
         var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
         vx /= len; vy /= len;
         var t1 = trim(b.a, vx, vy), t2 = trim(b.b, vx, vy);
-        /* 再兜一层：每根键至少露出 17，标签宁可贴近一点也不能把
-           键吃没 */
-        if (t1 + t2 > len - 17 && t1 + t2 > 0) {
-          var shrink = Math.max(0, len - 17) / (t1 + t2);
+        /* 再兜一层：每根键至少露出 23，标签宁可贴近一点也不能把
+           键吃没（OH2–H 这种两端都是字、还压着箭头的最容易消失） */
+        if (t1 + t2 > len - 23 && t1 + t2 > 0) {
+          var shrink = Math.max(0, len - 23) / (t1 + t2);
           t1 *= shrink; t2 *= shrink;
         }
         var x1 = p.x + vx * t1, y1 = p.y + vy * t1;
@@ -6653,7 +6682,7 @@
           return st.atoms[e.i].el === "H" && !inKeep[e.i];
         }).length;
         labels[i] = a.el + "|" + (a.charge || 0) + "|" + (a.ar ? 1 : 0) + "|" + h +
-          "|" + (a.radical ? 1 : 0);
+          "|" + (a.radical ? 1 : 0) + "|" + structureMarkKey(st, i);
       });
       for (var round = 0; round < 5; round++) {
         var next = {};
@@ -7176,10 +7205,15 @@
     .replace(/^(?:S\d+|结构\s*\d+|\d+)\s*[:：]\s*/i, "")
     .split(/\s+/)[0] || "";
     s = s.replace(/^["'`]+|["'`,;，；]+$/g, "");
-    /* 通用基团按既定规则换甲基（[R19a]、[R]、* 都是），其余一字不动；
-    映射号去掉，程序标箭头时自己重新标 */
-    s = s.replace(/\[[^\]]*(?:R|\*)[^\]]*\]/g, "C")
-    .replace(/\*/g, "C")
+    /* 通用基团按既定规则换甲基（[R19a]、[R]、[*]、裸 * 都是），
+    但同位素和星号标记不是通用基团：[18O]、[2H]、[13C]、[O*] 里
+    的元素是真原子，旧版见星号就整格换成碳，标记羟基直接变成甲基、
+    产物永远对不上。映射号去掉，程序标箭头时自己重新标 */
+    s = s.replace(/\[(?:\d*\*(?::\d+)?|R[^\]]*)\]/g, "C")
+    .replace(/\*/g, function (m, off, whole) {
+    /* 方括号里的星号是标记（[O*]），留着；裸星号才是通用基团 */
+    return whole.lastIndexOf("[", off) > whole.lastIndexOf("]", off)? "*": "C";
+    })
     .replace(/R\d*[a-z]?/g, "C")
     .replace(/:\d+(?=\])/g, "");
     return s;
@@ -7268,6 +7302,7 @@
     label: label || id,
     atoms: st.atoms.map(function (a, i) {
     return { id: id + "." + i, el: a.el, charge: a.charge || 0, ar: !!a.ar,
+    iso: a.iso || 0, mark: a.mark || 0,
     h: a.el === "H"? 0: implicitH(st, i), radical:!!a.radical,
     chiral: a.chiral? { dir: a.chiral.dir, order: a.chiral.order.map(function (r) {
     return r === "H"? "H": id + "." + r;
@@ -7293,12 +7328,13 @@
     keepH = keepH || {}; maps = maps || {};
     var atoms = g.atoms.map(function (a) {
     return { id: a.id, el: a.el, charge: a.charge, h: a.h, radical: a.radical,
-    chiral: a.chiral || null};
+    iso: a.iso || 0, mark: a.mark || 0, chiral: a.chiral || null};
     });
     var bonds = g.bonds.filter(function (b) { return b.order > 0;})
     .map(function (b) { return { a: b.a, b: b.b, order: b.order};});
     atoms.slice().forEach(function (a) {
-    if (a.el!== "H" || a.charge || keepH[a.id]) return;
+    /* ²H 和星号氢不折回隐含氢：折了标记就没了，图上也看不见氘在哪 */
+    if (a.el!== "H" || a.charge || a.iso || a.mark || keepH[a.id]) return;
     var mine = bonds.filter(function (b) { return b.a === a.id || b.b === a.id;});
     if (mine.length!== 1) return;
     var hostId = mine[0].a === a.id? mine[0].b: mine[0].a;
@@ -7333,6 +7369,7 @@
     return {
     atoms: atoms.map(function (a) {
     return { el: a.el, x: 0, y: 0, charge: a.charge, ar: false, h: a.h,
+    iso: a.iso || 0, mark: a.mark || 0,
     map: maps[a.id] == null? null: maps[a.id], radical:!!a.radical,
     chiral: chiralOf(a)};
     }),
@@ -7344,6 +7381,15 @@
     function graphFormula(g) { return formulaOf(graphToStruct(g));}
     function graphHeavyCount(g) {
     return g.atoms.filter(function (a) { return a.el!== "H";}).length;
+    }
+    /* 一个重原子身上的标记：它自己的同位素/星号，加挂着的 ²H 这类
+    显式标记氢。比对时氢折回，氘不能跟着一起折没。 */
+    function structureMarkKey(st, i) {
+    var own = atomMarkKey(st.atoms[i]);
+    var hung = stNbrs(st, i).map(function (e) { return st.atoms[e.i];})
+    .filter(function (a) { return a.el === "H" && (a.iso || a.mark);})
+    .map(atomMarkKey).sort().join(",");
+    return own + (hung? "(" + hung + ")": "");
     }
     /* 同一结构认亲：氢折回、只看元素/电荷/氢数/连接，不看键级和芳香
     写法——RDKit 的芳香串、程序的 Kekulé 串、逆合成模型回的串写法
@@ -7366,7 +7412,7 @@
     var h = implicitH(st, i) + stNbrs(st, i).filter(function (e) {
     return st.atoms[e.i].el === "H" &&!inKeep[e.i];
     }).length;
-    labels[i] = a.el + "|" + (a.charge || 0) + "|" + h;
+    labels[i] = a.el + "|" + (a.charge || 0) + "|" + h + "|" + structureMarkKey(st, i);
     });
     for (var round = 0; round < 6; round++) {
     var next = {};
@@ -7416,7 +7462,7 @@
         /* 芳香碳的氢按连接数定，不按键级和算：稠环芳香碳三根芳香键
            键级和 4.5、Kekulé 写法 4，同一个碳不能算出两个氢数 */
         if (a.ar && a.el === "C" && !a.charge) h = Math.max(0, 3 - nbrs.length);
-        return { el: a.el, h: h, nbrs: nbrs };
+        return { el: a.el, h: h, nbrs: nbrs, markKey: structureMarkKey(st, i) };
       });
       var charge = st.atoms.reduce(function (t, a) { return t + (a.charge || 0); }, 0);
       /* 芳香键先定成 Kekulé 单双键再数总键级：苯环六根 1.5 和三单
@@ -7449,18 +7495,41 @@
       }
       atoms.forEach(function (a, i) { a.color = colors[i]; });
       return { atoms: atoms, charge: charge, bondTotal: bondTotal,
+        /* 标记清单单列：两边标记一样多时位置也要对上（¹⁸O 在环里
+           还是在羰基上就是这道题的考点）；一边没认出标记时只比
+           连接，不因为 DECIMER 少认一个星号就永远对不上 */
+        markList: atoms.filter(function (a) { return a.markKey; })
+          .map(function (a) { return a.el + ":" + a.markKey; }).sort(),
+        markSignature: atoms.filter(function (a) { return a.markKey; })
+          .map(function (a) { return a.el + ":" + a.markKey; }).sort().join("."),
         signature: charge + ";" + bondTotal + ";" + atoms.map(function (a) {
           return a.el + "|" + a.h + "|" + a.nbrs.length;
         }).sort().join(".") };
     }
-    function relaxedGraphsMatch(a, b) {
+    function relaxedGraphsMatch(a, b, requiredMarks) {
       if (!a || !b || a.signature !== b.signature ||
           a.atoms.length !== b.atoms.length) return false;
+      /* 起始物和给定产物都有的标记是硬要求：¹⁸O 被踢进离去的水里、
+         环里换成普通氧，连接再像也不算对上。只在一边认出来的
+         标记不算，免得 DECIMER 少认一个星号就全盘对不上。 */
+      var required = requiredMarks || [];
+      var have = (a.markList || []).slice();
+      for (var ri = 0; ri < required.length; ri++) {
+        var at = have.indexOf(required[ri]);
+        if (at < 0) return false;
+        have.splice(at, 1);
+      }
+      var useMarks = required.length ||
+        (a.markSignature && a.markSignature === b.markSignature);
       var candidates = a.atoms.map(function (x) {
         return b.atoms.map(function (y, i) { return i; }).filter(function (i) {
           var y = b.atoms[i];
           return y.el === x.el && y.h === x.h &&
-            y.nbrs.length === x.nbrs.length && y.color === x.color;
+            y.nbrs.length === x.nbrs.length && y.color === x.color &&
+            (!useMarks || y.markKey === x.markKey ||
+              (required.indexOf(x.el + ":" + x.markKey) < 0 &&
+               required.indexOf(y.el + ":" + y.markKey) < 0 &&
+               a.markSignature !== b.markSignature));
         });
       });
       if (candidates.some(function (c) { return !c.length; })) return false;
@@ -7497,7 +7566,9 @@
       var fp = identityFingerprint(st);
       if (fp && list.some(function (g) { return g.fp === fp; })) return true;
       var relaxed = relaxedGraphOf(st);
-      return list.some(function (g) { return relaxedGraphsMatch(relaxed, g.relaxed); });
+      return list.some(function (g) {
+        return relaxedGraphsMatch(relaxed, g.relaxed, g.requiredMarks);
+      });
     }
     /* 程序自备的常用试剂（确切 SMILES 写死在这里，AI 只能按编号点名，
     不能自己写试剂结构）。图上画了的试剂用 DECIMER 的那串，不用这里的。 */
@@ -8030,6 +8101,11 @@
       /* 亲核试剂：酰胺氮、吡咯 NH、羰基氧的孤对都锁着，排不上号 */
       function nucleophileScore(g, a) {
         if (a.charge > 0) return 0;
+        /* 题目标了同位素/星号的杂原子多半就是在追踪的那一个
+           （葡萄糖醛酸的标记羟基氧关环进内酯环里）：同等条件下
+           先让它进攻，普通羟基不抢。只是加分，给定产物对不上
+           时候选表里别的位点照样会重试。 */
+        var tagged = (a.iso || a.mark) && ["O", "N", "S"].indexOf(a.el) >= 0 ? 46 : 0;
         var n = graphNbrs(g, a.id);
         if (a.el === "H") return a.charge < 0 ? 125 : 0;
         if (isHalogenEl(a.el)) return a.charge < 0 ? 92 : 0;
@@ -8038,17 +8114,17 @@
           if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 0;
           if (a.charge < 0) return 128;
           if (graphProtonCount(g, a) > 0 && inUnsaturatedRing(g, a)) return 22;
-          if (n.some(function (e) { return e.order >= 2; })) return 58;
-          return 90;
+          if (n.some(function (e) { return e.order >= 2; })) return 58 + tagged;
+          return 90 + tagged;
         }
         if (a.el === "O") {
           if (a.charge < 0) {
-            return n.some(function (e) { return isCarbonyl(g, e.atom); }) ? 76 : 122;
+            return (n.some(function (e) { return isCarbonyl(g, e.atom); }) ? 76 : 122) + tagged;
           }
           if (n.some(function (e) { return e.order >= 2; })) return 16;
-          return graphProtonCount(g, a) > 0 ? 74 : 52;
+          return (graphProtonCount(g, a) > 0 ? 74 : 52) + tagged;
         }
-        if (a.el === "S") return a.charge < 0 ? 118 : 82;
+        if (a.el === "S") return (a.charge < 0 ? 118 : 82) + tagged;
         if (a.el === "P") return 80;
         return 0;
       }
@@ -9615,7 +9691,7 @@
     function executeLockedAnswerOnce(ai, ctx, choices) {
       choices = choices || [];
       var issues = [], score = 0;
-      var candidateCounts = [], chosenTypes = [], givenChecks = [];
+      var candidateCounts = [], candidateTypes = [], chosenTypes = [], givenChecks = [];
       function issue(message, weight) { issues.push(message); score += weight || 10; }
       var roles = {}, labels = {};
       (Array.isArray(ai.structure_roles) ? ai.structure_roles : []).forEach(function (r) {
@@ -9670,12 +9746,29 @@
       /* 给定中间体和产物各存严格指纹加放宽图，位点反推和最后核对
          都按同构口径比（芳香/Kekulé、共振式、电荷位置不算差异） */
       var givenStructures = [];
+      /* 起始物/图上试剂身上的同位素和星号：给定产物里也有的话，
+         生成物必须把标记留在对的原子上才算对上 */
+      var startingMarks = [];
+      ctx.structures.forEach(function (x) {
+        if (roles[x.id] === "product" || roles[x.id] === "given_intermediate") return;
+        try {
+          startingMarks = startingMarks.concat(
+            (relaxedGraphOf(parseSMILES(x.smiles)) || {}).markList || []);
+        } catch (e) { /* 清洗后解析不了的结构进不了锁定表，这里不会有 */ }
+      });
       ctx.structures.forEach(function (x) {
         if (roles[x.id] !== "product" && roles[x.id] !== "given_intermediate") return;
         try {
-          var st = parseSMILES(x.smiles);
+          var st = parseSMILES(x.smiles), relaxed = relaxedGraphOf(st);
+          var pool2 = startingMarks.slice();
           givenStructures.push({ id: x.id, role: roles[x.id],
-            fp: identityFingerprint(st), relaxed: relaxedGraphOf(st) });
+            fp: identityFingerprint(st), relaxed: relaxed,
+            requiredMarks: (relaxed.markList || []).filter(function (m) {
+              var at = pool2.indexOf(m);
+              if (at < 0) return false;
+              pool2.splice(at, 1);
+              return true;
+            }) });
         } catch (e) { /* 清洗后解析不了的结构进不了锁定表，这里不会有 */ }
       });
       /* 概念/计算题明确填 [] 是正常答案，不打回去重答；整个字段
@@ -9732,8 +9825,18 @@
           candidates = candidates.concat((lockedTemplateArrows(env, t) || []).slice(0, 12));
         });
         candidateCounts[si] = candidates.length;
-        var choice = choices[si] || 0;
-        var result = candidates[choice < candidates.length ? choice : 0] || null;
+        candidateTypes[si] = candidates.map(function (c) { return c.type; });
+        /* 重试的选择写成「哪一类基元步的第几个位点」，不写拼接表里
+           的绝对下标：上游换了位点，前面那类的候选数就变了，绝对
+           下标会漂到另一类去，正确组合明明在表里也试不到 */
+        var want = choices[si], result = null;
+        if (want && typeof want === "object") {
+          result = candidates.filter(function (c) { return c.type === want.type; })[want.n || 0] || null;
+        }
+        if (!result) {
+          var choice = typeof want === "number" ? want : 0;
+          result = candidates[choice < candidates.length ? choice : 0] || null;
+        }
         if (result) chosenTypes[si] = result.type;
         if (!result) {
           issue("第 " + (si + 1) + " 步「" + title + "」程序按基元步模板" +
@@ -9875,7 +9978,8 @@
     precursors: precursors.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};})
     };
     return { data: data, issues: issues, score: score, givenChecks: givenChecks,
-    candidateCounts: candidateCounts, stepTypes: chosenTypes,
+    candidateCounts: candidateCounts, candidateTypes: candidateTypes,
+    stepTypes: chosenTypes,
     executedSteps: steps.length};
     }
     /* 生成物对不上图上给定结构时，不把问题直接甩回 AI 改计划：模板
@@ -9904,13 +10008,17 @@
       if (!firstState.givenTotal ||
           firstState.givenMatched === firstState.givenTotal ||
           !first.executedSteps) return first;
-      var best = first, bestState = firstState, perfect = null;
-      var runs = 1, tried = { "": 1 }, deadline = Date.now() + 3000;
+      var best = first, bestState = firstState, bestChoices = [], perfect = null;
+      var runs = 1, tried = { "": 1 }, deadline = Date.now() + 5000;
+      function choiceKey(choices) {
+        return choices.map(function (c, i) {
+          return c ? i + ":" + (typeof c === "object" ? c.type + "#" + (c.n || 0) : c) : "";
+        }).filter(Boolean).join(",");
+      }
       function consider(choices) {
-        if (perfect || runs >= 96 || Date.now() > deadline) return;
-        var key = choices.map(function (c, i) { return c ? i + ":" + c : ""; })
-          .filter(Boolean).join(",");
-        if (tried[key]) return;
+        if (perfect || runs >= 220 || Date.now() > deadline) return null;
+        var key = choiceKey(choices);
+        if (tried[key]) return null;
         tried[key] = 1;
         runs++;
         var r = executeLockedAnswerOnce(cloneAI(), ctx, choices);
@@ -9919,9 +10027,10 @@
             (s.matched === bestState.matched &&
               (s.givenMatched > bestState.givenMatched ||
                 (s.givenMatched === bestState.givenMatched && r.score < best.score)))) {
-          best = r; bestState = s;
+          best = r; bestState = s; bestChoices = choices.slice();
         }
         if (s.givenTotal && s.givenMatched === s.givenTotal) perfect = r;
+        return r;
       }
       var priority = { aromatic_attack: 0, electrophilic_addition: 1, sn2: 2,
         carbonyl_addition: 3, e2: 4, rearrangement: 5, diels_alder: 6,
@@ -9940,37 +10049,101 @@
         single_electron_transfer: 12, oxidative_addition: 7,
         transmetalation: 7, reductive_elimination: 10,
         beta_hydride_elimination: 10, ligand_dissociation: 16 };
-      var stepIndexes = (first.candidateCounts || []).map(function (n, i) { return i; })
-        .filter(function (i) { return first.candidateCounts[i] > 1; })
-        .sort(function (a, b) {
-          var pa = priority[first.stepTypes[a]], pb = priority[first.stepTypes[b]];
-          return (pa == null ? 19 : pa) - (pb == null ? 19 : pb) || b - a;
+      function typesOf(run, si) {
+        var out = [];
+        ((run.candidateTypes || [])[si] || []).forEach(function (t) {
+          if (out.indexOf(t) < 0) out.push(t);
         });
-      /* 单步换位点：其余步仍用模板第一名，后面的步会按新中间体重新找位点 */
-      stepIndexes.forEach(function (si) {
-        for (var c = 1; c < first.candidateCounts[si]; c++) {
-          var choices = [];
-          choices[si] = c;
-          consider(choices);
-        }
-      });
-      /* 两步同时选错时单换一步对不上，再试最要紧的几步两两组合 */
-      if (!perfect && bestState.givenMatched < bestState.givenTotal) {
-        var main = stepIndexes.slice(0, 4);
-        main.forEach(function (a, ai2) {
-          main.slice(ai2 + 1).forEach(function (b) {
-            var maxA = Math.min(first.candidateCounts[a] - 1, 5);
-            var maxB = Math.min(first.candidateCounts[b] - 1, 5);
-            for (var ca = 1; ca <= maxA; ca++) {
-              for (var cb = 1; cb <= maxB; cb++) {
-                var choices = [];
-                choices[a] = ca;
-                choices[b] = cb;
-                consider(choices);
-              }
-            }
+        return out;
+      }
+      function countOf(run, si, type) {
+        return ((run.candidateTypes || [])[si] || []).filter(function (t) {
+          return t === type;
+        }).length;
+      }
+      function indexesOf(run) {
+        return (run.candidateCounts || []).map(function (n, i) { return i; })
+          .filter(function (i) { return run.candidateCounts[i] > 0; })
+          .sort(function (a, b) {
+            var pa = priority[run.stepTypes[a]], pb = priority[run.stepTypes[b]];
+            return (pa == null ? 19 : pa) - (pb == null ? 19 : pb) || b - a;
+          });
+      }
+      /* 先试步类型组合，再换位点。旧版按拼接表下标逐个单步换：
+         标题里一句「关环」把质子转移认成 SN2、另一句「重新形成
+         羰基」把去质子认成塌陷时，正确稿要两步同时换回 AI 填的
+         类型，可单步重试先把 96 次上限耗光，组合根本轮不到，
+         最后还拿一稿位点全错但步数齐全的当最好结果。类型每步
+         最多两种（文字认的和 AI 填的），组合数很小，先试完它。 */
+      function tryTypeCombos(run, base) {
+        var steps = indexesOf(run).filter(function (si) {
+          return typesOf(run, si).length > 1;
+        });
+        if (!steps.length) return;
+        var combos = [];
+        (function walk(k, choices, changed) {
+          if (combos.length > 512) return;
+          if (k === steps.length) {
+            if (changed) combos.push({ choices: choices, changed: changed });
+            return;
+          }
+          var si = steps[k];
+          walk(k + 1, choices, changed);
+          typesOf(run, si).forEach(function (t) {
+            var here = base[si] && base[si].type ? base[si].type : run.stepTypes[si];
+            if (t === here) return;
+            var next = choices.slice();
+            next[si] = { type: t, n: 0 };
+            walk(k + 1, next, changed + 1);
+          });
+        })(0, base.slice(), 0);
+        /* 改得少的先试，但「全部换回另一类」不能排到上限外面 */
+        combos.sort(function (a, b) { return a.changed - b.changed; });
+        var all = combos.filter(function (c) { return c.changed === steps.length; })[0];
+        if (all) consider(all.choices);
+        combos.slice(0, 96).forEach(function (c) { consider(c.choices); });
+      }
+      function siteOptions(run, si, limit) {
+        var out = [];
+        typesOf(run, si).forEach(function (t) {
+          var n = Math.min(countOf(run, si, t), limit || 12);
+          for (var k = 0; k < n; k++) out.push({ type: t, n: k });
+        });
+        return out;
+      }
+      function trySingleSites(run, base) {
+        indexesOf(run).forEach(function (si) {
+          siteOptions(run, si).forEach(function (opt) {
+            var choices = base.slice();
+            choices[si] = opt;
+            consider(choices);
           });
         });
+      }
+      function tryPairSites(run, base) {
+        var main = indexesOf(run).slice(0, 4);
+        main.forEach(function (a, ai2) {
+          main.slice(ai2 + 1).forEach(function (b) {
+            siteOptions(run, a, 5).forEach(function (oa) {
+              siteOptions(run, b, 5).forEach(function (ob) {
+                var choices = base.slice();
+                choices[a] = oa; choices[b] = ob;
+                consider(choices);
+              });
+            });
+          });
+        });
+      }
+      tryTypeCombos(first, []);
+      if (!perfect) trySingleSites(first, []);
+      /* 类型组合跑通了更后面的步时，那一稿的候选表才是全的，
+         再按它换一遍位点 */
+      if (!perfect && choiceKey(bestChoices)) {
+        tryTypeCombos(best, bestChoices);
+        if (!perfect) trySingleSites(best, bestChoices);
+      }
+      if (!perfect && bestState.givenMatched < bestState.givenTotal) {
+        tryPairSites(best, bestChoices);
       }
       var out = perfect || best;
       out.data._lockedSiteRuns = runs;
@@ -10033,7 +10206,11 @@
     /* 程序生成的串每个原子都带方括号和氢数，逆合成模型没见过这种
        写法：送出去前把中性原子还原成普通 SMILES，电荷原子保留 */
     function plainSmiles(smiles) {
+      /* 只给逆合成模型看的那份去掉同位素/星号（它没见过 [18O]），
+         页面自己的结构和图不动 */
       return String(smiles || "")
+        .replace(/\[(\d+)([A-Za-z]+)\*?/g, "[$2")
+        .replace(/\*/g, "")
         .replace(/\[(C|N|O|P|S|F|Cl|Br|I|B)H?\d?\]/g, "$1")
         .replace(/\[H\]/g, "[H]");
     }
@@ -11237,7 +11414,7 @@
     "\"description\":\"这一步发生什么、中间体是什么、电荷在哪、立体化学如何\"}]," +
     "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
     "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null}。" +
-    "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。given_intermediate 和 product 是答案钥匙，程序拿它们反推位点和核对，绝对不许把它们写进任何一步的 species 当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。" +
+    "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。given_intermediate 和 product 是答案钥匙，程序拿它们反推位点和核对，绝对不许把它们写进任何一步的 species 当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。锁定表里的 [18O]、[2H]、[13C]、[O*] 是同位素/星号标记，不是 R 也不是新官能团：化学性质按普通原子算，程序会让标记跟着原子走并核对它最后落在哪，讲解里要说清标记原子来自哪、到哪去了（如标记羟基氧成为内酯环氧），步序不要因为标记另加步。" +
     "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，分子内关环也算）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子）、carbonyl_addition（亲核试剂或烯醇负离子进攻羰基/亚胺/腈）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C，分子内环化也算）、coordination（孤对配位到路易斯酸/金属/磷）、enolization（夺质子化羰基的 α-H 生成烯醇）、conjugate_addition（Michael 1,4-加成攻 β 碳）、snar_addition（SNAr 攻连离去基团的环碳生成 Meisenheimer 负离子）、snar_elimination（Meisenheimer 负离子挤走离去基团）、e1cb_elimination（负离子挤走 β 位离去基团，羟醛脱水）、decarboxylation（脱羧，β-酮酸协同或羧酸根）、halonium_formation（烯烃加溴/氯生成三元环卤鎓离子）、heterolysis（重氮掉 N2、缩醛掉醇成氧鎓离子等异裂）、heteroatom_substitution（攻 S/P/Si/B，SOCl2、PBr3、TsCl、硅醚、磷酰基转移）、hydride_transfer（Cannizzaro/MPV 氢负离子转移）、organometallic_addition（格氏/有机锂/有机锌攻羰基、腈或 CO2）、hydroboration（硼氢化协同加成）、ozonolysis_addition（臭氧环加成生成初级臭氧化物）、alpha_elimination（α-消除生成卡宾）、sigmatropic_33（Cope/Claisen 重排 [3,3]）、electrocyclization（4π/6π 电环化）、cycloreversion（逆 Diels–Alder/逆 [2+2]）、cycloaddition_22（光照 [2+2]）、wittig_collapse（氧磷杂环丁烷塌陷成烯烃）、cheletropic_extrusion（环丁砜挤出 SO2）、dipolar_cycloaddition（1,3-偶极环加成，叠氮–炔、腈氧化物、重氮）、radical_coupling（自由基偶联/链终止）、radical_beta_scission（自由基 β-断裂）、single_electron_transfer（碱金属/低价金属单电子转移，Birch、羰基自由基负离子）、oxidative_addition（金属插进 C–X）、transmetalation（转金属化）、reductive_elimination（还原消除）、beta_hydride_elimination（β-氢消除）、ligand_dissociation（配体解离）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
     "species 规则：只列这一步键在变的结构 id，通常 1 到 2 个。中间体用它来历的 id 指代：S1 关环生成的并合双环还是写 S1，酰氯 S3 活化成的酰基正离子还是写 S3，ALCL3 活化后变成的 AlCl4- 还是写 ALCL3，H3O 捐出质子后变成的水还是写 H3O。旁观物、反离子、上一步副产物不要列（去质子生成的叔丁醇不进关环步，等着反应的底物不进活化步）。图上没画的试剂只能从程序试剂表按 id 点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O，硝化的亲电体直接用 NO2PLUS、不要另拆混酸生成硝酰正离子那一步，磺化用 SO3），需要第二分子同一试剂写如 H2O_2；试剂表和结构表里都没有的底物不许凭空编。" +
     "拆步规则：arrow_steps 按基元步给 1 到 10 步，有中间体就单独一步，质子转移单独一步，SN2、E2、周环反应就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。硝化直接拿 NO2PLUS 当亲电体拆 aromatic_attack、rearomatization（第二步 species 写底物和 H2O），不要画混酸生成硝酰正离子的质子转移；SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；常见机理照固定配方拆，不要自创步序：Fischer 酯化/内酯化/酸性酯水解五步——proton_transfer 质子化羧基或酯的羰基氧（label 必须写明「羧基羰基氧质子化」或「酯羰基氧质子化」，分子里同时有醛基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 羟基或水进攻羰基碳（内酯化只写底物本身）、proton_transfer 质子转移（只写底物，程序把质子从进攻氧转到离去羟基上）、tetrahedral_collapse 塌陷脱水或脱醇、proton_transfer 去质子还回催化剂；皂化拆 OH 的 carbonyl_addition、tetrahedral_collapse、proton_transfer；酰氯氨解/醇解拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；亚胺/烯胺生成拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；缩醛生成在半缩醛后拆 proton_transfer、heterolysis 生成氧鎓离子、nucleophilic_capture、proton_transfer，缩醛水解反过来；羟醛拆 enolate_formation、carbonyl_addition、proton_transfer，脱水再加 enolate_formation 和 e1cb_elimination；Claisen 缩合拆 enolate_formation、carbonyl_addition、tetrahedral_collapse、proton_transfer；Michael 拆 enolate_formation（或直接亲核试剂）、conjugate_addition、proton_transfer，Robinson 环化在 Michael 后接羟醛配方；SNAr 拆 snar_addition、snar_elimination；烯烃加溴/卤代醇拆 halonium_formation、sn2 开环（需要时再 proton_transfer）；环氧化物酸开环拆 proton_transfer、sn2，碱开环只 sn2；醇加 SOCl2 拆 heteroatom_substitution、sn2（氯离子直接背面进攻，不要插去质子步），TsCl 活化用 heteroatom_substitution 后接 sn2；Wittig 拆 proton_transfer 生成叶立德、carbonyl_addition、coordination 关氧磷杂环丁烷、wittig_collapse；格氏试剂拆 organometallic_addition、proton_transfer 水解；Cannizzaro 拆 carbonyl_addition、hydride_transfer、proton_transfer；β-酮酸加热只 decarboxylation 一步（烯醇互变可再加 proton_transfer）；频哪醇重排拆 proton_transfer、heterolysis 或 sn1_ionization、rearrangement、proton_transfer；重氮盐水解拆 heterolysis、nucleophilic_capture、proton_transfer；自由基链拆 radical_homolysis、radical_abstraction、radical_abstraction 或 radical_addition，终止用 radical_coupling；硼氢化只 hydroboration 一步（氧化步结构表里没有就不要编）；臭氧第一步 ozonolysis_addition；Cope/Claisen 重排、电环化、Diels–Alder、逆 Diels–Alder、[2+2]、1,3-偶极环加成各一步；交叉偶联拆 oxidative_addition、transmetalation、reductive_elimination，Heck 收尾用 beta_hydride_elimination。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
@@ -11738,7 +11915,7 @@
       return '<div class="decimer-review"><div class="decimer-head"><h4>DECIMER 认出的结构</h4>' +
         '<span class="badge good">' + decimer.structures.length + ' 个结构 · 解题时以此为准</span></div>' +
         '<p class="muted" style="margin-top:6px">对照原图逐个看：不属于这道题、重复或认错的，把下面对应那一行删掉；' +
-        "这些是 DECIMER/RDKit 清洗后的 SMILES（噪声片段和反离子已去掉，R 以甲基代替）。解题时骨架锁定在这些结构上，AI 只定角色和步类型，弯箭头和中间体由程序按基元步模板生成。</p>" +
+        "这些是 DECIMER/RDKit 清洗后的 SMILES（噪声片段和反离子已去掉，R 以甲基代替；[18O]、[2H] 这类同位素和星号标记会留下来，机理图里画 ¹⁸O、²H 并追踪它落在哪）。解题时骨架锁定在这些结构上，AI 只定角色和步类型，弯箭头和中间体由程序按基元步模板生成。</p>" +
         '<div class="decimer-grid" id="photoDecimerGrid"></div>' +
         '<label class="field" for="photoDecimerSmiles">题目结构 SMILES（每行一个，可删改）</label>' +
         '<textarea id="photoDecimerSmiles" spellcheck="false" autocomplete="off">' +
