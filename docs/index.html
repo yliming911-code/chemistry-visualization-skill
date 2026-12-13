@@ -914,7 +914,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另交 Hugging Face 逆合成模型核验；校验失败时图上会标注。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另交 Hugging Face 逆合成模型核验；校验失败时图上会标注。48 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
 
     <script>
     "use strict";
@@ -3266,10 +3266,11 @@
        结构 = { atoms:[{el,x,y,charge,ar,h}], bonds:[{a,b,order}] }
        坐标用 360×262 逻辑画布；order 1.5 = 芳香键。 */
     var BW = 360, BH = 262;
-    var VALENCE = { H:1, C:4, N:3, O:2, S:2, P:5, F:1, Cl:1, Br:1, I:1, B:3 };
-    var METALS = { Na:1, K:1, Ca:1, Fe:1, Cu:1, Zn:1, Ag:1, Mg:1, Li:1, Al:1 };
+    var VALENCE = { H:1, C:4, N:3, O:2, S:2, P:5, F:1, Cl:1, Br:1, I:1, B:3, Se:2, Si:4 };
+    var METALS = { Na:1, K:1, Ca:1, Fe:1, Cu:1, Zn:1, Ag:1, Mg:1, Li:1, Al:1,
+      Ni:1, Pd:1, Pt:1, Rh:1, Ir:1, Ru:1, Au:1, Hg:1, Sn:1, Mn:1, Cr:1 };
     var KNOWN = {};
-    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl K Ca Fe Cu Zn Br Ag I Ba Pb Sn Mn Cr Ni".split(" ")
+    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl K Ca Fe Cu Zn Br Ag I Ba Pb Sn Mn Cr Ni Se Pd Pt Rh Ir Ru Au Hg As Co".split(" ")
       .forEach(function (e) { KNOWN[e] = 1; });
 
     function bondSum(s, i) {
@@ -3289,6 +3290,15 @@
       if (a.ar && a.el === "C") v = 4;
       if (a.ar && (a.el === "N" || a.el === "O" || a.el === "S")) return 0;
       var used = bondSum(s, i);
+      /* 膦三价、磷酸酯五价；四根单键的磷是配位/磷鎓，PPh3 和
+         金属上的膦配体都不能补出氢来 */
+      if (a.el === "P") {
+        var multiple = s.bonds.some(function (b) {
+          return (b.a === i || b.b === i) && b.order >= 2;
+        });
+        v = used <= 3 ? 3 : (used === 4 && !multiple ? 4 : 5);
+      }
+      if (a.el === "Se") v = used > 2 ? 4 : 2;
       /* 硫、磷可扩展八隅体：键已超过低价时不再补氢 */
       if ((a.el === "S" || a.el === "P" || a.el === "Cl") && used > v) return 0;
       return Math.max(0, Math.round(v - used));
@@ -3328,19 +3338,46 @@
       return String(f).replace(/\d/g, function (d) { return "₀₁₂₃₄₅₆₇₈₉"[+d]; });
     }
 
+    /* 立体化学：手性中心存 SMILES 里四个配体的书写顺序和方向
+       （@@ = 从第一个配体看过去其余三个顺时针，@ = 逆时针；隐含氢
+       记 "H"）。只存 @ 的个数没有用——重写 SMILES、换排版之后配体
+       顺序变了，同一个 @ 就是相反构型；顺序和方向一起存，任何新
+       顺序都能按置换奇偶算回正确方向，画图时再定楔形还是虚线。
+       反应真正换掉手性中心配体时（SN2 换离去基团）旧顺序对不上
+       新配体，程序宁可不标，也不把旧构型冒充新构型。 */
+    function chiralDirForOrder(chiral, order) {
+      if (!chiral || !order || chiral.order.length !== 4 || order.length !== 4) return 0;
+      var pos = {};
+      chiral.order.forEach(function (r, i) { pos[String(r)] = i; });
+      var seq = order.map(function (r) { return pos[String(r)]; });
+      if (seq.some(function (x) { return x == null; }) ||
+          seq.filter(function (x, i) { return seq.indexOf(x) === i; }).length !== 4) return 0;
+      var inversions = 0;
+      for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) {
+        if (seq[i] > seq[j]) inversions++;
+      }
+      return chiral.dir * (inversions % 2 ? -1 : 1);
+    }
+
     /* --- SMILES 解析（有机子集 + 方括号 + 环 + 分支 + 芳香小写 + 常见金属） --- */
     function parseSMILES(src) {
       var s = String(src || "").trim();
       if (!s) throw new Error("SMILES 是空的");
       var atoms = [], bonds = [], stack = [], rings = {};
+      /* 每个原子配体在 SMILES 里出现的顺序（手性用）：环键按环编号
+         写下的位置算，先记占位、闭环时再填对端 */
+      var ligandOrder = [], chiralDir = {};
       var cur = -1, pending = null, i = 0;
       function addAtom(elName, charge, ar, h, map) {
         atoms.push({ el: elName, x: 0, y: 0, charge: charge || 0, ar: !!ar, h: h == null ? null : h,
           map: map == null ? null : map });
         var idx = atoms.length - 1;
+        ligandOrder[idx] = [];
         if (cur >= 0) {
           var o = pending != null ? pending : (atoms[cur].ar && ar ? 1.5 : 1);
           bonds.push({ a: cur, b: idx, order: o });
+          ligandOrder[cur].push(idx);
+          ligandOrder[idx].push(cur);
         }
         pending = null; cur = idx;
         return idx;
@@ -3364,15 +3401,25 @@
           if (rings[ringKey] != null) {
             var other = rings[ringKey];
             var o2 = pending != null ? pending : (other.order != null ? other.order : (atoms[cur].ar && atoms[other.idx].ar ? 1.5 : 1));
-            if (other.idx !== cur) bonds.push({ a: other.idx, b: cur, order: o2 });
+            if (other.idx !== cur) {
+              bonds.push({ a: other.idx, b: cur, order: o2 });
+              other.slot.ref = cur;
+              ligandOrder[cur].push(other.idx);
+            }
             delete rings[ringKey];
-          } else rings[ringKey] = { idx: cur, order: pending };
+          } else {
+            var slot = { ref: null };
+            ligandOrder[cur].push(slot);
+            rings[ringKey] = { idx: cur, order: pending, slot: slot };
+          }
           pending = null; i += ringKey.length; continue;
         }
         if (ch === "[") {
           var end = s.indexOf("]", i);
           if (end < 0) throw new Error("方括号没有闭合");
-          var inside = s.slice(i + 1, end).replace(/^\d+/, "").replace(/@@?/g, "");
+          var bracket = s.slice(i + 1, end).replace(/^\d+/, "");
+          var at = bracket.match(/@@?/);
+          var inside = bracket.replace(/@@?/g, "");
           var m = inside.match(/^([A-Z][a-z]?|[a-z])(.*)$/);
           if (!m) throw new Error("看不懂 [" + inside + "]");
           var raw = m[1], rest = m[2] || "";
@@ -3395,6 +3442,12 @@
           if (radical && !hm) h = 0;
           var added = addAtom(name, charge, ar2, h, mm ? +mm[1] : null);
           if (radical) atoms[added].radical = true;
+          if (at) {
+            chiralDir[added] = at[0] === "@@" ? 1 : -1;
+            /* [C@@H] 的氢就是方括号这个位置的配体（在前一个原子之后、
+               分支和环编号之前），顺序错一格构型就反了 */
+            if (h === 1) ligandOrder[added].push("H");
+          }
           i = end + 1; continue;
         }
         var two = s.substr(i, 2);
@@ -3409,6 +3462,22 @@
       if (stack.length) throw new Error("括号没有闭合");
       if (pending != null) throw new Error("末尾的键后面没有原子");
       var struct = { atoms: atoms, bonds: bonds };
+      Object.keys(chiralDir).forEach(function (key) {
+        var idx = +key;
+        var order = (ligandOrder[idx] || []).map(function (r) {
+          return r && typeof r === "object" ? r.ref : r;
+        }).filter(function (r) { return r != null; });
+        /* 没写氢却只有三个重原子配体时，隐含氢补在最后；配体数
+           不是四、或有双键的 @ 是识别噪声，不当手性中心 */
+        if (order.length === 3 && order.indexOf("H") < 0 && implicitH(struct, idx) === 1) {
+          order.push("H");
+        }
+        var single = bonds.filter(function (b) { return b.a === idx || b.b === idx; })
+          .every(function (b) { return b.order === 1; });
+        if (order.length === 4 && single) {
+          atoms[idx].chiral = { dir: chiralDir[idx], order: order };
+        }
+      });
       layoutStruct(struct);
       return struct;
     }
@@ -3457,14 +3526,16 @@
         adj[b.b].push({ to: b.a, order: b.order, bi: bi });
       });
       function bondSym(o) { return o >= 3 ? "#" : o >= 2 ? "=" : ""; }
-      function token(i) {
+      function token(i, dir) {
         var a = s.atoms[i];
         var organic = ["C", "N", "O", "P", "S", "F", "Cl", "Br", "I", "B"].indexOf(a.el) >= 0;
-        if (!a.charge && a.h == null && a.map == null && !a.radical && organic) {
+        if (!dir && !a.charge && a.h == null && a.map == null && !a.radical && organic) {
           return a.ar ? a.el.toLowerCase() : a.el;
         }
         var out = "[" + (a.ar ? a.el.toLowerCase() : a.el);
-        if (a.h) out += "H" + (a.h > 1 ? a.h : "");
+        if (dir) out += dir > 0 ? "@@" : "@";
+        var h = a.h == null && dir ? implicitH(s, i) : a.h;
+        if (h) out += "H" + (h > 1 ? h : "");
         if (a.charge) out += (a.charge > 0 ? "+" : "-") + (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : "");
         if (a.radical) out += "•";
         /* 映射号保留下来：程序清理旁观离子、重写 SMILES 时弯箭头还找得到原子 */
@@ -3487,22 +3558,38 @@
         var ringDigit = {}, ringOf = {}, next = 1;
         s.bonds.forEach(function (b, bi) {
           if (treeEdges[bi] || order.indexOf(b.a) < 0) return;
-          if (next > 9) return;
-          ringDigit[bi] = next++;
+          if (next > 99) return;
+          ringDigit[bi] = next < 10 ? String(next) : "%" + next;
+          next++;
           (ringOf[b.a] = ringOf[b.a] || []).push({ bi: bi, order: b.order });
           (ringOf[b.b] = ringOf[b.b] || []).push({ bi: bi, order: b.order });
         });
-        function emit(u) {
-          var out = token(u);
-          (ringOf[u] || []).forEach(function (r) { out += bondSym(r.order) + ringDigit[r.bi]; });
+        function emit(u, parent) {
           var kids = children[u] || [];
+          /* 这次书写里配体的顺序：前一个原子、方括号里的氢、环编号、
+             分支和主链。手性方向按这个顺序重算，重写不翻构型；配体
+             已被反应换掉或键变双键时 chiralDirForOrder 对不上，自动
+             不标 @。 */
+          var written = [];
+          if (parent != null) written.push(parent);
+          if (s.atoms[u].chiral && s.atoms[u].chiral.order.indexOf("H") >= 0 &&
+              implicitH(s, u) === 1) written.push("H");
+          (ringOf[u] || []).forEach(function (r) {
+            var b = s.bonds[r.bi];
+            written.push(b.a === u ? b.b : b.a);
+          });
+          kids.forEach(function (e) { written.push(e.to); });
+          var dir = adj[u].every(function (e) { return e.order === 1; })
+            ? chiralDirForOrder(s.atoms[u].chiral, written) : 0;
+          var out = token(u, dir);
+          (ringOf[u] || []).forEach(function (r) { out += bondSym(r.order) + ringDigit[r.bi]; });
           kids.forEach(function (e, k) {
-            var piece = bondSym(e.order) + emit(e.to);
+            var piece = bondSym(e.order) + emit(e.to, u);
             out += k === kids.length - 1 ? piece : "(" + piece + ")";
           });
           return out;
         }
-        parts.push(emit(root));
+        parts.push(emit(root, null));
       });
       return parts.join(".");
     }
@@ -4409,6 +4496,9 @@
        同一个 SMILES 每次画得一样。 */
     function layoutDepiction(st) {
       var BL = 48;
+      /* 显式氢的键不能短：水合氢画成 OH2 加一个 H，两端都是文字
+         标签，34 的键被标签裁剪吃光、看起来像少了一根键 */
+      var HL = 51;
       var adj = st.atoms.map(function () { return []; });
       st.bonds.forEach(function (b, bi) {
         adj[b.a].push({ to: b.b, order: b.order, bi: bi });
@@ -4445,7 +4535,7 @@
       }
       function placeNeighbor(p, a) {
         if (P[a]) return;
-        var len = (st.atoms[p].el === "H" || st.atoms[a].el === "H") ? 34 : BL;
+        var len = (st.atoms[p].el === "H" || st.atoms[a].el === "H") ? HL : BL;
         var existing = adj[p].filter(function (e) { return P[e.to]; });
         var best = null;
         for (var k = 0; k < 72; k++) {
@@ -4568,14 +4658,14 @@
       st.bonds.forEach(function (b) { bonded[Math.min(b.a, b.b) + "-" + Math.max(b.a, b.b)] = 1; });
       var cons = [];
       st.bonds.forEach(function (b) {
-        cons.push([b.a, b.b, (st.atoms[b.a].el === "H" || st.atoms[b.b].el === "H") ? 34 : BL, 0.5]);
+        cons.push([b.a, b.b, (st.atoms[b.a].el === "H" || st.atoms[b.b].el === "H") ? HL : BL, 0.5]);
       });
       st.atoms.forEach(function (_, c) {
         var ns = adj[c];
         for (var i = 0; i < ns.length; i++) for (var j = i + 1; j < ns.length; j++) {
           var a = ns[i].to, b = ns[j].to;
           if (bonded[Math.min(a, b) + "-" + Math.max(a, b)]) continue;
-          var l1 = st.atoms[a].el === "H" ? 34 : BL, l2 = st.atoms[b].el === "H" ? 34 : BL;
+          var l1 = st.atoms[a].el === "H" ? HL : BL, l2 = st.atoms[b].el === "H" ? HL : BL;
           var cos = Math.cos(idealAngle(c, a, b) * Math.PI / 180);
           cons.push([a, b, Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * cos), 0.13]);
         }
@@ -4669,7 +4759,7 @@
     function labelSVGText(x, y, text, charge) {
       var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="#141414" font-size="19" ' +
         'font-weight="650" text-anchor="middle" dominant-baseline="central" ' +
-        'style="paint-order:stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">';
+        'style="paint-order:stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">';
       var shift = 0;
       String(text).split("").forEach(function (ch) {
         var target = /\d/.test(ch) ? 4 : 0;
@@ -4871,6 +4961,66 @@
         }
       });
     }
+    /* 手性中心画楔形/虚线：挑一根单键标出来（优先羟基这类杂原子
+       取代基，糖和羟基酸照课本样子读），方向不是猜的——把标出的
+       配体放纸面前、隐含氢放纸面后算一次四面体朝向，和 SMILES 存
+       下的构型对上就楔形、反了就虚线。屏幕 y 向下，算朝向时先翻
+       回数学坐标，不然每个中心都画反。 */
+    function stereoBondsOf(sp) {
+      var out = {};
+      sp.st.atoms.forEach(function (a, i) {
+        if (!a.chiral) return;
+        var bonds = sp.st.bonds.map(function (b, bi) { return { b: b, bi: bi }; })
+          .filter(function (x) { return x.b.a === i || x.b.b === i; });
+        if (!bonds.every(function (x) { return sp.orders[x.bi] === 1 && !sp.dashed[x.bi]; })) return;
+        var nbrs = bonds.map(function (x) {
+          return { idx: x.b.a === i ? x.b.b : x.b.a, bi: x.bi };
+        });
+        /* 排版前补出的显式氢顶替隐含氢的位置 */
+        var explicitH = nbrs.filter(function (n) { return sp.st.atoms[n.idx].el === "H"; })[0];
+        var order = a.chiral.order.map(function (r) {
+          return r === "H" && explicitH ? explicitH.idx : r;
+        });
+        var ligands = nbrs.map(function (n) { return n.idx; });
+        if (order.indexOf("H") >= 0) ligands.push("H");
+        if (!chiralDirForOrder({ dir: a.chiral.dir, order: order }, ligands) &&
+            order.length === 4) {
+          /* 配体集合对不上（反应换过配体）就不标 */
+          if (ligands.length !== 4 || ligands.some(function (r) { return order.indexOf(r) < 0; })) return;
+        }
+        if (order.length !== 4 || ligands.length !== 4) return;
+        function rank(n) {
+          var x = sp.st.atoms[n.idx];
+          var inRing = sp.rings.some(function (r) { return r.indexOf(i) >= 0 && r.indexOf(n.idx) >= 0; });
+          return (x.el === "H" ? 30 : x.el !== "C" ? 90 : 45) - (inRing ? 25 : 0) -
+            (out[n.bi] ? 200 : 0);
+        }
+        var cands = nbrs.slice().sort(function (x, y) { return rank(y) - rank(x); });
+        for (var c = 0; c < cands.length; c++) {
+          var marked = cands[c];
+          if (out[marked.bi]) continue;
+          function point(ref, sgn) {
+            if (ref === "H") return [0, 0, -sgn * 48];
+            return [sp.P[ref].x - sp.P[i].x, -(sp.P[ref].y - sp.P[i].y),
+              ref === marked.idx ? sgn * 48 : 0];
+          }
+          function volume(sgn) {
+            var q = order.map(function (r) { return point(r, sgn); });
+            var u = q[1].map(function (v, k) { return v - q[0][k]; });
+            var v = q[2].map(function (v2, k) { return v2 - q[0][k]; });
+            var w = q[3].map(function (v3, k) { return v3 - q[0][k]; });
+            return u[0] * (v[1] * w[2] - v[2] * w[1]) -
+              u[1] * (v[0] * w[2] - v[2] * w[0]) +
+              u[2] * (v[0] * w[1] - v[1] * w[0]);
+          }
+          var vol = volume(1);
+          if (Math.abs(vol) < 1) continue;
+          out[marked.bi] = { from: i, wedge: (vol > 0 ? 1 : -1) === a.chiral.dir };
+          break;
+        }
+      });
+      return out;
+    }
     function prepareSpecies(raw, opts) {
       opts = opts || {};
       if (typeof raw === "string") raw = { smiles: raw };
@@ -4903,6 +5053,7 @@
           if ((b.a === idx[0] && b.b === idx[1]) || (b.a === idx[1] && b.b === idx[0])) sp.dashed[bi] = 1;
         });
       });
+      sp.stereo = stereoBondsOf(sp);
       var xs = sp.P.map(function (p) { return p.x; }), ys = sp.P.map(function (p) { return p.y; });
       sp.minX = Math.min.apply(null, xs); sp.minY = Math.min.apply(null, ys);
       sp.w = Math.max(66, Math.max.apply(null, xs) - sp.minX + 56);
@@ -4919,9 +5070,19 @@
       var dx = ox + (sp.w - (Math.max.apply(null, sp.P.map(function (p) { return p.x; })) - sp.minX)) / 2 - sp.minX;
       var dy = oy + (sp.h - (Math.max.apply(null, sp.P.map(function (p) { return p.y; })) - sp.minY)) / 2 - sp.minY;
       sp.global = sp.P.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
-      function trim(i) {
+      /* 标签是横着的矩形，裁剪要看键的方向：竖键只让出字高、横键
+         让出字宽。旧版一律按字数裁 11/16/20，水合氢 OH2–H 两端裁
+         掉 31、键只剩 3，图上就像少了一根键。 */
+      function trim(i, vx, vy) {
         var t = sp.labels[i];
-        return t ? (t.length <= 1 ? 11 : t.length === 2 ? 16 : 20) : 0;
+        if (!t) return 0;
+        var w = String(t).split("").reduce(function (sum, ch) {
+          return sum + (/\d/.test(ch) ? 8 : 13);
+        }, sp.st.atoms[i].charge ? 9 : 0);
+        var halfW = w / 2 + 3, halfH = 11.5;
+        var tx = Math.abs(vx) > 0.01 ? halfW / Math.abs(vx) : Infinity;
+        var ty = Math.abs(vy) > 0.01 ? halfH / Math.abs(vy) : Infinity;
+        return Math.min(tx, ty);
       }
       function line(x1, y1, x2, y2, w, dash) {
         return '<line x1="' + mechNum(x1) + '" y1="' + mechNum(y1) + '" x2="' + mechNum(x2) +
@@ -4945,25 +5106,52 @@
         var p = sp.global[b.a], q = sp.global[b.b];
         var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
         vx /= len; vy /= len;
-        var x1 = p.x + vx * trim(b.a), y1 = p.y + vy * trim(b.a);
-        var x2 = q.x - vx * trim(b.b), y2 = q.y - vy * trim(b.b);
+        var t1 = trim(b.a, vx, vy), t2 = trim(b.b, vx, vy);
+        /* 再兜一层：每根键至少露出 17，标签宁可贴近一点也不能把
+           键吃没 */
+        if (t1 + t2 > len - 17 && t1 + t2 > 0) {
+          var shrink = Math.max(0, len - 17) / (t1 + t2);
+          t1 *= shrink; t2 *= shrink;
+        }
+        var x1 = p.x + vx * t1, y1 = p.y + vy * t1;
+        var x2 = q.x - vx * t2, y2 = q.y - vy * t2;
         var px = -vy, py = vx, order = sp.orders[bi], dash = !!sp.dashed[bi];
+        var stereo = !dash && order <= 1 && sp.stereo && sp.stereo[bi];
+        if (stereo) {
+          /* 楔形窄头在手性中心、宽头在取代基；虚线是渐宽的短横线 */
+          var flip = stereo.from !== b.a;
+          var ax = flip ? x2 : x1, ay = flip ? y2 : y1;
+          var bx = flip ? x1 : x2, by = flip ? y1 : y2;
+          if (stereo.wedge) {
+            out += '<path d="M' + mechNum(ax) + " " + mechNum(ay) +
+              " L" + mechNum(bx + px * 6.5) + " " + mechNum(by + py * 6.5) +
+              " L" + mechNum(bx - px * 6.5) + " " + mechNum(by - py * 6.5) +
+              ' Z" fill="#141414"/>';
+          } else {
+            for (var hk = 1; hk <= 6; hk++) {
+              var f = hk / 6.5, half = 1.2 + f * 5.6;
+              var cx2 = ax + (bx - ax) * f, cy2 = ay + (by - ay) * f;
+              out += line(cx2 - px * half, cy2 - py * half, cx2 + px * half, cy2 + py * half, 2.2, false);
+            }
+          }
+          return;
+        }
         var ring = sp.rings.filter(function (r) {
           return r.indexOf(b.a) >= 0 && r.indexOf(b.b) >= 0;
         })[0];
-        if (dash || order <= 1) { out += line(x1, y1, x2, y2, 2.4, dash); return; }
+        if (dash || order <= 1) { out += line(x1, y1, x2, y2, 2.7, dash); return; }
         if (order === 2 && ring) {
-          out += line(x1, y1, x2, y2, 2.4, false);
+          out += line(x1, y1, x2, y2, 2.7, false);
           var cx = 0, cy = 0;
           ring.forEach(function (i) { cx += sp.global[i].x; cy += sp.global[i].y; });
           cx /= ring.length; cy /= ring.length;
           var s = ((cx - (x1 + x2) / 2) * px + (cy - (y1 + y2) / 2) * py) >= 0 ? 1 : -1;
           out += line(x1 + (x2 - x1) * 0.16 + px * 7.5 * s, y1 + (y2 - y1) * 0.16 + py * 7.5 * s,
-            x1 + (x2 - x1) * 0.84 + px * 7.5 * s, y1 + (y2 - y1) * 0.84 + py * 7.5 * s, 2.4, false);
+            x1 + (x2 - x1) * 0.84 + px * 7.5 * s, y1 + (y2 - y1) * 0.84 + py * 7.5 * s, 2.7, false);
           return;
         }
-        (order >= 3 ? [-6.5, 0, 6.5] : [-4.2, 4.2]).forEach(function (o) {
-          out += line(x1 + px * o, y1 + py * o, x2 + px * o, y2 + py * o, 2.4, false);
+        (order >= 3 ? [-7, 0, 7] : [-4.9, 4.9]).forEach(function (o) {
+          out += line(x1 + px * o, y1 + py * o, x2 + px * o, y2 + py * o, 2.7, false);
         });
       });
       sp.st.atoms.forEach(function (a, i) {
@@ -7000,6 +7188,43 @@
     混进的两分子三氟乙酸噪声、盐的反离子、水合水都这样去掉），
     R 换甲基，碱金属反离子去掉。解析不了就返回空串，调用方保留原文
     让用户在核对卡里改。 */
+    /* DECIMER 偶尔把中性氧认成 [O+]（葡萄糖醛酸内酯的环氧就是：
+    两根单键、没有氢还带正电）。氧带 ±1 电荷时键级加氢必须是 1
+    （烷氧负离子）或 3（水合氢、质子化羰基、酰基正离子 C#O+），
+    恰好 2 的电荷在化学上不存在，只可能是识别噪声——不清掉，给定
+    产物总电荷就差 1，程序把每种候选位点试遍也对不上、永远挂
+    「分步计划仍有不确定处」。只摘掉这一格电荷，骨架、键级和
+    @/@@ 立体化学一字不动；真的氧正离子和氧负离子不受影响。 */
+    function repairImpossibleOxygenCharges(smiles) {
+    var st;
+    try { st = parseSMILES(smiles);} catch (e) { return smiles;}
+    var bad = {};
+    st.atoms.forEach(function (a, i) {
+    if (a.el === "O" && Math.abs(a.charge) === 1 &&
+    bondSum(st, i) + implicitH(st, i) === 2) bad[i] = 1;
+    });
+    if (!Object.keys(bad).length) return smiles;
+    /* 按原子在串里出现的顺序找 token，只改认错的那几格 */
+    var out = "", idx = 0, i = 0;
+    while (i < smiles.length) {
+    if (smiles[i] === "[") {
+    var end = smiles.indexOf("]", i);
+    if (end < 0) return smiles;
+    var token = smiles.slice(i, end + 1);
+    if (bad[idx]) {
+    token = token.replace(/([+-])\d?/, "");
+    if (token === "[O]") token = "O";
+    }
+    out += token; idx++; i = end + 1; continue;
+    }
+    var two = smiles.substr(i, 2);
+    if (/^[A-Z][a-z]$/.test(two) && KNOWN[two]) { out += two; idx++; i += 2; continue;}
+    if ((/[A-Z]/.test(smiles[i]) && KNOWN[smiles[i]]) ||
+    "cnosp".indexOf(smiles[i]) >= 0) idx++;
+    out += smiles[i]; i++;
+    }
+    return idx === st.atoms.length? out: smiles;
+    }
     function cleanedDecimerSmiles(raw) {
     var s = normalizeSmilesFragment(raw);
     if (!s) return "";
@@ -7013,7 +7238,8 @@
     if (!best || score > best.score) best = { smiles: frag, score: score};
     });
     if (!best) return "";
-    return stripCounterionSmiles(best.smiles) || best.smiles;
+    var repaired = repairImpossibleOxygenCharges(best.smiles);
+    return stripCounterionSmiles(repaired) || repaired;
     }
     /* 服务端 RDKit 清洗后的字段优先，原始 DECIMER 串只作兜底 */
     function decimerItemSmiles(item) {
@@ -7042,7 +7268,10 @@
     label: label || id,
     atoms: st.atoms.map(function (a, i) {
     return { id: id + "." + i, el: a.el, charge: a.charge || 0, ar: !!a.ar,
-    h: a.el === "H"? 0: implicitH(st, i), radical:!!a.radical};
+    h: a.el === "H"? 0: implicitH(st, i), radical:!!a.radical,
+    chiral: a.chiral? { dir: a.chiral.dir, order: a.chiral.order.map(function (r) {
+    return r === "H"? "H": id + "." + r;
+    })}: null};
     }),
     bonds: st.bonds.map(function (b, bi) {
     return { a: id + "." + b.a, b: id + "." + b.b, order: orders[bi]};
@@ -7063,7 +7292,8 @@
     function graphToStruct(g, keepH, maps) {
     keepH = keepH || {}; maps = maps || {};
     var atoms = g.atoms.map(function (a) {
-    return { id: a.id, el: a.el, charge: a.charge, h: a.h, radical: a.radical};
+    return { id: a.id, el: a.el, charge: a.charge, h: a.h, radical: a.radical,
+    chiral: a.chiral || null};
     });
     var bonds = g.bonds.filter(function (b) { return b.order > 0;})
     .map(function (b) { return { a: b.a, b: b.b, order: b.order};});
@@ -7080,10 +7310,31 @@
     });
     var index = {};
     atoms.forEach(function (a, i) { index[a.id] = i;});
+    /* 手性顺序换回下标：被折回的显式氢变回 "H"，箭头点名留下的
+    显式氢则指到那个真原子。给定结构比对不看手性（DECIMER 两串
+    的 @ 经常互相矛盾），但画图时起始物的构型要原样留下来。 */
+    function chiralOf(a) {
+    if (!a.chiral) return null;
+    var explicitH = bonds.filter(function (b) { return b.a === a.id || b.b === a.id;})
+    .map(function (b) { return b.a === a.id? b.b: b.a;})
+    .filter(function (id) {
+    var x = atoms[index[id]];
+    return x && x.el === "H";
+    })[0];
+    var order = a.chiral.order.map(function (r) {
+    if (r === "H") return explicitH!= null? index[explicitH]: "H";
+    if (index[r]!= null) return index[r];
+    var gone = g.atoms.filter(function (x) { return x.id === r;})[0];
+    return gone && gone.el === "H"? "H": null;
+    });
+    return order.some(function (r) { return r == null;})? null:
+    { dir: a.chiral.dir, order: order};
+    }
     return {
     atoms: atoms.map(function (a) {
     return { el: a.el, x: 0, y: 0, charge: a.charge, ar: false, h: a.h,
-    map: maps[a.id] == null? null: maps[a.id], radical:!!a.radical};
+    map: maps[a.id] == null? null: maps[a.id], radical:!!a.radical,
+    chiral: chiralOf(a)};
     }),
     bonds: bonds.filter(function (b) { return index[b.a]!= null && index[b.b]!= null;})
     .map(function (b) { return { a: index[b.a], b: index[b.b], order: b.order};})
@@ -7266,7 +7517,18 @@
     ["PBR3", "三溴化磷", "BrP(Br)Br"], ["ACETYL_CL", "乙酰氯", "CC(=O)Cl"],
     ["BENZOYL_CL", "苯甲酰氯", "O=C(Cl)c1ccccc1"],
     ["ANHYDRIDE", "乙酸酐", "CC(=O)OC(C)=O"], ["CO2", "二氧化碳", "O=C=O"],
-    ["PYRIDINE", "吡啶", "c1ccncc1"], ["ET3N", "三乙胺", "CCN(CC)CC"]
+    ["PYRIDINE", "吡啶", "c1ccncc1"], ["ET3N", "三乙胺", "CCN(CC)CC"],
+    ["O3", "臭氧", "[O-][O+]=O"], ["BH3", "硼烷", "B"],
+    ["NA", "金属钠", "[Na]"], ["LI", "金属锂", "[Li]"], ["MG", "金属镁", "[Mg]"],
+    ["ZN", "金属锌", "[Zn]"], ["LDA", "二异丙基氨基负离子", "CC(C)[N-]C(C)C"],
+    ["TSCL", "对甲苯磺酰氯", "Cc1ccc(S(=O)(=O)Cl)cc1"],
+    ["TMSCL", "三甲基氯硅烷", "C[Si](C)(C)Cl"], ["NBS", "N-溴代丁二酰亚胺", "O=C1CCC(=O)N1Br"],
+    ["H2O2", "过氧化氢", "OO"], ["HCN", "氰化氢", "C#N"],
+    ["AZIDE", "叠氮负离子", "[N-]=[N+]=[N-]"],
+    ["PPH3", "三苯基膦", "c1ccccc1P(c1ccccc1)c1ccccc1"],
+    ["MCPBA", "过氧酸（以过氧乙酸代替）", "CC(=O)OO"], ["I2", "碘", "II"],
+    ["NAOCL", "次氯酸根", "[O-]Cl"], ["DMSO", "二甲基亚砜", "C[S](=O)C"],
+    ["PD", "钯催化剂（简化）", "[Pd]"], ["NI", "镍催化剂（简化）", "[Ni]"]
     ];
     /* 锁定上下文：清洗后能解析的 DECIMER 结构（编号和核对卡一致）+
     程序试剂表。解析不了的行记进 rejected 交调用方拦下让用户改对或
@@ -7353,6 +7615,7 @@
     } else if (a.el === "O" && sum >= 3 && a.charge <= 0) {
     issues.push(a.id + "（O）成三根键却不带正电，少了一支断键或降键箭头");
     } else if (isHalogenEl(a.el) && a.el!== "F" && sum > 1 &&
+    !(a.charge > 0 && sum <= 2) &&
     !g.bonds.some(function (b) {
     var other = b.a === a.id? b.b: b.b === a.id? b.a: null;
     var o = other && graphAtom(g, other);
@@ -7390,6 +7653,17 @@
     return true;
     }
     var source = arrow.lone || arrow.fromAtom;
+    if (arrow.noBond && source && arrow.toAtom) {
+    /* 单电子转移和自由基偶联的第二支半箭头不改键：SET 是电子
+    整个搬家（起点 +1、终点 -1），偶联的键已由第一支半箭头形成，
+    第二支只把另一个自由基的单电子送进这根键 */
+    var from = atom(source), to = atom(arrow.toAtom);
+    if (arrow.noBond === "transfer") {
+    if (from) { from.charge += 1; from.radical = false;}
+    if (to) { to.charge -= 1; if (arrow.destRadical) to.radical = true;}
+    } else if (from) from.radical = false;
+    return;
+    }
     if (source &&!arrow.fromBond) {
     var src = atom(source);
     if (src &&!half && (src.charge > 0 || (src.el === "H" && src.charge >= 0))) {
@@ -7408,6 +7682,7 @@
     }
     if (!arrow.fromBond) return;
     var x = arrow.fromBond[0], y = arrow.fromBond[1];
+    if (arrow.neutral) { changeBond(x, y, -1); return;}
     if (!arrow.toBond && arrow.toAtom &&
     arrow.toAtom.id!== x.id && arrow.toAtom.id!== y.id &&!half) {
     issues.push("键 " + x.id + "-" + y.id + " 的电子对指向外部原子 " + arrow.toAtom.id +
@@ -7504,7 +7779,9 @@
     function graphHydrogenId(g, a) {
       var ex = graphNbrs(g, a.id).filter(function (e) { return e.atom.el === "H"; })[0];
       if (ex) return ex.atom.id;
-      return a.h > 0 ? a.id + "H" : null;
+      /* 编号带上还剩几个隐含氢：水先交出一个氢、剩下的氢再被夺
+         时，旧版两个氢同号，箭头指到已经转走的那个氢上、整步作废 */
+      return a.h > 0 ? a.id + "H" + a.h : null;
     }
     function graphProtonCount(g, a) {
       return a.h + graphNbrs(g, a.id).filter(function (e) { return e.atom.el === "H"; }).length;
@@ -7583,6 +7860,39 @@
        这类话说死了就是哪一类），认不出才用 AI 填的 step_type */
     function inferLockedStepType(text) {
       var t = String(text || "");
+      /* 专名基元步先认，免得被下面的通用词（塌陷、关环、进攻羰基、
+         恢复芳香性）抢走 */
+      if (/SNAr|Meisenheimer|芳香亲核/i.test(t)) {
+        return /消除|离去|恢复|挤走/.test(t) ? "snar_elimination" : "snar_addition";
+      }
+      if (/Michael|共轭加成|1\s*,\s*4\s*[-–—]?\s*加成|进攻\s*β|β\s*碳/i.test(t)) return "conjugate_addition";
+      if (/E1cb/i.test(t)) return "e1cb_elimination";
+      if (/脱羧|decarboxyl/i.test(t)) return "decarboxylation";
+      if (/卤鎓|溴鎓|氯鎓|halonium|bromonium/i.test(t)) return "halonium_formation";
+      if (/氧磷杂|Wittig[^。]{0,10}(?:塌陷|消除|成烯)/i.test(t)) return "wittig_collapse";
+      if (/Cope|\[3\s*,\s*3\]|Claisen\s*重排|克莱森重排|σ\s*键迁移|sigmatropic/i.test(t)) return "sigmatropic_33";
+      if (/电环化|electrocycl/i.test(t)) return "electrocyclization";
+      if (/逆\s*(?:Diels|狄尔斯|环加成)|retro[- ]?Diels|cycloreversion/i.test(t)) return "cycloreversion";
+      if (/\[2\s*\+\s*2\]/.test(t)) return "cycloaddition_22";
+      if (/螯变|cheletropic|挤出\s*SO2|SO2\s*挤出/i.test(t)) return "cheletropic_extrusion";
+      if (/1\s*,\s*3\s*[-–—]?\s*偶极|点击化学|叠氮[^。]{0,10}(?:炔|环加成)|dipolar/i.test(t)) return "dipolar_cycloaddition";
+      if (/自由基[^。]{0,6}(?:偶联|终止)|链终止|radical\s*coupling/i.test(t)) return "radical_coupling";
+      if (/β\s*[-–—]?\s*断裂|beta[- ]?scission/i.test(t)) return "radical_beta_scission";
+      if (/单电子转移|single[- ]electron|(?:^|[^A-Za-z])SET(?![A-Za-z])|Birch|羰基自由基负离子/i.test(t)) return "single_electron_transfer";
+      if (/氧化加成|oxidative\s*addition/i.test(t)) return "oxidative_addition";
+      if (/还原消除|reductive\s*elimination/i.test(t)) return "reductive_elimination";
+      if (/转金属化|transmetalation/i.test(t)) return "transmetalation";
+      if (/β\s*[-–—]?\s*氢消除|beta[- ]?hydride/i.test(t)) return "beta_hydride_elimination";
+      if (/配体解离|ligand\s*dissociation/i.test(t)) return "ligand_dissociation";
+      if (/硼氢化|hydroboration/i.test(t)) return "hydroboration";
+      if (/臭氧|ozonolysis/i.test(t)) return "ozonolysis_addition";
+      if (/卡宾|α\s*[-–—]?\s*消除|carbene/i.test(t)) return "alpha_elimination";
+      if (/氢负离子转移|Cannizzaro|卡尼扎罗|Meerwein|hydride\s*transfer/i.test(t)) return "hydride_transfer";
+      if (/格氏|Grignard|有机锂|有机锌|有机金属[^。]{0,8}(?:进攻|加成)/i.test(t)) return "organometallic_addition";
+      if (/SOCl2|氯化亚砜|PBr3|TsCl|磺酰氯|硅醚|TMS|磷酰基|Appel/i.test(t) &&
+          /进攻|取代|保护|脱保护|活化|形成/.test(t)) return "heteroatom_substitution";
+      if (/重氮[^。]{0,10}(?:N2|氮气|离去|异裂)|异裂|氧鎓离子生成|heterolysis/i.test(t)) return "heterolysis";
+      if (/烯醇化|互变异构|enolization|tautomer/i.test(t) && !/质子化[^。]{0,6}羰基/.test(t)) return "enolization";
       if (isRearomatizationText(t)) return "rearomatization";
       if (/diels|狄尔斯|环加成/i.test(t)) return "diels_alder";
       if (/(?:AlCl3|FeBr3|FeCl3|BF3|路易斯酸|Lewis)[^。]{0,10}(?:活化|配位|电离)|活化[^。]{0,10}(?:酰氯|酰基|溴|氯)|生成[^。]{0,6}(?:酰基正离子|酰基阳离子|亲电体)/i.test(t)) return "lewis_acid_activation";
@@ -7611,7 +7921,18 @@
       electrophilic_addition: 1, lewis_acid_activation: 1, aromatic_attack: 1,
       rearomatization: 1, rearrangement: 1, diels_alder: 1,
       radical_homolysis: 1, radical_abstraction: 1, radical_addition: 1,
-      coordination: 1 };
+      coordination: 1, enolization: 1, conjugate_addition: 1,
+      snar_addition: 1, snar_elimination: 1, e1cb_elimination: 1,
+      decarboxylation: 1, halonium_formation: 1, heterolysis: 1,
+      heteroatom_substitution: 1, hydride_transfer: 1,
+      organometallic_addition: 1, hydroboration: 1, ozonolysis_addition: 1,
+      alpha_elimination: 1, sigmatropic_33: 1, electrocyclization: 1,
+      cycloreversion: 1, cycloaddition_22: 1, wittig_collapse: 1,
+      cheletropic_extrusion: 1, dipolar_cycloaddition: 1,
+      radical_coupling: 1, radical_beta_scission: 1,
+      single_electron_transfer: 1, oxidative_addition: 1,
+      reductive_elimination: 1, ligand_dissociation: 1,
+      transmetalation: 1, beta_hydride_elimination: 1 };
     /* 文字里点名了、结构表里却没画的常用试剂（AI 漏填 species 时兜底；
        已经在池里的来历不会重复进池，脱水这类话也不误认成加了水） */
     function lockedReagentsFromText(text) {
@@ -7627,7 +7948,11 @@
        [/H2O|水进攻|水捕获|水解|加水/i, "H2O"], [/甲醇|MeOH/i, "MEOH"],
        [/乙醇|EtOH/i, "ETOH"], [/氰根|NaCN|KCN/i, "CYANIDE"],
        [/吡啶/i, "PYRIDINE"], [/三乙胺|Et3N/i, "ET3N"],
-       [/乙酰氯/i, "ACETYL_CL"], [/苯甲酰氯/i, "BENZOYL_CL"]]
+       [/乙酰氯/i, "ACETYL_CL"], [/苯甲酰氯/i, "BENZOYL_CL"],
+       [/臭氧|O3/i, "O3"], [/硼烷|BH3|硼氢化/i, "BH3"],
+       [/金属钠|钠金属/i, "NA"], [/LDA|二异丙基氨基锂/i, "LDA"],
+       [/TsCl|对甲苯磺酰氯/i, "TSCL"], [/SOCl2|氯化亚砜/i, "SOCL2"],
+       [/PBr3|三溴化磷/i, "PBR3"], [/NBS/i, "NBS"], [/三苯基膦|PPh3/i, "PPH3"]]
       .forEach(function (pair) { if (pair[0].test(t)) out.push(pair[1]); });
       return out;
     }
@@ -7649,6 +7974,19 @@
       }
       return lockedKnownLabels[identityFingerprint(graphToStruct(g))] || "";
     }
+    /* 模板覆盖按 Hugging Face 机理数据集的基元步分类补齐：
+       TejasviTyagi/OrganicChemistryReactions（MIT，11 类 31 子类：
+       质子转移、亲核加成/取代、离去基团消除、1,2-迁移、异裂、
+       σ 键迁移、亲电加成/取代、单电子转移、配位、氧化加成、还原
+       消除、环加成、电环化、自由基引发/传递/偶联/消除/重排、基团
+       转移、逆环加成、解离、螯变等），箭头记账方式和 SchwallerGroup
+       的 MechSMILES 集合（mech_uspto_31k、FlowER、臭氧化）一致：
+       孤对进攻、键异裂、键进攻三类箭头，质量和电荷由构造守恒。
+       数据集本身不进页面——这里是照分类手写的确定性模板，每条都
+       在结构池里真执行一遍查价态才算候选，不拿数据集里的例子
+       冒充这道题的答案。本科常见但分类里合并了的（Michael、SNAr、
+       E1cb、脱羧、卤鎓、硼氢化、Wittig、格氏试剂、Cannizzaro、
+       卡宾、转金属化、β-氢消除）单列成模板，共 48 种基元步。 */
     function lockedTemplateArrows(env, type) {
       var pool = env.pool, text = env.text || "", candidates = [];
       function hint(g) {
@@ -7723,7 +8061,7 @@
           if (n.some(function (e) { return ["Al", "B", "Fe"].indexOf(e.atom.el) >= 0; })) {
             return rearom ? 155 : 58;
           }
-          return a.charge < 0 ? (rearom ? 72 : 36) : 0;
+          return a.charge < 0 ? (rearom ? 72 : 48) : 0;
         }
         if (a.el === "H") return a.charge < 0 ? 132 : 0;
         if (a.el === "C") return a.charge < 0 ? 120 : 0;
@@ -7748,7 +8086,7 @@
       function acidScore(g, a) {
         if (!graphHydrogenId(g, a) || a.charge < 0) return 0;
         var n = graphNbrs(g, a.id);
-        if (a.charge > 0) return a.el === "C" ? 0 : 138;
+        if (a.charge > 0) return a.el === "C" ? 0 : 185;
         if (isHalogenEl(a.el)) return 132;
         if (a.el === "O") {
           if (n.some(function (e) { return isCarbonyl(g, e.atom) || e.atom.el === "S" || e.atom.el === "P"; })) return 126;
@@ -7763,7 +8101,22 @@
         if (a.el === "S") return 102;
         if (a.el === "C") {
           if (n.some(function (e) { return e.order >= 3; })) return 92;
-          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 74;
+          /* sp2 碳自己的氢不酸（醛基氢尤其不许夺），酸的是它旁边的 */
+          if (n.some(function (e) { return e.order >= 2; })) return 14;
+          /* 磷叶立德、硫叶立德、铵旁的碳，硝基/砜/腈旁的碳，氢都酸 */
+          if (n.some(function (e) { return e.atom.charge > 0; })) return 96;
+          var carbonyls = n.filter(function (e) { return isCarbonyl(g, e.atom); }).length;
+          if (carbonyls >= 2) return 102;
+          if (carbonyls) return 74;
+          if (n.some(function (e) {
+            return e.atom.el === "S" || e.atom.el === "P" ||
+              (e.atom.el === "C" && graphNbrs(g, e.atom.id).some(function (f) {
+                return f.order >= 3;
+              })) ||
+              (e.atom.el === "N" && graphNbrs(g, e.atom.id).some(function (f) {
+                return f.atom.el === "O";
+              }));
+          })) return 78;
           return 14;
         }
         return 0;
@@ -7789,6 +8142,40 @@
           return e.order <= 1;
         });
       }
+      /* 一个分子里几个羰基时质子化哪个，步骤文字说了算：葡萄糖
+         醛酸同时有醛基和羧基，「羧基羰基氧质子化」就只能质子化
+         羧基那根 C=O。旧版两个羰基氧同分、排在前面的醛基赢，
+         后面整条内酯化都攻错碳。 */
+      function carbonylKind(g, oxy) {
+        var dbl = graphNbrs(g, oxy.id).filter(function (e) {
+          return e.order >= 2 && e.atom.el === "C";
+        })[0];
+        if (!dbl) return null;
+        var c = dbl.atom, n = graphNbrs(g, c.id);
+        var single = n.filter(function (e) { return e.order <= 1; });
+        if (single.some(function (e) { return e.atom.el === "O"; })) return "carboxyl";
+        if (single.some(function (e) { return e.atom.el === "N"; })) return "amide";
+        if (single.some(function (e) { return isHalogenEl(e.atom.el); })) return "acyl";
+        if (graphProtonCount(g, c) > 0) return "aldehyde";
+        return "ketone";
+      }
+      function protonationSiteScore(g, base) {
+        if (base.el !== "O") return 0;
+        var kind = carbonylKind(g, base);
+        if (!kind) return 0;
+        var want = /羧基|羧酸|内酯|酯化|酯的羰基|酯羰基|carboxyl|ester|lactone/i.test(text)
+          ? "carboxyl"
+          : /酰胺|amide/i.test(text) ? "amide"
+          : /酰氯|酰基|acyl/i.test(text) ? "acyl"
+          : /醛|aldehyde/i.test(text) ? "aldehyde"
+          : /酮|ketone/i.test(text) ? "ketone" : null;
+        if (!want) return 0;
+        if (kind === want) return 170;
+        /* 羧基/酯/酰胺/酰氯都是酰基羰基，互相不重罚；醛酮和酰基
+           之间选错就是整条机理攻错碳，重罚到排不进第一名 */
+        var acyl = { carboxyl: 1, amide: 1, acyl: 1 };
+        return acyl[kind] && acyl[want] ? -30 : -170;
+      }
       /* 分子内进攻只认能关出三到七元环的，五六元环最高分 */
       function approachScore(g, fromId, toId) {
         if (!g) return 22;
@@ -7796,19 +8183,72 @@
         if (size < 3 || size > 7) return -999;
         return size === 5 || size === 6 ? 78 : 18;
       }
+      /* 环原子按连接顺序排（周环、逆 Diels–Alder、SNAr 都要知道谁
+         跟谁相邻，环集合本身没有顺序保证） */
+      function ringSequence(g, ring) {
+        if (!ring || ring.length < 3) return null;
+        var seq = [ring[0]], seen = {};
+        seen[ring[0]] = 1;
+        while (seq.length < ring.length) {
+          var next = graphNbrs(g, seq[seq.length - 1]).map(function (e) { return e.atom.id; })
+            .filter(function (id) { return ring.indexOf(id) >= 0 && !seen[id]; })[0];
+          if (!next) return null;
+          seq.push(next); seen[next] = 1;
+        }
+        return graphBond(g, seq[seq.length - 1], seq[0]) ? seq : null;
+      }
+      function bondOrderOf(g, x, y) {
+        var b = graphBond(g, x, y);
+        return b ? b.order : 0;
+      }
+      /* 一条原子链，键级依次对上 pattern（共轭体系、[3,3] 重排、
+         电环化都靠它认，不靠原子编号） */
+      function chainsOf(g, pattern, ok) {
+        var out = [];
+        function walk(chain) {
+          if (chain.length === pattern.length + 1) { out.push(chain.slice()); return; }
+          graphNbrs(g, chain[chain.length - 1]).forEach(function (e) {
+            if (chain.indexOf(e.atom.id) >= 0) return;
+            if (e.order !== pattern[chain.length - 1]) return;
+            if (ok && !ok(e.atom, chain.length)) return;
+            walk(chain.concat(e.atom.id));
+          });
+        }
+        g.atoms.forEach(function (a) {
+          if (!ok || ok(a, 0)) walk([a.id]);
+        });
+        return out;
+      }
+      function radicalCenter(g, a) {
+        if (a.radical) return true;
+        if (a.charge) return false;
+        var sum = a.h + graphNbrs(g, a.id).reduce(function (t, e) { return t + e.order; }, 0);
+        return (a.el === "C" && sum === 3) ||
+          (isHalogenEl(a.el) && !graphNbrs(g, a.id).length) ||
+          (a.el === "O" && sum === 1) || (a.el === "S" && sum === 1) ||
+          (a.el === "N" && sum === 2) ||
+          ((a.el === "Sn" || a.el === "Si") && sum === 3);
+      }
+      function halfFrom(from, to, noBond, destRadical) {
+        return { lone: null, fromAtom: lockedAtomRef(from), fromBond: null,
+          toAtom: lockedAtomRef(to), toBond: null, electrons: 1,
+          noBond: noBond || null, destRadical: !!destRadical };
+      }
       if (type === "proton_transfer" || type === "enolate_formation" ||
-          type === "e1_deprotonation") {
+          type === "enolization" || type === "e1_deprotonation") {
         pool.forEach(function (bg) {
           bg.atoms.forEach(function (base) {
             var bs = baseScore(bg, base, false);
             if (bs < 40) return;
             pool.forEach(function (ag) {
-              if (ag === bg) return;
+              /* 分子内质子转移只开给质子转移本身（见下面四面体中间体
+                 那一段），烯醇化和 E1 去质子还是外加碱 */
+              if (ag === bg && type !== "proton_transfer") return;
               ag.atoms.forEach(function (host) {
                 var h = graphHydrogenId(ag, host);
-                if (!h) return;
+                if (!h || host.id === base.id) return;
                 var score = bs + hint(bg) + hint(ag);
-                if (type === "enolate_formation") {
+                if (type === "enolate_formation" || type === "enolization") {
                   if (host.el !== "C" || !saturatedCarbon(ag, host)) return;
                   var carb = graphNbrs(ag, host.id).filter(function (e) {
                     return isCarbonyl(ag, e.atom);
@@ -7820,8 +8260,10 @@
                   add([loneArrowTo(base.id, h),
                     bondArrowToBond(host.id, h, host.id, carb.atom.id),
                     bondArrowTo(carb.atom.id, oxy.atom.id, oxy.atom.id)],
-                    score + 80,
-                    "碱的孤对夺 α-H，C–H 电子对形成 C=C，C=O 的 π 电子对移到氧上，生成烯醇负离子。");
+                    score + 80 + (oxy.atom.charge > 0 ? 60 : 0),
+                    oxy.atom.charge > 0
+                      ? "碱的孤对夺质子化羰基旁的 α-H，C–H 电子对形成 C=C，C=OH+ 的 π 电子对回到氧上，生成烯醇。"
+                      : "碱的孤对夺 α-H，C–H 电子对形成 C=C，C=O 的 π 电子对移到氧上，生成烯醇负离子。");
                   return;
                 }
                 if (type === "e1_deprotonation") {
@@ -7838,14 +8280,38 @@
                 }
                 var as = acidScore(ag, host);
                 if (as < 50) return;
-                score += as;
+                score += as + protonationSiteScore(bg, base);
+                var intra = ag === bg;
+                if (intra) {
+                  /* 酯化/内酯化的枢纽一步就是分子内质子转移：四面体
+                     中间体里进攻羟基的氧带正电，质子转到原羧基羟基上
+                     把它变成能走的水。旧版同分子一律排除，程序只能让
+                     水先夺走质子、再在酸性条件下掉氢氧根，产物对了
+                     机理是错的。只认带正电杂原子到近处中性杂原子，
+                     同连一个四面体碳的最高分；普通羟基之间不乱转。 */
+                  if (host.charge <= 0 || ["O", "N", "S"].indexOf(host.el) < 0 ||
+                      base.charge || ["O", "N", "S"].indexOf(base.el) < 0 ||
+                      graphBond(ag, base.id, host.id) ||
+                      graphDistance(ag, base.id, host.id) > 4) return;
+                  var shared = graphNbrs(ag, host.id).filter(function (e) {
+                    return e.atom.el === "C" && graphBond(ag, e.atom.id, base.id);
+                  })[0];
+                  /* 不是四面体碳上的两个杂原子、文字也没说分子内，
+                     就不许自己转（SOCl2 的 S=O 会抢醇氧的质子） */
+                  if (!shared && !/分子内/.test(text)) return;
+                  score += shared ? 230 : 30;
+                }
                 if (/N\s*[-–—]\s*H|氮上的氢|吡咯[^。]{0,6}氢/.test(text) && host.el === "N") score += 65;
                 if (/O\s*[-–—]\s*H|氧上的氢|羟基氢/.test(text) && host.el === "O") score += 65;
                 if (/羰基氧[^。]{0,6}质子化|质子化[^。]{0,6}羰基/.test(text) &&
                     base.el === "O" && graphNbrs(bg, base.id).some(function (e) { return e.order >= 2; })) score += 75;
                 add([loneArrowTo(base.id, h), bondArrowTo(host.id, h, host.id)], score,
-                  "碱的孤对电子夺走 " + host.el + " 上的氢，" + host.el +
-                  "–H 键的电子对回到 " + host.el + " 上。");
+                  intra
+                    ? "质子转移（溶剂介导，净结果画成一步）：" + base.el +
+                      " 的孤对电子接过带正电 " + host.el + " 上的质子，" + host.el +
+                      "–H 键的电子对回到 " + host.el + " 上，离去基团被质子化成能走的基团。"
+                    : "碱的孤对电子夺走 " + host.el + " 上的氢，" + host.el +
+                      "–H 键的电子对回到 " + host.el + " 上。");
               });
             });
           });
@@ -7913,7 +8379,11 @@
               out.push({ c: c, hetero: e.atom, score: s });
             });
           });
-          return out;
+          /* 分子里已有被质子化活化的羰基，亲核试剂就攻它，不许绕去
+             攻另一个中性羰基硬凑两性离子——质子化错了位点会让整条
+             路对不上产物，重试就换对的质子化位点 */
+          var activated = out.filter(function (t) { return t.hetero.charge > 0; });
+          return activated.length ? activated : out;
         }
         entries().forEach(function (nu) {
           var ns = nucleophileScore(nu.g, nu.a);
@@ -7966,12 +8436,20 @@
             heteros.forEach(function (donor) {
               var d = donor.atom;
               if (d.el !== "O" && d.el !== "N") return;
-              var ds = d.charge < 0 ? 135 : d.charge > 0 ? 0 : 82;
+              /* 供电子的只能是氧负离子或带氢的羟基/氨基：内酯环氧
+                 那种醚氧供电子会画成 C=O+ 环氧，排最后 */
+              var ds = d.charge < 0 ? 150 : d.charge > 0 ? 0 :
+                graphProtonCount(g, d) > 0 ? 105 : 38;
               if (!ds) return;
               heteros.forEach(function (lg) {
                 if (lg.atom.id === d.id) return;
-                var ls = lg.atom.charge > 0 ? 135 : isHalogenEl(lg.atom.el) ? 118 :
-                  lg.atom.el === "O" ? 82 : 58;
+                /* 离去基团按课本排：质子化的水/醇/胺最好走，卤素次之；
+                   中性羟基掉下来是氢氧根（酸性条件下不发生）、醚氧
+                   掉下来是烷氧负离子，都压到最后，免得塌陷方向反了 */
+                var ls = lg.atom.charge > 0 ? 160 : isHalogenEl(lg.atom.el) ? 128 :
+                  lg.atom.charge < 0 ? 20 :
+                  lg.atom.el === "O" ? (graphProtonCount(g, lg.atom) > 0 ? 46 : 34) :
+                  lg.atom.el === "N" ? 42 : 58;
                 add([loneArrowToBond(d.id, d.id, c.id),
                   bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
                   ds + ls + hint(g),
@@ -8056,9 +8534,15 @@
         });
       } else if (type === "lewis_acid_activation" || type === "coordination") {
         entries().forEach(function (m) {
-          if (["Al", "Fe", "B"].indexOf(m.a.el) < 0 || m.a.charge) return;
+          /* 配位不只 AlCl3：Wittig 烷氧负离子关到磷上、配体上金属、
+             羰基配 BF3 都走这条；活化仍只认强路易斯酸 */
+          var centers = type === "coordination"
+            ? ["Al", "Fe", "B", "P", "Si", "Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu", "Zn", "Mg"]
+            : ["Al", "Fe", "B"];
+          if (centers.indexOf(m.a.el) < 0 || m.a.charge < 0 ||
+              (type !== "coordination" && m.a.charge)) return;
           pool.forEach(function (g) {
-            if (g === m.g) return;
+            if (g === m.g && type !== "coordination") return;
             g.atoms.forEach(function (a) {
               if (type === "lewis_acid_activation" && isHalogenEl(a.el)) {
                 graphNbrs(g, a.id).forEach(function (e) {
@@ -8073,10 +8557,13 @@
                       : a.el + " 的孤对配位到 " + m.a.el + "，旧键的电子对跟 " + a.el + " 走，生成亲电体。");
                 });
               }
-              if ((a.el === "O" || a.el === "N") && !a.charge) {
+              if (["O", "N", "S", "P"].indexOf(a.el) >= 0 && a.charge <= 0 &&
+                  a.id !== m.a.id && !graphBond(g, a.id, m.a.id) &&
+                  (g !== m.g || approachScore(g, a.id, m.a.id) > -100)) {
                 add([loneArrowTo(a.id, m.a.id)],
-                  (graphNbrs(g, a.id).some(function (e) { return e.order >= 2; }) ? 105 : 70) +
-                    hint(g) + hint(m.g),
+                  (a.charge < 0 ? 180 :
+                    graphNbrs(g, a.id).some(function (e) { return e.order >= 2; }) ? 105 : 70) +
+                    (g === m.g ? approachScore(g, a.id, m.a.id) : 0) + hint(g) + hint(m.g),
                   a.el + " 的孤对电子配位到 " + m.a.el + "。");
               }
             });
@@ -8286,15 +8773,726 @@
             });
           });
         });
-      } else if (type.indexOf("radical_") === 0) {
-        function radicalAtom(g, a) {
-          if (a.radical) return true;
-          if (a.charge) return false;
-          var sum = a.h + graphNbrs(g, a.id).reduce(function (t, e) { return t + e.order; }, 0);
-          return (a.el === "C" && sum === 3) ||
-            (isHalogenEl(a.el) && !graphNbrs(g, a.id).length) ||
-            (a.el === "O" && sum === 1);
-        }
+      } else if (type === "conjugate_addition") {
+        /* Michael / 1,4-加成：亲核试剂攻 β 碳，不攻羰基碳；C=C 的
+           π 电子对进 α–羰基键，C=O 的 π 电子对到氧，生成烯醇负
+           离子。烯醇负离子当亲核试剂时用 α 碳出手、自己恢复 C=O。 */
+        var enones = [];
+        pool.forEach(function (g) {
+          g.bonds.filter(function (b) {
+            return b.order === 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C";
+          }).forEach(function (b) {
+            [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+              var beta = ends[0], alpha = ends[1];
+              graphNbrs(g, alpha).filter(function (e) {
+                return e.order <= 1 && e.atom.id !== beta && e.atom.el === "C";
+              }).forEach(function (e) {
+                var pi = graphNbrs(g, e.atom.id).filter(function (f) {
+                  return f.order >= 2 && (f.atom.el === "O" || f.atom.el === "N");
+                })[0];
+                if (pi) enones.push({ g: g, beta: beta, alpha: alpha,
+                  carb: e.atom.id, hetero: pi.atom.id });
+              });
+            });
+          });
+        });
+        enones.forEach(function (t) {
+          var tail = [bondArrowToBond(t.beta, t.alpha, t.alpha, t.carb),
+            bondArrowTo(t.carb, t.hetero, t.hetero)];
+          entries().forEach(function (nu) {
+            var ns = nucleophileScore(nu.g, nu.a);
+            if (ns < 54 || nu.a.id === t.beta || nu.a.id === t.alpha) return;
+            if (nu.g === t.g && (graphBond(t.g, nu.a.id, t.beta) ||
+                approachScore(t.g, nu.a.id, t.beta) < -100)) return;
+            add([loneArrowTo(nu.a.id, t.beta)].concat(tail),
+              ns + hint(nu.g) + hint(t.g) + (nu.g === t.g ? approachScore(t.g, nu.a.id, t.beta) : 30),
+              "亲核试剂的孤对电子进攻 β 碳，C=C 的 π 电子对形成 α 碳与羰基碳之间的双键，C=O 的 π 电子对移到氧上，生成烯醇负离子。");
+          });
+          pool.forEach(function (eg) {
+            if (eg === t.g) return;
+            eg.atoms.filter(function (a) { return a.el === "O" && a.charge < 0; })
+            .forEach(function (oxy) {
+              graphNbrs(eg, oxy.id).forEach(function (e) {
+                if (e.order > 1 || e.atom.el !== "C") return;
+                graphNbrs(eg, e.atom.id).filter(function (f) {
+                  return f.order >= 2 && f.atom.el === "C";
+                }).forEach(function (alpha) {
+                  add([bondArrowToBond(alpha.atom.id, e.atom.id, alpha.atom.id, t.beta),
+                    loneArrowToBond(oxy.id, oxy.id, e.atom.id)].concat(tail),
+                    240 + hint(eg) + hint(t.g),
+                    "烯醇负离子 α 碳的 C=C 电子对进攻 β 碳，氧负离子孤对恢复自己的 C=O；烯酮的 C=C π 电子对进 α–羰基键，C=O 的 π 电子对移到氧上。");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "snar_addition" || type === "snar_elimination") {
+        /* SNAr 加成–消除：先攻连离去基团的环碳生成 Meisenheimer
+           负离子（硝基邻/对位最活化），再由环负离子把离去基团挤走
+           恢复芳香性。和芳香亲电取代方向正好相反，不能共用模板。 */
+        pool.forEach(function (g) {
+          graphRings(g).forEach(function (ring) {
+            var seq = ringSequence(g, ring);
+            if (!seq || seq.length < 5 || seq.length > 6) return;
+            seq.forEach(function (id, ri) {
+              var a = graphAtom(g, id);
+              if (type === "snar_elimination") {
+                if (a.el !== "C" || a.charge >= 0) return;
+                [seq[(ri + 1) % seq.length], seq[(ri + seq.length - 1) % seq.length]]
+                .forEach(function (ipso) {
+                  graphNbrs(g, ipso).filter(function (e) {
+                    return e.order <= 1 && ring.indexOf(e.atom.id) < 0 &&
+                      (isHalogenEl(e.atom.el) || e.atom.el === "O" || e.atom.el === "N");
+                  }).forEach(function (lg) {
+                    add([loneArrowToBond(id, id, ipso), bondArrowTo(ipso, lg.atom.id, lg.atom.id)],
+                      220 + (isHalogenEl(lg.atom.el) ? 50 : 0) + hint(g),
+                      "Meisenheimer 负离子的环碳孤对重新形成环内双键，C–" + lg.atom.el +
+                        " 键的电子对跟离去基团走，恢复芳香性。");
+                  });
+                });
+                return;
+              }
+              if (a.el !== "C" || a.charge) return;
+              var lg = graphNbrs(g, id).filter(function (e) {
+                return e.order <= 1 && ring.indexOf(e.atom.id) < 0 &&
+                  (isHalogenEl(e.atom.el) || e.atom.charge > 0);
+              })[0];
+              var dbl = graphNbrs(g, id).filter(function (e) {
+                return e.order >= 2 && ring.indexOf(e.atom.id) >= 0;
+              })[0];
+              if (!lg || !dbl) return;
+              var activated = seq.some(function (other, oi) {
+                var d = Math.min(Math.abs(oi - ri), seq.length - Math.abs(oi - ri));
+                return (d === 1 || d === 3) && graphNbrs(g, other).some(function (e) {
+                  return ring.indexOf(e.atom.id) < 0 &&
+                    (e.atom.charge > 0 || isCarbonyl(g, e.atom) ||
+                      (e.atom.el === "C" && graphNbrs(g, e.atom.id).some(function (f) {
+                        return f.order >= 3;
+                      })));
+                });
+              });
+              entries().forEach(function (nu) {
+                var ns = nucleophileScore(nu.g, nu.a);
+                if (ns < 54 || nu.g === g) return;
+                add([loneArrowTo(nu.a.id, id), bondArrowTo(id, dbl.atom.id, dbl.atom.id)],
+                  ns + (activated ? 110 : 0) + hint(nu.g) + hint(g),
+                  "亲核试剂进攻连离去基团的环碳，环内双键的 π 电子对移到相邻环碳上，生成 Meisenheimer 负离子（负电荷可离域到硝基上）。",
+                  "Meisenheimer 负离子");
+              });
+            });
+          });
+        });
+      } else if (type === "e1cb_elimination") {
+        /* E1cb：负离子先生成、再挤走 β 位离去基团（羟醛脱水就是
+           烯醇负离子恢复 C=O 的同时掉羟基），和 E2 的一步夺氢不同 */
+        pool.forEach(function (g) {
+          g.atoms.forEach(function (a) {
+            if (a.el === "O" && a.charge < 0) {
+              graphNbrs(g, a.id).filter(function (e) { return e.order <= 1 && e.atom.el === "C"; })
+              .forEach(function (e) {
+                graphNbrs(g, e.atom.id).filter(function (f) {
+                  return f.order >= 2 && f.atom.el === "C";
+                }).forEach(function (alpha) {
+                  graphNbrs(g, alpha.atom.id).filter(function (f) {
+                    return f.order <= 1 && f.atom.el === "C" && f.atom.id !== e.atom.id;
+                  }).forEach(function (beta) {
+                    graphNbrs(g, beta.atom.id).filter(function (f) {
+                      return f.order <= 1 && (f.atom.el === "O" || isHalogenEl(f.atom.el) || f.atom.el === "N");
+                    }).forEach(function (lg) {
+                      add([loneArrowToBond(a.id, a.id, e.atom.id),
+                        bondArrowToBond(e.atom.id, alpha.atom.id, alpha.atom.id, beta.atom.id),
+                        bondArrowTo(beta.atom.id, lg.atom.id, lg.atom.id)],
+                        240 + hint(g),
+                        "烯醇负离子的氧孤对恢复 C=O，C=C 电子对形成 α,β 双键，β 位 C–" +
+                          lg.atom.el + " 键的电子对跟离去基团走。");
+                    });
+                  });
+                });
+              });
+            }
+            if (a.el === "C" && a.charge < 0) {
+              graphNbrs(g, a.id).filter(function (e) { return e.order <= 1 && e.atom.el === "C"; })
+              .forEach(function (beta) {
+                graphNbrs(g, beta.atom.id).filter(function (f) {
+                  return f.order <= 1 && f.atom.id !== a.id &&
+                    (isHalogenEl(f.atom.el) || f.atom.el === "O" || f.atom.el === "N");
+                }).forEach(function (lg) {
+                  add([loneArrowToBond(a.id, a.id, beta.atom.id),
+                    bondArrowTo(beta.atom.id, lg.atom.id, lg.atom.id)],
+                    210 + hint(g),
+                    "碳负离子的孤对形成 C=C 双键，β 位 C–" + lg.atom.el +
+                      " 键的电子对跟离去基团走。");
+                });
+              });
+            }
+          });
+        });
+      } else if (type === "decarboxylation") {
+        /* 脱羧：β-酮酸/丙二酸走六元环协同（羧基氢转到羰基氧、生成
+           烯醇和 CO2），羧酸根走氧负离子形成 C=O、碳负离子离去 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (c) { return isCarbonyl(g, c); }).forEach(function (c) {
+            var single = graphNbrs(g, c.id).filter(function (e) {
+              return e.order <= 1 && e.atom.el === "O";
+            })[0];
+            var rest = graphNbrs(g, c.id).filter(function (e) {
+              return e.order <= 1 && e.atom.el === "C";
+            })[0];
+            if (!single || !rest) return;
+            if (single.atom.charge < 0) {
+              add([loneArrowToBond(single.atom.id, single.atom.id, c.id),
+                bondArrowTo(c.id, rest.atom.id, rest.atom.id)],
+                220 + cationScore(g, rest.atom) + hint(g),
+                "羧酸根的氧负离子孤对形成 C=O，C–C 键的电子对留在碳上，放出 CO2。");
+              return;
+            }
+            var h = graphHydrogenId(g, single.atom);
+            if (!h) return;
+            graphNbrs(g, rest.atom.id).filter(function (e) {
+              return e.order <= 1 && e.atom.id !== c.id && isCarbonyl(g, e.atom);
+            }).forEach(function (e) {
+              var oxy = graphNbrs(g, e.atom.id).filter(function (f) {
+                return f.order >= 2 && f.atom.el === "O";
+              })[0];
+              if (!oxy) return;
+              add([loneArrowTo(oxy.atom.id, h),
+                bondArrowTo(single.atom.id, h, single.atom.id),
+                loneArrowToBond(single.atom.id, single.atom.id, c.id),
+                bondArrowToBond(c.id, rest.atom.id, rest.atom.id, e.atom.id),
+                bondArrowTo(e.atom.id, oxy.atom.id, oxy.atom.id)],
+                280 + hint(g),
+                "六元环协同脱羧：羰基氧接过羧基氢，羧基氧形成 C=O，C–C 键电子对形成烯醇的 C=C，原羰基 π 电子对回到氧上，放出 CO2。");
+            });
+          });
+        });
+      } else if (type === "halonium_formation") {
+        /* 烯烃加溴/氯的第一步是三元环卤鎓离子，不是开链碳正离子 */
+        pool.forEach(function (g) {
+          g.bonds.filter(function (b) {
+            return b.order === 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C" &&
+              !inUnsaturatedRing(g, graphAtom(g, b.a));
+          }).forEach(function (b) {
+            pool.forEach(function (xg) {
+              if (xg === g) return;
+              xg.bonds.filter(function (x) {
+                return isHalogenEl(graphAtom(xg, x.a).el) && isHalogenEl(graphAtom(xg, x.b).el);
+              }).forEach(function (x) {
+                add([bondArrowToBond(b.a, b.b, b.a, x.a),
+                  bondArrowTo(x.a, x.b, x.b),
+                  loneArrowTo(x.a, b.b)],
+                  240 + hint(g) + hint(xg),
+                  "C=C 的 π 电子对进攻卤素，卤–卤键的电子对跟另一个卤素走，被进攻卤素的孤对同时连到另一个烯碳上，生成三元环卤鎓离子。",
+                  "卤鎓离子");
+              });
+            });
+          });
+        });
+      } else if (type === "heterolysis") {
+        /* 异裂离去：重氮掉 N2、缩醛掉醇生成氧鎓离子、叔碳/苄位掉
+           卤素。SN1 模板只认饱和碳，这条认 sp2 和氧鎓这类 */
+        pool.forEach(function (g) {
+          g.bonds.filter(function (b) { return b.order <= 1; }).forEach(function (b) {
+            [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+              var c = graphAtom(g, ends[0]), lg = graphAtom(g, ends[1]);
+              if (!c || c.el !== "C" || c.charge) return;
+              var diazo = lg.el === "N" && lg.charge > 0 && graphNbrs(g, lg.id).some(function (e) {
+                return e.order >= 3;
+              });
+              var score = diazo ? 260 :
+                lg.charge > 0 && ["O", "N", "S"].indexOf(lg.el) >= 0
+                  ? 210 + cationScore(g, c) :
+                isHalogenEl(lg.el) ? 120 + cationScore(g, c) : 0;
+              /* 甲基/裸一级碳正离子不算候选：缩醛异裂断的是缩醛碳
+                 那头，不是甲氧基的甲基那头 */
+              if (!score || (!diazo && cationScore(g, c) < 40)) return;
+              add([bondArrowTo(c.id, lg.id, lg.id)], score + hint(g),
+                diazo ? "C–N 键的电子对跟氮走，放出氮气，生成碳正离子。"
+                  : "C–" + lg.el + " 键异裂，电子对跟离去基团走，生成碳正离子。");
+            });
+          });
+        });
+      } else if (type === "heteroatom_substitution") {
+        /* 杂原子中心取代：醇攻 SOCl2/PBr3/TsCl、胺攻磺酰氯、硅醚
+           保护与脱保护、磷酰基转移。亲核试剂攻 S/P/Si/B，卤素走人，
+           不是碳上的 SN2。 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) {
+            return ["S", "P", "Si", "B", "Se"].indexOf(a.el) >= 0;
+          }).forEach(function (center) {
+            graphNbrs(g, center.id).filter(function (e) {
+              return e.order <= 1 && (isHalogenEl(e.atom.el) ||
+                (e.atom.el === "O" && center.el === "Si"));
+            }).forEach(function (lg) {
+              entries().forEach(function (nu) {
+                var ns = nucleophileScore(nu.g, nu.a);
+                if (ns < 54 || nu.g === g || nu.a.el === "H") return;
+                add([loneArrowTo(nu.a.id, center.id),
+                  bondArrowTo(center.id, lg.atom.id, lg.atom.id)],
+                  ns + (isHalogenEl(lg.atom.el) ? 90 : 40) + hint(nu.g) + hint(g),
+                  "亲核试剂的孤对电子进攻 " + center.el + "，" + center.el + "–" +
+                    lg.atom.el + " 键的电子对跟离去基团走。");
+              });
+            });
+          });
+        });
+      } else if (type === "hydride_transfer") {
+        /* 氢负离子转移：Cannizzaro、Meerwein–Ponndorf–Verley、
+           甲酸盐还原。C–H 键电子对带着氢一起去羰基碳，供体氧同时
+           形成 C=O，不是夺质子。 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (c) { return c.el === "C" && graphHydrogenId(g, c); })
+          .forEach(function (donor) {
+            var hetero = graphNbrs(g, donor.id).filter(function (e) {
+              return e.order <= 1 && (e.atom.el === "O" || e.atom.el === "N");
+            }).sort(function (x, y) { return x.atom.charge - y.atom.charge; })[0];
+            if (!hetero) return;
+            var h = graphHydrogenId(g, donor);
+            pool.forEach(function (tg) {
+              if (tg === g) return;
+              tg.atoms.filter(function (c) { return isCarbonyl(tg, c); }).forEach(function (c) {
+                var oxy = graphNbrs(tg, c.id).filter(function (e) {
+                  return e.order >= 2 && e.atom.el === "O";
+                })[0];
+                var arrows = [bondArrowToBond(donor.id, h, h, c.id),
+                  bondArrowTo(c.id, oxy.atom.id, oxy.atom.id)];
+                if (hetero.atom.charge <= 0) {
+                  arrows.unshift(loneArrowToBond(hetero.atom.id, hetero.atom.id, donor.id));
+                }
+                add(arrows, 230 + (hetero.atom.charge < 0 ? 70 : 0) + hint(g) + hint(tg),
+                  "供体氧的孤对形成 C=O，C–H 键的电子对带着氢负离子进攻羰基碳，羰基 π 电子对移到氧上。");
+              });
+            });
+          });
+        });
+      } else if (type === "organometallic_addition") {
+        /* 格氏试剂/有机锂/有机锌：极性 C–金属键的电子对攻羰基碳
+           （或腈、CO2），π 电子对到杂原子 */
+        pool.forEach(function (g) {
+          g.bonds.filter(function (b) { return b.order <= 1; }).forEach(function (b) {
+            [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+              var c = graphAtom(g, ends[0]), m = graphAtom(g, ends[1]);
+              if (!c || c.el !== "C" || ["Mg", "Li", "Zn", "Cu", "Al"].indexOf(m.el) < 0) return;
+              pool.forEach(function (tg) {
+                if (tg === g) return;
+                tg.atoms.filter(function (x) { return x.el === "C"; }).forEach(function (x) {
+                  var pi = graphNbrs(tg, x.id).filter(function (e) {
+                    return e.order >= 2 && (e.atom.el === "O" || e.atom.el === "N");
+                  })[0];
+                  if (!pi) return;
+                  add([bondArrowToBond(c.id, m.id, c.id, x.id),
+                    bondArrowTo(x.id, pi.atom.id, pi.atom.id)],
+                    250 + hint(g) + hint(tg),
+                    "C–" + m.el + " 键的电子对进攻缺电子碳，π 键电子对移到 " +
+                      pi.atom.el + " 上，生成烷氧负离子（水解后得醇）。");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "hydroboration") {
+        /* 硼氢化协同加成：B 去取代基少的碳、H 去取代基多的碳，
+           四元环过渡态一步完成，没有碳正离子 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) { return a.el === "B" && graphHydrogenId(g, a); })
+          .forEach(function (boron) {
+            var h = graphHydrogenId(g, boron);
+            pool.forEach(function (tg) {
+              if (tg === g) return;
+              tg.bonds.filter(function (b) {
+                return b.order >= 2 && graphAtom(tg, b.a).el === "C" &&
+                  graphAtom(tg, b.b).el === "C" && !inUnsaturatedRing(tg, graphAtom(tg, b.a));
+              }).forEach(function (b) {
+                function subs(id) {
+                  return graphNbrs(tg, id).filter(function (e) { return e.atom.el === "C"; }).length;
+                }
+                [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                  add([bondArrowToBond(b.a, b.b, ends[0], boron.id),
+                    bondArrowToBond(boron.id, h, h, ends[1])],
+                    220 + (subs(ends[1]) - subs(ends[0])) * 70 + hint(g) + hint(tg),
+                    "C=C 的 π 电子对形成 C–B 键（硼去取代基少的碳），B–H 键电子对带着氢到另一个碳上，协同顺式加成。");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "ozonolysis_addition") {
+        /* 臭氧 1,3-偶极环加成生成初级臭氧化物 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) { return a.el === "O" && a.charge < 0; })
+          .forEach(function (minus) {
+            graphNbrs(g, minus.id).filter(function (e) {
+              return e.atom.el === "O" && e.atom.charge > 0;
+            }).forEach(function (mid) {
+              var far = graphNbrs(g, mid.atom.id).filter(function (e) {
+                return e.order >= 2 && e.atom.el === "O";
+              })[0];
+              if (!far) return;
+              pool.forEach(function (tg) {
+                if (tg === g) return;
+                tg.bonds.filter(function (b) {
+                  return b.order === 2 && graphAtom(tg, b.a).el === "C" &&
+                    graphAtom(tg, b.b).el === "C" && !inUnsaturatedRing(tg, graphAtom(tg, b.a));
+                }).forEach(function (b) {
+                  add([loneArrowTo(minus.id, b.a),
+                    bondArrowToBond(b.a, b.b, b.b, far.atom.id),
+                    bondArrowTo(far.atom.id, mid.atom.id, mid.atom.id)],
+                    260 + hint(g) + hint(tg),
+                    "臭氧末端氧的孤对连到一个烯碳，C=C π 电子对连到另一端氧，O=O π 电子对回到中间氧，生成初级臭氧化物。",
+                    "初级臭氧化物");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "alpha_elimination") {
+        /* α-消除生成卡宾：碱夺同一碳上的氢，卤素同时离去 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (c) { return c.el === "C" && graphHydrogenId(g, c); })
+          .forEach(function (c) {
+            var halos = graphNbrs(g, c.id).filter(function (e) { return isHalogenEl(e.atom.el); });
+            if (halos.length < 2) return;
+            var h = graphHydrogenId(g, c);
+            entries().forEach(function (b) {
+              var bs = baseScore(b.g, b.a, false);
+              if (bs < 66 || b.g === g) return;
+              add([loneArrowTo(b.a.id, h), bondArrowTo(c.id, h, c.id),
+                bondArrowTo(c.id, halos[0].atom.id, halos[0].atom.id)],
+                bs + 150 + hint(g) + hint(b.g),
+                "碱夺碳上的氢，C–H 电子对留在碳上成孤对，同一碳的 C–" +
+                  halos[0].atom.el + " 键电子对跟卤素走，生成卡宾。", "卡宾");
+            });
+          });
+        });
+      } else if (type === "sigmatropic_33") {
+        /* [3,3] σ 键迁移：Cope、Claisen、Ireland–Claisen 同一条
+           六原子链——两根 π 键和中间 σ 键在一个环里同时移动 */
+        pool.forEach(function (g) {
+          chainsOf(g, [2, 1, 1, 1, 2], function (a) {
+            return ["C", "O", "N", "S"].indexOf(a.el) >= 0 && !a.charge;
+          }).forEach(function (ch) {
+            if (graphBond(g, ch[0], ch[5])) return;
+            add([bondArrowToBond(ch[0], ch[1], ch[1], ch[2]),
+              bondArrowToBond(ch[2], ch[3], ch[3], ch[4]),
+              bondArrowToBond(ch[4], ch[5], ch[5], ch[0])],
+              260 + hint(g),
+              "[3,3] 重排：两根 π 键的电子对和中间 σ 键的电子对在一个六元环里同时移动，旧 σ 键断裂、新 σ 键在另一端形成，双键位置互换。");
+          });
+        });
+      } else if (type === "electrocyclization") {
+        /* 电环化：6π 三烯关环己二烯、4π 二烯关环丁烯，π 电子对
+           绕一圈、两端成 σ 键（顺旋/对旋由光照或加热定，箭头一样） */
+        pool.forEach(function (g) {
+          function carbon(a) { return a.el === "C" && !a.charge; }
+          chainsOf(g, [2, 1, 2, 1, 2], carbon).forEach(function (ch) {
+            if (graphBond(g, ch[0], ch[5])) return;
+            add([bondArrowToBond(ch[0], ch[1], ch[1], ch[2]),
+              bondArrowToBond(ch[2], ch[3], ch[3], ch[4]),
+              bondArrowToBond(ch[4], ch[5], ch[5], ch[0])],
+              270 + hint(g),
+              "6π 电环化：三根 π 键的电子对同时移动，两端碳之间形成新 σ 键，生成环己二烯。");
+          });
+          chainsOf(g, [2, 1, 2], carbon).forEach(function (ch) {
+            if (graphBond(g, ch[0], ch[3])) return;
+            add([bondArrowToBond(ch[0], ch[1], ch[1], ch[2]),
+              bondArrowToBond(ch[2], ch[3], ch[3], ch[0])],
+              240 + hint(g),
+              "4π 电环化：两根 π 键的电子对同时移动，两端碳之间形成新 σ 键，生成环丁烯。");
+          });
+        });
+      } else if (type === "cycloreversion") {
+        /* 逆环加成：逆 Diels–Alder（环己烯回二烯加亲双烯体）和
+           环丁烷开回两根烯烃 */
+        pool.forEach(function (g) {
+          graphRings(g).forEach(function (ring) {
+            var seq = ringSequence(g, ring);
+            if (!seq) return;
+            if (seq.length === 6) {
+              seq.forEach(function (id, i) {
+                var b = id, c = seq[(i + 1) % 6];
+                if (bondOrderOf(g, b, c) !== 2) return;
+                var d = seq[(i + 2) % 6], e = seq[(i + 3) % 6];
+                var f = seq[(i + 4) % 6], a = seq[(i + 5) % 6];
+                if ([[c, d], [d, e], [e, f], [f, a], [a, b]].some(function (pair) {
+                  return bondOrderOf(g, pair[0], pair[1]) !== 1;
+                })) return;
+                add([bondArrowToBond(b, c, a, b),
+                  bondArrowToBond(f, a, e, f),
+                  bondArrowToBond(d, e, c, d)],
+                  260 + hint(g),
+                  "逆 Diels–Alder：环内 π 键和两根 σ 键的电子对同时移动，环打开回共轭二烯和亲双烯体。");
+              });
+            }
+            if (seq.length === 4 && seq.every(function (id, i) {
+              return bondOrderOf(g, id, seq[(i + 1) % 4]) === 1 &&
+                graphAtom(g, id).el === "C";
+            })) {
+              add([bondArrowToBond(seq[1], seq[2], seq[0], seq[1]),
+                bondArrowToBond(seq[3], seq[0], seq[2], seq[3])],
+                220 + hint(g),
+                "逆 [2+2]：环丁烷相对的两根 σ 键电子对各形成一根 π 键，开回两分子烯烃。");
+            }
+          });
+        });
+      } else if (type === "cycloaddition_22") {
+        /* 光照 [2+2] 环加成：两根 π 键各出一对电子形成两根 σ 键 */
+        var alkenes = [];
+        pool.forEach(function (g) {
+          g.bonds.filter(function (b) {
+            return b.order === 2 && graphAtom(g, b.a).el === "C" &&
+              graphAtom(g, b.b).el === "C" && !inUnsaturatedRing(g, graphAtom(g, b.a));
+          }).forEach(function (b) { alkenes.push({ g: g, b: b }); });
+        });
+        alkenes.forEach(function (x, i) {
+          alkenes.slice(i + 1).forEach(function (y) {
+            if (x.g === y.g) return;
+            [[y.b.a, y.b.b], [y.b.b, y.b.a]].forEach(function (ends) {
+              add([bondArrowToBond(x.b.a, x.b.b, x.b.a, ends[0]),
+                bondArrowToBond(y.b.a, y.b.b, ends[1], x.b.b)],
+                240 + hint(x.g) + hint(y.g),
+                "[2+2] 环加成：两根 C=C 的 π 电子对各形成一根新 σ 键，生成环丁烷。");
+            });
+          });
+        });
+      } else if (type === "wittig_collapse") {
+        /* 氧磷杂环丁烷塌陷成烯烃和三苯基氧膦（Wittig 的最后一步；
+           叶立德进攻羰基和烷氧负离子关环分别走羰基加成和配位） */
+        pool.forEach(function (g) {
+          graphRings(g).forEach(function (ring) {
+            var seq = ringSequence(g, ring);
+            if (!seq || seq.length !== 4) return;
+            var phos = seq.filter(function (id) { return graphAtom(g, id).el === "P"; })[0];
+            var oxy = seq.filter(function (id) { return graphAtom(g, id).el === "O"; })[0];
+            var carbons = seq.filter(function (id) { return graphAtom(g, id).el === "C"; });
+            if (!phos || !oxy || carbons.length !== 2) return;
+            var a = carbons.filter(function (id) { return graphBond(g, id, oxy); })[0];
+            var b = carbons.filter(function (id) { return id !== a; })[0];
+            if (!a || !b) return;
+            add([bondArrowToBond(b, phos, a, b),
+              bondArrowToBond(oxy, a, oxy, phos)],
+              280 + hint(g),
+              "氧磷杂环丁烷塌陷：C–P 键电子对形成 C=C，C–O 键电子对形成 P=O，生成烯烃和三苯基氧膦。");
+          });
+        });
+      } else if (type === "cheletropic_extrusion") {
+        /* 螯变反应：环丁砜（sulfolene）加热挤出 SO2 生成二烯 */
+        pool.forEach(function (g) {
+          graphRings(g).forEach(function (ring) {
+            var seq = ringSequence(g, ring);
+            if (!seq || seq.length !== 5) return;
+            var si = seq.map(function (id, i) { return graphAtom(g, id).el === "S" ? i : -1; })
+              .filter(function (i) { return i >= 0; })[0];
+            if (si == null) return;
+            var s = seq[si], c = seq[(si + 1) % 5], b = seq[(si + 2) % 5];
+            var a = seq[(si + 3) % 5], d = seq[(si + 4) % 5];
+            if (bondOrderOf(g, a, b) !== 2) return;
+            add([bondArrowToBond(c, s, b, c),
+              bondArrowToBond(a, b, d, a),
+              bondArrowTo(s, d, s)],
+              260 + hint(g),
+              "螯变挤出：两根 C–S 键和环内 π 键的电子对同时移动，放出 SO2，生成共轭二烯。");
+          });
+        });
+      } else if (type === "radical_coupling") {
+        /* 自由基偶联/终止：两个单电子各出一支半箭头成键 */
+        var radicals = entries().filter(function (e) { return radicalCenter(e.g, e.a); });
+        radicals.forEach(function (x, i) {
+          radicals.slice(i + 1).forEach(function (y) {
+            if (x.g === y.g && graphBond(x.g, x.a.id, y.a.id)) return;
+            add([halfFrom(x.a.id, y.a.id), halfFrom(y.a.id, x.a.id, "pair")],
+              260 + hint(x.g) + hint(y.g),
+              "两个自由基的单电子各出一支半箭头，配对形成新 σ 键，链终止。");
+          });
+        });
+      } else if (type === "radical_beta_scission") {
+        /* β-断裂：自由基旁的 σ 键断开，形成 π 键和新自由基
+           （烷氧自由基开环、过氧自由基碎裂都是这条） */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) { return radicalCenter(g, a); }).forEach(function (a) {
+            graphNbrs(g, a.id).filter(function (e) { return e.order <= 1; }).forEach(function (e) {
+              graphNbrs(g, e.atom.id).filter(function (f) {
+                return f.order <= 1 && f.atom.id !== a.id && f.atom.el !== "H";
+              }).forEach(function (f) {
+                add([halfFrom(a.id, e.atom.id),
+                  bondArrowTo(e.atom.id, f.atom.id, f.atom.id, 1)],
+                  240 + cationScore(g, f.atom) + hint(g),
+                  "自由基的单电子形成 π 键，β 位 σ 键均裂，另一个电子跟离去片段走，生成新自由基。");
+              });
+            });
+          });
+        });
+      } else if (type === "single_electron_transfer") {
+        /* 单电子转移：碱金属/低价金属给一个电子——酮变羰基自由基
+           负离子（频哪醇偶联、Birch 还原第一步）、卤代烷掉卤素成
+           碳自由基、过氧化物断 O–O。半箭头，不成键。 */
+        entries().forEach(function (d) {
+          var donor = ["Na", "Li", "K", "Mg", "Zn", "Fe", "Cu"].indexOf(d.a.el) >= 0 &&
+            !d.a.charge;
+          if (!donor && d.a.charge >= 0) return;
+          pool.forEach(function (g) {
+            if (g === d.g) return;
+            g.atoms.filter(function (c) { return isCarbonyl(g, c); }).forEach(function (c) {
+              var oxy = graphNbrs(g, c.id).filter(function (e) {
+                return e.order >= 2 && e.atom.el === "O";
+              })[0];
+              add([halfFrom(d.a.id, oxy.atom.id, "transfer"),
+                bondArrowTo(c.id, oxy.atom.id, c.id, 1)],
+                260 + hint(d.g) + hint(g),
+                d.a.el + " 给出一个电子进羰基 π* 轨道，C=O 的一个 π 电子留在碳上，生成羰基自由基负离子。",
+                "羰基自由基负离子");
+            });
+            g.bonds.filter(function (b) { return b.order <= 1; }).forEach(function (b) {
+              [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                var c = graphAtom(g, ends[0]), x = graphAtom(g, ends[1]);
+                if (c.el === "C" && isHalogenEl(x.el)) {
+                  add([halfFrom(d.a.id, x.id, "transfer"),
+                    bondArrowTo(c.id, x.id, c.id, 1)],
+                    240 + cationScore(g, c) + hint(d.g) + hint(g),
+                    d.a.el + " 给出一个电子，C–" + x.el + " 键断裂，卤素带负电离去，生成碳自由基。");
+                }
+                if (c.el === "O" && x.el === "O" && ends[0] === b.a) {
+                  add([halfFrom(d.a.id, c.id, "transfer"),
+                    bondArrowTo(c.id, x.id, x.id, 1)],
+                    250 + hint(d.g) + hint(g),
+                    d.a.el + " 给出一个电子，O–O 键断裂，一端成烷氧负离子、另一端成烷氧自由基。");
+                }
+              });
+            });
+            g.bonds.filter(function (b) {
+              return b.order === 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C";
+            }).forEach(function (b) {
+              add([halfFrom(d.a.id, b.a, "transfer"),
+                bondArrowTo(b.a, b.b, b.b, 1)],
+                190 + hint(d.g) + hint(g),
+                d.a.el + " 给出一个电子进 π* 轨道，生成自由基负离子。", "自由基负离子");
+            });
+          });
+        });
+      } else if (type === "oxidative_addition" || type === "reductive_elimination" ||
+          type === "ligand_dissociation") {
+        /* 有机金属基元步（交叉偶联催化循环）：氧化加成金属插进
+           C–X，还原消除两个配体成键离开，配体解离空出配位点 */
+        var metals = ["Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu", "Fe", "Co"];
+        entries().forEach(function (m) {
+          if (metals.indexOf(m.a.el) < 0) return;
+          if (type === "oxidative_addition") {
+            pool.forEach(function (g) {
+              if (g === m.g) return;
+              g.bonds.filter(function (b) { return b.order <= 1; }).forEach(function (b) {
+                [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                  var c = graphAtom(g, ends[0]), x = graphAtom(g, ends[1]);
+                  if (c.el !== "C" || !(isHalogenEl(x.el) || x.el === "O")) return;
+                  add([loneArrowTo(m.a.id, c.id), bondArrowTo(c.id, x.id, x.id),
+                    loneArrowTo(x.id, m.a.id)],
+                    260 + (isHalogenEl(x.el) ? 50 : 0) + hint(m.g) + hint(g),
+                    m.a.el + " 插进 C–" + x.el + " 键：金属电子对形成 " + m.a.el +
+                      "–C 键，C–" + x.el + " 电子对跟 " + x.el + " 走，" + x.el +
+                      " 再配位到金属上，氧化态升高两级。");
+                });
+              });
+            });
+            return;
+          }
+          var ligands = graphNbrs(m.g, m.a.id);
+          if (type === "ligand_dissociation") {
+            ligands.filter(function (e) {
+              return ["P", "N", "O", "S"].indexOf(e.atom.el) >= 0 ||
+                (e.atom.el === "C" && graphNbrs(m.g, e.atom.id).some(function (f) {
+                  return f.order >= 2 && f.atom.el === "O";
+                }));
+            }).forEach(function (e) {
+              var off = bondArrowTo(m.a.id, e.atom.id, e.atom.id);
+              /* 配位键按中性配体画的，解离不该凭空生出一对正负电荷 */
+              off.neutral = true;
+              add([off],
+                230 + hint(m.g),
+                m.a.el + "–" + e.atom.el + " 键的电子对跟配体走，配体解离，金属空出一个配位点。");
+            });
+            return;
+          }
+          ligands.forEach(function (x, i) {
+            ligands.slice(i + 1).forEach(function (y) {
+              if (x.atom.el !== "C" && y.atom.el !== "C") return;
+              add([bondArrowToBond(m.a.id, x.atom.id, x.atom.id, y.atom.id),
+                bondArrowTo(m.a.id, y.atom.id, m.a.id)],
+                260 + (x.atom.el === "C" && y.atom.el === "C" ? 60 : 0) + hint(m.g),
+                "还原消除：一个 " + m.a.el + "–配体键的电子对形成两个配体之间的新键，另一个键的电子对回到金属，氧化态降低两级。");
+            });
+          });
+        });
+      } else if (type === "dipolar_cycloaddition") {
+        /* 1,3-偶极环加成：叠氮–炔点击、腈氧化物、重氮化合物同
+           一个骨架——负端连一头、π 键连另一头、偶极内部 π 键回落 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) { return a.charge < 0; }).forEach(function (minus) {
+            graphNbrs(g, minus.id).filter(function (e) { return e.atom.charge > 0; })
+            .forEach(function (mid) {
+              graphNbrs(g, mid.atom.id).filter(function (e) {
+                return e.atom.id !== minus.id && e.order >= 2;
+              }).forEach(function (term) {
+                pool.forEach(function (tg) {
+                  if (tg === g) return;
+                  tg.bonds.filter(function (b) {
+                    return b.order >= 2 && graphAtom(tg, b.a).el === "C" &&
+                      graphAtom(tg, b.b).el === "C";
+                  }).forEach(function (b) {
+                    [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                      add([loneArrowTo(minus.id, ends[0]),
+                        bondArrowToBond(b.a, b.b, ends[1], term.atom.id),
+                        bondArrowTo(term.atom.id, mid.atom.id, mid.atom.id)],
+                        260 + hint(g) + hint(tg),
+                        "1,3-偶极的负端孤对连到亲偶极体一端，π 键电子对连到偶极另一端，偶极内部一根 π 键电子对回落到中间原子，生成五元环。");
+                    });
+                  });
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "transmetalation" || type === "beta_hydride_elimination") {
+        /* 交叉偶联另外两步：转金属化（有机硼/锌/锡把碳基交给钯）
+           和 β-氢消除（Heck 反应的收尾） */
+        var late = ["Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu"];
+        entries().forEach(function (m) {
+          if (late.indexOf(m.a.el) < 0) return;
+          if (type === "beta_hydride_elimination") {
+            graphNbrs(m.g, m.a.id).filter(function (e) { return e.atom.el === "C"; })
+            .forEach(function (alpha) {
+              graphNbrs(m.g, alpha.atom.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "C" && graphHydrogenId(m.g, e.atom);
+              }).forEach(function (beta) {
+                var h = graphHydrogenId(m.g, beta.atom);
+                add([bondArrowToBond(beta.atom.id, h, h, m.a.id),
+                  bondArrowToBond(m.a.id, alpha.atom.id, alpha.atom.id, beta.atom.id)],
+                  260 + hint(m.g),
+                  "β-氢消除：β 位 C–H 键电子对带着氢到金属上，" + m.a.el +
+                    "–C 键电子对形成 C=C，放出烯烃和金属氢化物。");
+              });
+            });
+            return;
+          }
+          graphNbrs(m.g, m.a.id).filter(function (e) {
+            return isHalogenEl(e.atom.el) || e.atom.el === "O";
+          }).forEach(function (x) {
+            pool.forEach(function (g) {
+              if (g === m.g) return;
+              g.bonds.filter(function (b) { return b.order <= 1; }).forEach(function (b) {
+                [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                  var c = graphAtom(g, ends[0]), e = graphAtom(g, ends[1]);
+                  if (c.el !== "C" || ["B", "Zn", "Sn", "Si", "Mg"].indexOf(e.el) < 0) return;
+                  add([bondArrowToBond(c.id, e.id, c.id, m.a.id),
+                    bondArrowToBond(m.a.id, x.atom.id, x.atom.id, e.id)],
+                    260 + hint(m.g) + hint(g),
+                    "转金属化：C–" + e.el + " 键电子对带着碳基到 " + m.a.el +
+                      " 上，" + m.a.el + "–" + x.atom.el + " 键电子对带着 " +
+                      x.atom.el + " 回到 " + e.el + " 上。");
+                });
+              });
+            });
+          });
+        });
+      } else if (type === "radical_homolysis" || type === "radical_abstraction" ||
+          type === "radical_addition") {
+        function radicalAtom(g, a) { return radicalCenter(g, a); }
         function halfFromAtom(from, to) {
           return { lone: null, fromAtom: lockedAtomRef(from), fromBond: null,
             toAtom: lockedAtomRef(to), toBond: null, electrons: 1 };
@@ -8314,26 +9512,45 @@
           entries().forEach(function (r) {
             if (!radicalAtom(r.g, r.a)) return;
             pool.forEach(function (g) {
-              if (g === r.g) return;
+              /* 分子内也认：自由基环化（5-exo-trig）和 1,5-氢转移
+                 都是课本常考的同分子自由基步 */
               if (type === "radical_addition") {
                 g.bonds.filter(function (b) {
                   return b.order >= 2 && graphAtom(g, b.a).el === "C" && graphAtom(g, b.b).el === "C";
                 }).forEach(function (b) {
                   [b.a, b.b].forEach(function (site) {
+                    if (site === r.a.id || (g === r.g &&
+                        (graphBond(g, r.a.id, site) || approachScore(g, r.a.id, site) < -100))) return;
                     var other = graphAtom(g, site === b.a ? b.b : b.a);
                     add([halfFromAtom(r.a.id, site), bondArrowTo(b.a, b.b, other.id, 1)],
-                      170 + cationScore(g, other) + hint(g) + hint(r.g),
+                      170 + cationScore(g, other) + hint(g) + hint(r.g) +
+                        (g === r.g ? approachScore(g, r.a.id, site) +
+                          /* 5-exo-trig 动力学上赢 6-endo，哪怕后者自由基更稳定 */
+                          (graphDistance(g, r.a.id, site) + 1 === 5 ? 90 : 0) : 0),
                       "自由基的单电子进攻 C=C，π 键的另一个电子留在较稳定的碳上。");
                   });
                 });
                 return;
               }
               g.atoms.forEach(function (host) {
-                var h = host.el === "C" && graphHydrogenId(g, host);
-                if (h) {
+                var h = host.el === "C" && host.id !== r.a.id && graphHydrogenId(g, host);
+                var dist = g === r.g ? graphDistance(g, r.a.id, host.id) : 0;
+                if (h && (g !== r.g || (dist >= 3 && dist <= 5))) {
                   add([halfFromAtom(r.a.id, h), bondArrowTo(host.id, h, host.id, 1)],
-                    150 + cationScore(g, host) + hint(g) + hint(r.g),
+                    150 + cationScore(g, host) + hint(g) + hint(r.g) +
+                      (dist === 4 ? 80 : 0),
                     "自由基夺走一个氢原子，C–H 键的另一个电子留在碳上。");
+                }
+                /* 锡/硅自由基夺卤代烷的卤素（Bu3SnH 还原的链传递） */
+                if (isHalogenEl(host.el) && g !== r.g) {
+                  graphNbrs(g, host.id).filter(function (e) {
+                    return e.atom.el === "C";
+                  }).forEach(function (e) {
+                    add([halfFromAtom(r.a.id, host.id),
+                      bondArrowTo(host.id, e.atom.id, e.atom.id, 1)],
+                      185 + cationScore(g, e.atom) + hint(g) + hint(r.g),
+                      "自由基夺走卤素原子，C–" + host.el + " 键的另一个电子留在碳上，生成碳自由基。");
+                  });
                 }
                 if (isHalogenEl(host.el)) {
                   graphNbrs(g, host.id).filter(function (e) {
@@ -8409,7 +9626,7 @@
       });
       var rawSteps = (Array.isArray(ai.arrow_steps) ? ai.arrow_steps :
         Array.isArray(ai.steps) ? ai.steps :
-        Array.isArray(ai.mechanism_steps) ? ai.mechanism_steps : []).slice(0, 8);
+        Array.isArray(ai.mechanism_steps) ? ai.mechanism_steps : []).slice(0, 10);
       var parsedSteps = rawSteps.map(function (s) {
         s = s && typeof s === "object" ? s : {};
         return { raw: s,
@@ -8711,7 +9928,18 @@
         nucleophilic_capture: 7, enolate_formation: 8, sn1_ionization: 9,
         tetrahedral_collapse: 10, e1_deprotonation: 11, radical_addition: 12,
         radical_abstraction: 13, rearomatization: 14, proton_transfer: 15,
-        lewis_acid_activation: 16, coordination: 17, radical_homolysis: 18 };
+        lewis_acid_activation: 16, coordination: 17, radical_homolysis: 18,
+        conjugate_addition: 3, snar_addition: 2, organometallic_addition: 3,
+        hydride_transfer: 4, heteroatom_substitution: 4, halonium_formation: 2,
+        hydroboration: 3, ozonolysis_addition: 3, dipolar_cycloaddition: 5,
+        sigmatropic_33: 5, electrocyclization: 5, cycloaddition_22: 6,
+        cycloreversion: 6, e1cb_elimination: 8, decarboxylation: 8,
+        heterolysis: 9, enolization: 8, alpha_elimination: 9,
+        wittig_collapse: 10, cheletropic_extrusion: 10, snar_elimination: 11,
+        radical_beta_scission: 12, radical_coupling: 13,
+        single_electron_transfer: 12, oxidative_addition: 7,
+        transmetalation: 7, reductive_elimination: 10,
+        beta_hydride_elimination: 10, ligand_dissociation: 16 };
       var stepIndexes = (first.candidateCounts || []).map(function (n, i) { return i; })
         .filter(function (i) { return first.candidateCounts[i] > 1; })
         .sort(function (a, b) {
@@ -8911,7 +10139,7 @@
         return s && typeof s === "object" &&
           (mechSpeciesList(s, ["left", "reactants", "before"]).length ||
            mechSpeciesList(s, ["right", "products", "after"]).length || s._check);
-      }).slice(0, 8);
+      }).slice(0, 10);
       var fallback = false;
       if (!steps.length) {
         var left = structureList(data, "reactants"), right = structureList(data, "products");
@@ -10010,9 +11238,9 @@
     "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
     "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null}。" +
     "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。given_intermediate 和 product 是答案钥匙，程序拿它们反推位点和核对，绝对不许把它们写进任何一步的 species 当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。" +
-    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，分子内关环也算）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子）、carbonyl_addition（亲核试剂或烯醇负离子进攻羰基/亚胺/腈）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C）、coordination（孤对配位到路易斯酸）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
+    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，分子内关环也算）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子）、carbonyl_addition（亲核试剂或烯醇负离子进攻羰基/亚胺/腈）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C，分子内环化也算）、coordination（孤对配位到路易斯酸/金属/磷）、enolization（夺质子化羰基的 α-H 生成烯醇）、conjugate_addition（Michael 1,4-加成攻 β 碳）、snar_addition（SNAr 攻连离去基团的环碳生成 Meisenheimer 负离子）、snar_elimination（Meisenheimer 负离子挤走离去基团）、e1cb_elimination（负离子挤走 β 位离去基团，羟醛脱水）、decarboxylation（脱羧，β-酮酸协同或羧酸根）、halonium_formation（烯烃加溴/氯生成三元环卤鎓离子）、heterolysis（重氮掉 N2、缩醛掉醇成氧鎓离子等异裂）、heteroatom_substitution（攻 S/P/Si/B，SOCl2、PBr3、TsCl、硅醚、磷酰基转移）、hydride_transfer（Cannizzaro/MPV 氢负离子转移）、organometallic_addition（格氏/有机锂/有机锌攻羰基、腈或 CO2）、hydroboration（硼氢化协同加成）、ozonolysis_addition（臭氧环加成生成初级臭氧化物）、alpha_elimination（α-消除生成卡宾）、sigmatropic_33（Cope/Claisen 重排 [3,3]）、electrocyclization（4π/6π 电环化）、cycloreversion（逆 Diels–Alder/逆 [2+2]）、cycloaddition_22（光照 [2+2]）、wittig_collapse（氧磷杂环丁烷塌陷成烯烃）、cheletropic_extrusion（环丁砜挤出 SO2）、dipolar_cycloaddition（1,3-偶极环加成，叠氮–炔、腈氧化物、重氮）、radical_coupling（自由基偶联/链终止）、radical_beta_scission（自由基 β-断裂）、single_electron_transfer（碱金属/低价金属单电子转移，Birch、羰基自由基负离子）、oxidative_addition（金属插进 C–X）、transmetalation（转金属化）、reductive_elimination（还原消除）、beta_hydride_elimination（β-氢消除）、ligand_dissociation（配体解离）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
     "species 规则：只列这一步键在变的结构 id，通常 1 到 2 个。中间体用它来历的 id 指代：S1 关环生成的并合双环还是写 S1，酰氯 S3 活化成的酰基正离子还是写 S3，ALCL3 活化后变成的 AlCl4- 还是写 ALCL3，H3O 捐出质子后变成的水还是写 H3O。旁观物、反离子、上一步副产物不要列（去质子生成的叔丁醇不进关环步，等着反应的底物不进活化步）。图上没画的试剂只能从程序试剂表按 id 点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O，硝化的亲电体直接用 NO2PLUS、不要另拆混酸生成硝酰正离子那一步，磺化用 SO3），需要第二分子同一试剂写如 H2O_2；试剂表和结构表里都没有的底物不许凭空编。" +
-    "拆步规则：arrow_steps 按基元步给 1 到 8 步，有中间体就单独一步，质子转移单独一步，SN2、E2 就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；酯化/酰基取代按质子化、羰基加成、质子转移、四面体塌陷、去质子拆。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
+    "拆步规则：arrow_steps 按基元步给 1 到 10 步，有中间体就单独一步，质子转移单独一步，SN2、E2、周环反应就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。硝化直接拿 NO2PLUS 当亲电体拆 aromatic_attack、rearomatization（第二步 species 写底物和 H2O），不要画混酸生成硝酰正离子的质子转移；SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；常见机理照固定配方拆，不要自创步序：Fischer 酯化/内酯化/酸性酯水解五步——proton_transfer 质子化羧基或酯的羰基氧（label 必须写明「羧基羰基氧质子化」或「酯羰基氧质子化」，分子里同时有醛基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 羟基或水进攻羰基碳（内酯化只写底物本身）、proton_transfer 质子转移（只写底物，程序把质子从进攻氧转到离去羟基上）、tetrahedral_collapse 塌陷脱水或脱醇、proton_transfer 去质子还回催化剂；皂化拆 OH 的 carbonyl_addition、tetrahedral_collapse、proton_transfer；酰氯氨解/醇解拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；亚胺/烯胺生成拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；缩醛生成在半缩醛后拆 proton_transfer、heterolysis 生成氧鎓离子、nucleophilic_capture、proton_transfer，缩醛水解反过来；羟醛拆 enolate_formation、carbonyl_addition、proton_transfer，脱水再加 enolate_formation 和 e1cb_elimination；Claisen 缩合拆 enolate_formation、carbonyl_addition、tetrahedral_collapse、proton_transfer；Michael 拆 enolate_formation（或直接亲核试剂）、conjugate_addition、proton_transfer，Robinson 环化在 Michael 后接羟醛配方；SNAr 拆 snar_addition、snar_elimination；烯烃加溴/卤代醇拆 halonium_formation、sn2 开环（需要时再 proton_transfer）；环氧化物酸开环拆 proton_transfer、sn2，碱开环只 sn2；醇加 SOCl2 拆 heteroatom_substitution、sn2（氯离子直接背面进攻，不要插去质子步），TsCl 活化用 heteroatom_substitution 后接 sn2；Wittig 拆 proton_transfer 生成叶立德、carbonyl_addition、coordination 关氧磷杂环丁烷、wittig_collapse；格氏试剂拆 organometallic_addition、proton_transfer 水解；Cannizzaro 拆 carbonyl_addition、hydride_transfer、proton_transfer；β-酮酸加热只 decarboxylation 一步（烯醇互变可再加 proton_transfer）；频哪醇重排拆 proton_transfer、heterolysis 或 sn1_ionization、rearrangement、proton_transfer；重氮盐水解拆 heterolysis、nucleophilic_capture、proton_transfer；自由基链拆 radical_homolysis、radical_abstraction、radical_abstraction 或 radical_addition，终止用 radical_coupling；硼氢化只 hydroboration 一步（氧化步结构表里没有就不要编）；臭氧第一步 ozonolysis_addition；Cope/Claisen 重排、电环化、Diels–Alder、逆 Diels–Alder、[2+2]、1,3-偶极环加成各一步；交叉偶联拆 oxidative_addition、transmetalation、reductive_elimination，Heck 收尾用 beta_hydride_elimination。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
     "输出前自检：每个结构都定了角色；给定中间体和产物没进任何一步的 species；每步 step_type 在表里、species 是这一步真正参与的来历 id；步序能一步步生成图上给定的中间体和产物（进攻位点程序会按给定产物反推，你只要把步序和类型给对）。确认内容里没有的官能团、条件和数字不要编造；转述里结构连接、取代位置或双键位置有两种说法、但锁定结构表已经定死的，不算不确定，不要写进 recognition_note、也不要因此降低 recognition_confidence（以锁定表为准就是答案，R 以甲基代替同样不算）；只有试剂、条件、题号这类锁定表定不了的看不清，才在 recognition_note 写明，骨架不要自己改。" +
     PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     function solvePhotoLocked(host, question, ctx) {
