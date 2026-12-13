@@ -31,3 +31,9 @@ or key exam points, rate explanation, energy curve, and one self-test question.
 - Electrophilic aromatic substitution: sigma complex resonance forms, aromaticity restored by deprotonation.
 - Free-radical substitution: initiation, propagation, termination stages.
 - Coordination: ligand lone pairs donate into metal centre; state coordination number and geometry.
+
+## Animation accuracy rules (2026-12-13)
+- SN2 must show 180° backside attack, five-coordinate transition state with partial (dashed) C–Nu / C–LG bonds and three substituents coplanar, then umbrella-like Walden inversion. Bond breaking/forming must be visible.
+- SN1 must show the planar sp2 carbocation with empty p orbital and + charge, attack from both faces (racemization), and note carbocation rearrangement (e.g. methyl shift in 3,3-dimethylbutan-2-ol system).
+- Every mechanism animation: intermediates/transition states drawn, charges shown, curved arrows from electron source to sink, atom/charge conservation checked.
+- AI-generated atom coordinates are unreliable: structures are rendered by program from SMILES (2D via SmilesDrawer, MIT), AI only judges and explains. Mismatched SMILES => text only, never a wrong picture.
