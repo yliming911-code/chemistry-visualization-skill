@@ -44,7 +44,7 @@ export default {
     } catch {
       return json({ error: "请求格式不对" }, 400, origin);
     }
-    const { system, user, deviceId, unlockCode, imageDataUrl } = body || {};
+    const { system, user, deviceId, unlockCode, imageDataUrl, mode } = body || {};
     if ((!user && !imageDataUrl) || !deviceId)
       return json({ error: "缺少问题或设备标识" }, 400, origin);
     if (String(user).length > 8000)
@@ -128,12 +128,27 @@ export default {
           }),
         }
       );
-      if (!vresp.ok)
-        return json({ error: "图片识别失败，请拍清楚一点重试" }, 502, origin);
+      if (!vresp.ok) {
+        // first use: accept Meta license, then retry once
+        await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID)}/ai/run/@cf/meta/llama-3.2-11b-vision-instruct`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${env.CF_API_TOKEN}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ prompt: "agree" }),
+          }
+        );
+        return json({ error: "视觉模型首次启用中，请再点一次拍照解题" }, 502, origin);
+      }
       const vdata = await vresp.json();
       const transcription = vdata?.choices?.[0]?.message?.content ?? "";
       if (!transcription.trim())
         return json({ error: "没识别出题目，请拍清楚一点重试" }, 502, origin);
+      if (mode === "transcribe")
+        return json({ transcription, paid }, 200, origin);
       userText = `学生拍照上传的机理题，识别转述如下：\n${transcription}\n\n请按系统要求生成平面机理答案。${userText}`;
     }
 
