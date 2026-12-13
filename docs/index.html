@@ -227,6 +227,8 @@
       .viz-controls input[type="range"] { flex: 1 1 140px; min-height: 44px; accent-color: var(--accent); margin: 0; }
       .stage-label { font-weight: 820; font-size: 15.5px; margin-top: 14px; }
       .stage-desc { color: var(--muted); font-size: 14px; min-height: 46px; margin-top: 2px; }
+      .stage-flow { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+      .viz-hidden { margin: 12px 0; }
       ol.steps { margin: 6px 0; padding-left: 24px; }
       ol.steps li { margin: 8px 0; }
       ol.steps li::marker { color: var(--accent-text); font-family: var(--mono); font-weight: 700; font-size: 13px; }
@@ -1837,10 +1839,174 @@
       });
       return { count: count, charge: charge };
     }
-    function validateResult(data, kind) {
+    function addCounts(target, counts, factor) {
+      Object.keys(counts || {}).forEach(function (k) {
+        target[k] = (target[k] || 0) + counts[k] * (factor || 1);
+      });
+      return target;
+    }
+    function countKeys(a, b) {
+      var keys = {};
+      Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { keys[k] = 1; });
+      return Object.keys(keys).sort(function (x, y) {
+        var order = { C: 0, H: 1 };
+        var ox = order[x] == null ? 2 : order[x], oy = order[y] == null ? 2 : order[y];
+        return ox !== oy ? ox - oy : (x < y ? -1 : x > y ? 1 : 0);
+      });
+    }
+    function countsTotal(counts, ignoreH) {
+      return Object.keys(counts || {}).reduce(function (sum, k) {
+        return sum + (ignoreH && k === "H" ? 0 : counts[k] || 0);
+      }, 0);
+    }
+    function countsMatch(a, b) {
+      return countKeys(a, b).every(function (k) { return (a[k] || 0) === (b[k] || 0); });
+    }
+    function countsLabel(counts, ignoreH) {
+      return countKeys(counts, {}).filter(function (k) {
+        return counts[k] && !(ignoreH && k === "H");
+      }).map(function (k) { return k + counts[k]; }).join(" ");
+    }
+    function normalizeElement(src) {
+      var s = String(src || "").trim();
+      return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "";
+    }
+    /* validation 缺失时，从方程式兜底数原子；只处理一条明确的反应式，条件注释先剔掉。 */
+    function equationReactionCounts(src) {
+      var s = String(src || "")
+        .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, function (c) { return "₀₁₂₃₄₅₆₇₈₉".indexOf(c); })
+        .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g, "")
+        .replace(/（[^）]*）/g, "")
+        .replace(/\([^)]*(?:,|，|催化|加热|回流|°C|℃|Δ|conc|heat)[^)]*\)/gi, "")
+        .replace(/—[^→⇌↔⟶]*?(?=[→⇌↔⟶])/g, "")
+        .replace(/--[^>]*?-->/g, "→");
+      if (/[|；;]/.test(s)) return null;
+      var parts = s.split(/⇌|↔|→|⟶|->|=>/);
+      if (parts.length === 1 && /\s+=\s+/.test(s)) parts = s.split(/\s+=\s+/);
+      if (parts.length !== 2) return null;
+      function side(text) {
+        var t = String(text || "")
+          .replace(/^[^：:]*[：:]/, "")
+          .replace(/\d+(?:\.\d+)?\s*(?:°C|℃)/gi, "")
+          .replace(/[↑↓]/g, "")
+          .replace(/\((?:s|l|g|aq)\)/gi, "")
+          .trim();
+        if (!t || /不反应|无反应/.test(t)) return null;
+        var total = {}, found = false;
+        (/\s\+\s/.test(t) ? t.split(/\s+\+\s+/) : t.split("+")).forEach(function (term) {
+          var x = String(term || "").trim()
+            .replace(/^[，,、\s]+|[，,、。\s]+$/g, "")
+            .replace(/\d*[+-]$/, "");
+          if (!x) return;
+          var m = x.match(/^(\d+(?:\.\d+)?)\s*(.+)$/);
+          var counts = parseFormulaCounts(m ? m[2] : x);
+          if (Object.keys(counts).length) {
+            addCounts(total, counts, m ? +m[1] : 1);
+            found = true;
+          }
+        });
+        return found ? total : null;
+      }
+      var reactants = side(parts[0]), products = side(parts[1]);
+      return reactants || products ? { reactants: reactants, products: products, source: "方程式" } : null;
+    }
+    function validationReactionCounts(data) {
+      var v = data.validation;
+      if (!v) return null;
+      var reactants = Array.isArray(v.reactants) && v.reactants.length ? sideTotals(v.reactants).count : null;
+      var products = Array.isArray(v.products) && v.products.length ? sideTotals(v.products).count : null;
+      if (reactants && !Object.keys(reactants).length) reactants = null;
+      if (products && !Object.keys(products).length) products = null;
+      return reactants || products ? { reactants: reactants, products: products, source: "反应物/产物清单" } : null;
+    }
+    function expectedVisualizationCounts(data) {
+      var reaction = validationReactionCounts(data) || equationReactionCounts(data.equation);
+      if (reaction) {
+        return {
+          counts: reaction.products || reaction.reactants,
+          reactants: reaction.reactants,
+          products: reaction.products,
+          source: reaction.source,
+          unbalanced: !!(reaction.reactants && reaction.products && !countsMatch(reaction.reactants, reaction.products))
+        };
+      }
+      var counts = parseFormulaCounts(data.visualization && data.visualization.formula);
+      return Object.keys(counts).length ? { counts: counts, source: "动画总分子式" } : null;
+    }
+    /* AI 原子图必须与完整反应对上：要么含全部 H，要么明确省略 H 且重原子齐全。 */
+    function checkVisualizationCounts(data) {
+      var viz = data.visualization || {};
+      var atoms = Array.isArray(viz.atoms) ? viz.atoms.filter(function (a) { return a && a.element; }) : [];
+      if (!atoms.length) return { state: "empty" };
+      var actual = {};
+      atoms.forEach(function (a) {
+        var e = normalizeElement(a.element);
+        if (e) actual[e] = (actual[e] || 0) + 1;
+      });
+      var expectedInfo = expectedVisualizationCounts(data);
+      if (!expectedInfo) return { state: "unknown", actual: actual };
+      var expected = expectedInfo.counts;
+      var declared = String(viz.hydrogens || "").toLowerCase();
+      var omitted = /omit|hidden|省略|不画|重原子/.test(declared) ? true
+        : /complete|full|全部|完整/.test(declared) ? false
+        : !actual.H && expected.H > 0;
+      var differences = [];
+      if (expectedInfo.unbalanced) {
+        differences.push("反应物总和 " + countsLabel(expectedInfo.reactants) +
+          " 与产物总和 " + countsLabel(expectedInfo.products) + " 本身不一致");
+      }
+      countKeys(actual, expected).forEach(function (k) {
+        if (omitted && k === "H" && !actual.H) return;
+        var want = omitted && k === "H" ? 0 : (expected[k] || 0);
+        if ((actual[k] || 0) !== want) differences.push(k + " 应为 " + want + "、图里 " + (actual[k] || 0));
+      });
+      return {
+        state: differences.length ? "mismatch" : "pass",
+        actual: actual, expected: expected, omitted: omitted,
+        differences: differences, source: expectedInfo.source
+      };
+    }
+    function stageTextHTML(viz) {
+      var stages = viz && Array.isArray(viz.stages) ? viz.stages.filter(Boolean) : [];
+      if (!stages.length) return "";
+      return "<h4>分步说明</h4><ol class=\"steps\">" + stages.map(function (s) {
+        return "<li><b>" + esc(s.label || "步骤") + "。</b>" + esc(s.description || "") +
+          (s.electron_flow ? '<span class="stage-flow">电子转移：' + esc(s.electron_flow) + "</span>" : "") + "</li>";
+      }).join("") + "</ol>";
+    }
+    function hiddenVisualizationHTML(check) {
+      if (!check || check.state === "unknown") {
+        return '<div class="notice viz-hidden"><b>动画原子无法与产物核对，已隐藏。</b>下面只保留分步文字和电子转移说明。</div>';
+      }
+      return '<div class="notice viz-hidden"><b>动画原子与产物不一致，已隐藏。</b>图里共 ' +
+        countsTotal(check.actual) + " 个原子（" + esc(countsLabel(check.actual)) + "），按" +
+        (check.omitted ? "省略 H 后的重原子" : "产物") + "应为 " + countsTotal(check.expected, check.omitted) +
+        " 个（" + esc(countsLabel(check.expected, check.omitted)) + "）：" +
+        esc(check.differences.join("；")) + "。下面只保留分步文字和电子转移说明。</div>";
+    }
+    function normalizedVisualization(viz) {
+      var out = {};
+      Object.keys(viz || {}).forEach(function (k) { out[k] = viz[k]; });
+      out.atoms = (viz.atoms || []).map(function (a) {
+        return { element: normalizeElement(a.element), x: a.x, y: a.y, z: a.z };
+      });
+      return out;
+    }
+    function validateResult(data, kind, opts) {
+      opts = opts || {};
       var issues = [], checked = false;
       var viz = data.visualization || {};
-      if (Array.isArray(viz.atoms) && Array.isArray(viz.bonds)) {
+      var vizCheck = opts.ai ? checkVisualizationCounts(data) : null;
+      if (vizCheck && vizCheck.state === "mismatch") {
+        issues.push("动画原子与产物不一致（" + vizCheck.differences.join("，") + "）");
+        checked = true;
+      } else if (vizCheck && vizCheck.state === "unknown") {
+        issues.push("动画原子没有可核对的反应物/产物分子式");
+        checked = true;
+      } else if (vizCheck && vizCheck.state === "pass") {
+        checked = true;
+      }
+      if (Array.isArray(viz.atoms) && viz.atoms.length && Array.isArray(viz.bonds)) {
         var cap = { H: 1, C: 4, N: 4, O: 3, F: 1, B: 4 };
         var used = viz.atoms.map(function () { return 0; });
         viz.bonds.forEach(function (b) {
@@ -1849,8 +2015,9 @@
           if (o > 0) { used[b[0]] += o; used[b[1]] += o; }
         });
         viz.atoms.forEach(function (a, i) {
-          if (a && cap[a.element] != null && used[i] > cap[a.element] + 0.01) {
-            issues.push("结构图里有 " + a.element + " 成键数 " + used[i] + "，超过正常价态");
+          var element = a && normalizeElement(a.element);
+          if (element && cap[element] != null && used[i] > cap[element] + 0.01) {
+            issues.push("结构图里有 " + element + " 成键数 " + used[i] + "，超过正常价态");
           }
         });
         checked = true;
@@ -1873,17 +2040,21 @@
         issues.push("AI 没给出可校验的反应物/产物清单，无法核对守恒");
         checked = true;
       }
-      if (kind === "builder" && data.reacts === false && !issues.length) return { state: "none", issues: [] };
-      if (!checked) return { state: "none", issues: [] };
-      return { state: issues.length ? "fail" : "pass", issues: issues,
-        scope: hasSides ? "原子/电荷守恒与价态" : "结构图价态" };
+      if (kind === "builder" && data.reacts === false && !issues.length) {
+        return { state: "none", issues: [], vizCheck: vizCheck };
+      }
+      if (!checked) return { state: "none", issues: [], vizCheck: vizCheck };
+      var scope = hasSides ? "原子/电荷守恒与价态" : "结构图价态";
+      if (vizCheck && vizCheck.state === "pass") scope = hasSides ? "守恒、动画原子与价态" : "动画原子与价态";
+      return { state: issues.length ? "fail" : "pass", issues: issues, scope: scope, vizCheck: vizCheck };
     }
 
-    function renderResult(host, data, kind) {
+    function renderResult(host, data, kind, opts) {
+      opts = opts || {};
       host.innerHTML = "";
       var card = el("article", "card result-card");
       host.appendChild(card);
-      var check = validateResult(data, kind);
+      var check = validateResult(data, kind, opts);
       var badges = "";
       if (kind === "builder") {
         badges += data.reacts
@@ -1917,8 +2088,18 @@
         html += quizHTML([data.self_test.question, data.self_test.answer || ""]);
       }
       card.innerHTML = html;
-      if (data.visualization && Array.isArray(data.visualization.atoms) && data.visualization.atoms.length) {
-        mountViz($(".viz-slot", card), data.visualization);
+      var viz = data.visualization || {};
+      var slot = $(".viz-slot", card);
+      if (opts.ai) {
+        if (check.vizCheck && check.vizCheck.state === "pass") {
+          mountViz(slot, normalizedVisualization(viz));
+        } else if (check.vizCheck && (check.vizCheck.state === "mismatch" || check.vizCheck.state === "unknown")) {
+          slot.innerHTML = hiddenVisualizationHTML(check.vizCheck) + stageTextHTML(viz);
+        } else if (Array.isArray(viz.stages) && viz.stages.length) {
+          slot.innerHTML = '<p class="muted">这次没有可显示的结构图，下面是分步说明。</p>' + stageTextHTML(viz);
+        }
+      } else if (Array.isArray(viz.atoms) && viz.atoms.length) {
+        mountViz(slot, viz);
       }
       wireQuiz(card);
       card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
@@ -2108,26 +2289,35 @@
     /* ============ AI 调用（Cloudflare Worker 后端） ============ */
     var WORKER_URL = "https://chemistry-ai.yliming911.workers.dev/";
     var VIZ_RULE =
-      "visualization 规则：atoms 给 6 到 16 个原子，element 用元素符号（如 C、O、Br），x/y/z 在 -3.5 到 3.5 之间，" +
-      "摆成能看清机理的三维示意（反应中心在中间，进攻的试剂在一侧，离去基团在另一侧）；" +
-      "bonds 是 [i,j,order]，i/j 是 atoms 下标，order 单键1、双键2、三键3、芳香键1.5、形成中或断裂中的键必须写 0；" +
-      "碳的实键键级和不超过 4，氢不超过 1。stages 给 3 到 4 步。";
+      "visualization 规则（最重要，先数原子再画）：坐标可以是教学示意，但 atoms 清单不能省略；atoms 必须包含所画完整分子或完整反应的全部原子，" +
+      "数量由分子式决定，不设 6 到 16 个之类上限，禁止为了简洁只画反应中心，禁止漏掉甲基、亚甲基、副产物或系数对应的分子。" +
+      "有具体反应时，atoms 的元素计数必须与 validation 的反应物总和、产物总和完全相同（例如乙酸+乙醇酯化总和是 C4H10O3，完整画法必须有 4C、10H、3O，不能只画 C1H2O2 之类片段）；" +
+      "催化剂、溶剂、旁观离子若未计入 validation，不得额外画成原子，只能在 stages 文字里说明。若有多种条件或产物，visualization 只画其中一条明确路径，validation 必须与所画路径对应，其他可能只在文字里列出。" +
+      "氢只能二选一：hydrogens=\"complete\" 时画出全部 H；hydrogens=\"omitted\" 时一个 H 都不画，但所有重原子必须齐全且计数准确。禁止只画一部分 H。" +
+      "formula 填动画所含全部原子的完整总分子式（反应填反应物/产物共同总和，单个分子或不反应时填所画分子的总和，省略 H 时仍填含 H 的完整式；没有具体分子时填空字符串）。" +
+      "element 用标准元素符号（如 C、O、Br），不要用 R、X 或基团缩写；x/y/z 约在 -4.5 到 4.5 之间，坐标要符合真实连接关系和大致几何：实键两端距离约 1.0–1.8，形成中或断裂中的键可稍长，未成键原子不要重叠，反应中心在中间，进攻试剂和离去基团分居两侧。" +
+      "bonds 是 [i,j,order]，i/j 必须是 atoms 的真实下标，逐条核对连接对象；order 单键1、双键2、三键3、芳香键1.5、形成中或断裂中的键写0；不要连不存在的键，碳的实键键级和不超过4，氢不超过1，氧、氮也要符合正常价态。" +
+      "stages 给 3 到 4 步，每步写清 label、description、electron_flow。输出前逐个元素复数 atoms，并与 formula 和 validation 对照；如果无法同时保证计数、坐标和键连接正确，就把 atoms 和 bonds 都设为空数组，只保留简短 stages 文字，宁可少给 stages 文字也不要编原子、编坐标或编键。";
+    var CONDITION_RULE =
+      "条件准确性规则：conditions、equation、direct_answer、key_points 和 stages 里的温度、催化剂、溶剂必须与具体反应对应，禁止把相近反应的条件串过来；" +
+      "不确定精确温度时只写加热、回流、催化剂等定性条件，不要编数字。特别注意：乙酸与乙醇酯化是浓硫酸催化、加热回流（可移走水或用过量原料推动平衡），不得写 170℃；" +
+      "170℃ 浓硫酸是乙醇分子内脱水制乙烯，140℃ 主要是乙醇分子间脱水制乙醚。";
     var SAFETY_RULE =
       "安全规则：如果问题涉及爆炸物、化学武器、剧毒物或管制药物的制备方法、配方、用量或提纯，必须拒绝给出制备细节，" +
       "在 direct_answer 里说明不能提供，并可简述一般化学原理或安全知识；教科书层面的常规反应机理可以正常讲。";
     var VALIDATION_RULE =
-      "validation 规则：涉及具体反应时填 {\"reactants\":[{\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}],\"products\":[...]}，" +
-      "formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），方程式必须配平、原子和电荷都守恒，催化剂和溶剂不计入；" +
-      "没有具体反应或不反应时填 null。";
+      "validation 规则：涉及具体反应时必须填 {\"reactants\":[{\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}],\"products\":[...]}，" +
+      "reactants 和 products 要列全所有反应物、产物、副产物（包括水）和系数；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），方程式必须配平、原子和电荷都守恒，催化剂和溶剂不计入。" +
+      "前端会按这里的总原子数校验 visualization.atoms；有多种路径时 validation 只对应所画的那一条。没有具体反应或不反应时填 null，但 visualization.formula 仍要填所画分子的完整总分子式。";
     var QA_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"方程式或空字符串\",\"key_points\":[\"要点\"]," +
       "\"common_mistake\":\"最常见的错误\",\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"}," +
       "\"validation\":null," +
-      "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\"}]," +
+      "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"formula\":\"完整总分子式\",\"hydrogens\":\"complete 或 omitted\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]," +
       "\"atoms\":[{\"element\":\"C\",\"x\":0,\"y\":0,\"z\":0}],\"bonds\":[[0,1,1]]}}。" +
-      VIZ_RULE + VALIDATION_RULE + SAFETY_RULE +
+      VIZ_RULE + CONDITION_RULE + VALIDATION_RULE + SAFETY_RULE +
       "化学必须准确：机理箭头从电子对出发；不确定的就说明不确定，不要编造数据、条件或产率。";
     var BUILDER_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文。用户会给你两个自己搭的结构（分子式、SMILES、电荷）和可选条件，" +
@@ -2136,13 +2326,13 @@
       "\"products\":[\"产物名称和分子式\"],\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式；不反应写不反应及极端条件下的反应（如有）\"," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"易错点\",\"self_test\":{\"question\":\"自测题\",\"answer\":\"答案\"}," +
       "\"confidence_note\":\"高/中/低 + 一句理由\",\"validation\":null," +
-      "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]," +
+      "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"formula\":\"完整总分子式\",\"hydrogens\":\"complete 或 omitted\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]," +
       "\"atoms\":[{\"element\":\"C\",\"x\":0,\"y\":0,\"z\":0}],\"bonds\":[[0,1,1]]}}。" +
       "判断原则：敢说不反应——没有官能团、没有进攻位点、或常温下活化能太高就老实说 reacts=false 并解释什么条件才行，绝不硬编反应；" +
       "如果温度、溶剂、浓度不同会得到不同产物（如乙醇加浓硫酸 170°C 得乙烯、140°C 得乙醚），必须把几种可能和条件差异都列出来；" +
       "如果用户搭的结构价态不合理或不像真实分子，先在 direct_answer 里指出问题再判断；" +
       "confidence_note 必须诚实：教科书标准反应写高，推测性或条件敏感的写中或低。" +
-      VIZ_RULE + VALIDATION_RULE + SAFETY_RULE;
+      VIZ_RULE + CONDITION_RULE + VALIDATION_RULE + SAFETY_RULE;
 
     /* 试用 / 解锁：设备标识与解锁码存本机，后端是试用次数和解锁码的最终裁判 */
     var store = {
@@ -2271,7 +2461,7 @@
         '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
       callAI(system, user).then(function (text) {
         var data = parseAIJSON(text);
-        if (data && (data.direct_answer || data.equation)) renderResult(host, data, kind);
+        if (data && (data.direct_answer || data.equation)) renderResult(host, data, kind, { ai: true });
         else renderPlain(host, text);
       }).catch(function (err) {
         renderError(host, err.message || "请求失败，稍后再试");
