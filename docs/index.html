@@ -791,7 +791,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，最终产物对不上给定产物时程序会自动换候选位点重试，中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -6802,12 +6802,16 @@
         String(step.note || step.description || "") + " " + String(step.conditions || "") +
         " " + String((context.plan && context.plan.label) || "") +
         " " + String((context.plan && context.plan.task) || "");
-      /* 程序模板生成的步自带步类型，校验不许再按文字猜（SN2 关环的
-         说明里有「吡咯…进攻」，猜就会误报芳香亲电） */
+      /* 骨架锁定的步是程序按基元步模板在锁定骨架上生成的，箭头和
+         中间体在生成时已经模拟执行并查过价态；这里只再查守恒、价态、
+         编号和衔接，绝不跑给 AI 自写结构准备的旧芳香整步校验，也不
+         按文字猜步类型（SN2 关环的说明里有「吡咯…进攻」，旧校验就是
+         这样把正确的关环误报成芳香亲电进攻、σ 络合物不对的） */
+      var lockedProgram = !!(step._program || context.locked);
       var programType = step._type || null;
-      var intent = programType &&
+      var intent = lockedProgram && (!programType ||
           ["proton_transfer", "enolate_formation", "e2", "e1_deprotonation",
-           "rearomatization"].indexOf(programType) < 0 ? null :
+           "rearomatization"].indexOf(programType) < 0) ? null :
         protonTransferIntent(stepKindText) ||
         structuralProtonIntent(left.map(function (r) { return r.st; }));
       var missing = {}, loneChecked = false, arrowSpecs = [];
@@ -6866,16 +6870,18 @@
       if (Object.keys(missing).length) {
         addIssue("弯箭头编号 " + Object.keys(missing).join("、") + " 在左边结构里不存在", 25);
       }
-      /* 基元步整步校验（截图里 Step 4、5 的错法）：芳香亲电进攻
-         必须有「环内 C=C 双键 → 亲电碳」一支，且右边的 σ 络合物
-         取代基连在保留 H 的 sp3 环碳上、不许连环氮；去质子恢复
-         芳香性必须找得到那个 sp3 环碳，碱的孤对指它的 H，另一支
-         从那根 C–H 键出发进环内。不对就带具体改法让 AI 重答这一步。 */
+      /* 旧基元步整步校验只给 AI 自写结构和箭头的非锁定流程用（截图里
+         Step 4、5 的错法）：芳香亲电进攻必须有「环内 C=C 双键 → 亲电
+         碳」一支，且右边的 σ 络合物取代基连在保留 H 的 sp3 环碳上、
+         不许连环氮；去质子恢复芳香性必须找得到那个 sp3 环碳，碱的
+         孤对指它的 H，另一支从那根 C–H 键出发进环内。不对就带具体
+         改法让 AI 重答这一步。骨架锁定结果不进这两段：它的位点、箭头
+         和 σ 络合物是模板构造出来的，再拿文字和结构特征反猜只会误报。 */
       function mappedIs(n, species, local) {
         var r = n != null ? maps[n] : null;
         return !!r && r.species === species && r.local === local;
       }
-      if (arrows.length && (programType ? programType === "aromatic_attack" : isAromaticAttackText(stepKindText))) {
+      if (!lockedProgram && arrows.length && isAromaticAttackText(stepKindText)) {
         var hasRingAttack = arrowSpecs.some(function (s) {
           if (!s.fromBond) return false;
           var p = maps[s.fromBond[0]], q = maps[s.fromBond[1]];
@@ -6901,7 +6907,7 @@
             "该碳变 sp3 并保留它原来的 H，正电荷在环上；不许把酰基连到环氮上", 35);
         }
       }
-      if (arrows.length && (programType ? programType === "rearomatization" : isRearomatizationText(stepKindText))) {
+      if (!lockedProgram && arrows.length && isRearomatizationText(stepKindText)) {
         var sigmaRec = null;
         left.forEach(function (r, si) {
           if (sigmaRec || !r.st) return;
@@ -8227,7 +8233,11 @@
           });
         }
       }
-      var best = null;
+      /* 候选不只留第一名：先按位点打分、给定结构反推排序，再把结果
+         完全相同的候选并掉（AlCl4- 的四个 Cl、对称位点这类）。最终
+         产物对不上给定产物时，执行层就按这张表逐个换位点重跑整条
+         计划，不必回去让 AI 猜编号。 */
+      var ranked = [];
       candidates.forEach(function (c) {
         var sim = simulateLockedArrows(pool, c.arrows);
         if (sim.issues.length) return;
@@ -8243,21 +8253,35 @@
           return env.givenFps[identityFingerprint(graphToStruct(f))];
         })) score += 650;
         if (c.lookahead) score += c.lookahead(sim) || 0;
-        if (!best || score > best.score) {
-          best = { arrows: c.arrows, sim: sim, score: score, flow: c.flow,
-            label: c.label, type: type };
-        }
+        ranked.push({ arrows: c.arrows, sim: sim, score: score, flow: c.flow,
+          label: c.label, type: type });
       });
-      return best;
+      ranked.sort(function (a, b) { return b.score - a.score; });
+      var seenCandidate = {}, unique = [];
+      ranked.forEach(function (c) {
+        var key = c.type + "|" + c.sim.indexes.join(",") + "|" +
+          c.sim.right.map(function (g) {
+            return identityFingerprint(graphToStruct(g));
+          }).sort().join("+");
+        if (seenCandidate[key]) return;
+        seenCandidate[key] = 1;
+        unique.push(c);
+      });
+      return env.allCandidates ? unique : (unique[0] || null);
     }
     /* 执行 AI 的分步计划：结构池只放起始物和图上画了的试剂，给定
        中间体和给定产物永远不进池（它们只是答案钥匙，上一版 Step 4
        直接拿给定中间体 S2 当底物、和程序自己生成的那份打架，就是
        这么乱的）。每步按步类型走基元步模板生成箭头，AI 报的原子
        编号一概不看（旧格式的 arrows 只借结构来历当线索）；中间体
-       程序生成后回池。回 {data, issues, score}，issues 给重答用。 */
-    function executeLockedAnswer(ai, ctx) {
+       程序生成后回池。choices 指定每步用模板候选表里的第几个位点
+       （缺省第一名），最终产物对不上给定产物时由下面的
+       executeLockedAnswer 换位点反复调用这里。回 {data, issues,
+       score} 外加给定结构命中情况和每步候选数，issues 给重答用。 */
+    function executeLockedAnswerOnce(ai, ctx, choices) {
+      choices = choices || [];
       var issues = [], score = 0;
+      var candidateCounts = [], chosenTypes = [], givenChecks = [];
       function issue(message, weight) { issues.push(message); score += weight || 10; }
       var roles = {}, labels = {};
       (Array.isArray(ai.structure_roles) ? ai.structure_roles : []).forEach(function (r) {
@@ -8359,9 +8383,20 @@
         [inferLockedStepType(text), declared].forEach(function (t) {
           if (t && types.indexOf(t) < 0) types.push(t);
         });
-        var env = { pool: pool, text: text, hints: hints, givenFps: givenFps };
-        var result = null;
-        types.some(function (t) { result = lockedTemplateArrows(env, t); return !!result; });
+        var env = { pool: pool, text: text, hints: hints, givenFps: givenFps,
+          allCandidates: true };
+        /* 候选表按步类型优先序拼接（文字认出的类型在前、AI 填的
+           step_type 在后），每类最多留十二个不同结果的位点。正常
+           执行用第一名；换位点重试时 choices[si] 指到表里别的位置，
+           连「文字认错类型、AI 填的才对」也能在重试里换过来。 */
+        var candidates = [];
+        types.forEach(function (t) {
+          candidates = candidates.concat((lockedTemplateArrows(env, t) || []).slice(0, 12));
+        });
+        candidateCounts[si] = candidates.length;
+        var choice = choices[si] || 0;
+        var result = candidates[choice < candidates.length ? choice : 0] || null;
+        if (result) chosenTypes[si] = result.type;
         if (!result) {
           issue("第 " + (si + 1) + " 步「" + title + "」程序按基元步模板" +
             (types.length ? "（" + types.join("/") + "）" : "") +
@@ -8445,6 +8480,7 @@
     var hit = (role === "product"? pool: generated).some(function (g) {
     return identityFingerprint(graphToStruct(g)) === want;
     });
+    givenChecks.push({ id: x.id, role: role, matched: hit});
     if (!hit && steps.length) {
     issue("程序生成的" + (role === "product"? "最终产物": "中间体") +
     "与图上给定的 " + x.id + "（" + x.smiles + "）对不上：" +
@@ -8499,7 +8535,102 @@
     starting: initial.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};}),
     precursors: precursors.map(function (g) { return { label: g.label, smiles: graphSmiles(g)};})
     };
-    return { data: data, issues: issues, score: score};
+    return { data: data, issues: issues, score: score, givenChecks: givenChecks,
+    candidateCounts: candidateCounts, stepTypes: chosenTypes,
+    executedSteps: steps.length};
+    }
+    /* 最终产物对不上图上给定产物（S4 这类）时，不把问题直接甩回 AI
+       改计划：模板每步都留了候选位点表，这里程序自己换位点重跑整条
+       计划——先逐个单步换（芳香进攻的环上位点最先试，其余定区域
+       选择性的步按重要性排），还对不上再试两步同时换的组合。骨架、
+       步序和参与结构全程不变，变的只是模板选哪个原子；找到对上给定
+       产物的组合就用那一稿，试完仍对不上才带问题让 AI 改角色或步序。
+       次数和时间都有上限，免得候选多的题把页面卡住。 */
+    function executeLockedAnswer(ai, ctx) {
+      function cloneAI() { return JSON.parse(JSON.stringify(ai)); }
+      function stateOf(r) {
+        var given = r.givenChecks || [];
+        var products = given.filter(function (g) { return g.role === "product"; });
+        return { total: products.length,
+          matched: products.filter(function (g) { return g.matched; }).length,
+          givenMatched: given.filter(function (g) { return g.matched; }).length,
+          givenTotal: given.length };
+      }
+      var first = executeLockedAnswerOnce(cloneAI(), ctx, []);
+      var firstState = stateOf(first);
+      if (!firstState.total || firstState.matched === firstState.total ||
+          !first.executedSteps) return first;
+      var best = first, bestState = firstState, perfect = null;
+      var runs = 1, tried = { "": 1 }, deadline = Date.now() + 3000;
+      function consider(choices) {
+        if (perfect || runs >= 96 || Date.now() > deadline) return;
+        var key = choices.map(function (c, i) { return c ? i + ":" + c : ""; })
+          .filter(Boolean).join(",");
+        if (tried[key]) return;
+        tried[key] = 1;
+        runs++;
+        var r = executeLockedAnswerOnce(cloneAI(), ctx, choices);
+        var s = stateOf(r);
+        if (s.matched > bestState.matched ||
+            (s.matched === bestState.matched &&
+              (s.givenMatched > bestState.givenMatched ||
+                (s.givenMatched === bestState.givenMatched && r.score < best.score)))) {
+          best = r; bestState = s;
+        }
+        if (s.total && s.matched === s.total && s.givenMatched === s.givenTotal) {
+          perfect = r;
+        }
+      }
+      var priority = { aromatic_attack: 0, electrophilic_addition: 1, sn2: 2,
+        carbonyl_addition: 3, e2: 4, rearrangement: 5, diels_alder: 6,
+        nucleophilic_capture: 7, enolate_formation: 8, sn1_ionization: 9,
+        tetrahedral_collapse: 10, e1_deprotonation: 11, radical_addition: 12,
+        radical_abstraction: 13, rearomatization: 14, proton_transfer: 15,
+        lewis_acid_activation: 16, coordination: 17, radical_homolysis: 18 };
+      var stepIndexes = (first.candidateCounts || []).map(function (n, i) { return i; })
+        .filter(function (i) { return first.candidateCounts[i] > 1; })
+        .sort(function (a, b) {
+          var pa = priority[first.stepTypes[a]], pb = priority[first.stepTypes[b]];
+          return (pa == null ? 19 : pa) - (pb == null ? 19 : pb) || b - a;
+        });
+      /* 单步换位点：其余步仍用模板第一名，后面的步会按新中间体重新找位点 */
+      stepIndexes.forEach(function (si) {
+        for (var c = 1; c < first.candidateCounts[si]; c++) {
+          var choices = [];
+          choices[si] = c;
+          consider(choices);
+        }
+      });
+      /* 两步同时选错时单换一步对不上，再试最要紧的几步两两组合 */
+      if (!perfect && bestState.matched < bestState.total) {
+        var main = stepIndexes.slice(0, 4);
+        main.forEach(function (a, ai2) {
+          main.slice(ai2 + 1).forEach(function (b) {
+            var maxA = Math.min(first.candidateCounts[a] - 1, 5);
+            var maxB = Math.min(first.candidateCounts[b] - 1, 5);
+            for (var ca = 1; ca <= maxA; ca++) {
+              for (var cb = 1; cb <= maxB; cb++) {
+                var choices = [];
+                choices[a] = ca;
+                choices[b] = cb;
+                consider(choices);
+              }
+            }
+          });
+        });
+      }
+      var out = perfect || best;
+      out.data._lockedSiteRuns = runs;
+      if (stateOf(out).matched < stateOf(out).total) {
+        /* 重试过还对不上，提示要说实话：不是没试，是候选位点都试了 */
+        function retriedText(s) {
+          return s.replace("位点已由程序按给定产物反推，仍对不上",
+            "程序已自动换候选位点重试（共 " + runs + " 种组合），仍对不上");
+        }
+        out.issues = out.issues.map(retriedText);
+        out.data._lockedWarnings = (out.data._lockedWarnings || []).map(retriedText);
+      }
+      return out;
     }
 
     /* ============ 逆合成核验（Hugging Face，失败不阻塞） ============
@@ -8712,11 +8843,14 @@
           'stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>' +
           '<path d="M76 9 L62 2.5 L65.5 9 L62 15.5 Z" fill="#141414"/></svg></div>';
         /* 每一步单独校验并标在这一步下面：分段答题时用答题当场的
-           校验结果，一次答完的也在这里补查，不让某一步的错误藏进总校验 */
+           校验结果，一次答完的也在这里补查，不让某一步的错误藏进总校验。
+           骨架锁定结果一律现查并带锁定标记，不用任何预存校验结果，
+           免得旧芳香校验的误报从 _check 里漏回来 */
         var stepCheck = null;
         if (!fallback) {
-          stepCheck = step._check || validateMechanismStep(step, {
+          stepCheck = (data._locked ? null : step._check) || validateMechanismStep(step, {
             available: available,
+            locked: !!data._locked,
             isFirst: si === 0, isLast: si === steps.length - 1,
             reactants: structureList(data, "reactants"),
             products: structureList(data, "products")
@@ -10032,7 +10166,7 @@
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data._locked) {
         html += '<p class="muted small"><span class="badge good">骨架锁定</span> ' +
-          "每步底物来自 DECIMER/RDKit 清洗后的结构，AI 只定了角色、步类型和参与结构，弯箭头由程序按基元步模板生成、位点按给定产物反推，中间体程序算。</p>";
+          "每步底物来自 DECIMER/RDKit 清洗后的结构，AI 只定了角色、步类型和参与结构，弯箭头由程序按基元步模板生成、位点按给定产物反推（对不上会自动换候选位点重试），中间体程序算。</p>";
         if (data._lockedWarnings && data._lockedWarnings.length) {
           html += '<div class="notice" style="margin:10px 0"><b>分步计划仍有不确定处。</b>' +
             esc(data._lockedWarnings.join("；")) +
