@@ -37,6 +37,7 @@ where your platform accepts Agent Skills. Then ask things like:
 - `references/mechanisms.md` — core mechanism library
 - `references/compounds.md` — starter compound set
 - `examples/ai-qa-tool.md` — AI Q&A tool specification: answer plus matching visualization
+- `examples/structure-builder.md` — build any structure, AI judges the reaction and generates the mechanism 结构搭建 + AI 反应判断
 
 ## Safety 安全说明
 
