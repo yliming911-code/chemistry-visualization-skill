@@ -1257,7 +1257,7 @@
     /* ============ 14 个核心机理 ============ */
     var MECHANISMS = [
       {
-        n: "酸碱质子转移", cat: "基础 · Brønsted 酸碱",
+        id: "acid_base", n: "酸碱质子转移", cat: "基础 · Brønsted 酸碱",
         eq: "CH₃COOH + OH⁻ → CH₃COO⁻ + H₂O",
         cond: "水溶液，常温；反应极快，平衡偏向生成更弱的酸和更弱的碱一侧。",
         steps: [
@@ -1290,7 +1290,7 @@
         ]
       },
       {
-        n: "SN1 单分子亲核取代", cat: "取代 · 碳正离子",
+        id: "sn1", n: "SN1 单分子亲核取代", cat: "取代 · 碳正离子",
         eq: "(CH₃)₃CBr + 2H₂O → (CH₃)₃COH + H₃O⁺ + Br⁻",
         cond: "叔（或可稳定碳正离子的）卤代烷 + 极性质子溶剂（如水、乙醇），亲核试剂弱也可以。",
         steps: [
@@ -1356,7 +1356,7 @@
         }
       },
       {
-        n: "SN2 双分子亲核取代", cat: "取代 · 一步背面进攻",
+        id: "sn2", n: "SN2 双分子亲核取代", cat: "取代 · 一步背面进攻",
         eq: "CH₃Br + OH⁻ → CH₃OH + Br⁻",
         cond: "甲基或伯卤代烷 + 强亲核试剂，极性非质子溶剂（DMSO、丙酮）更快；叔卤代烷空间位阻太大，基本不走 SN2。",
         steps: [
@@ -1395,7 +1395,7 @@
         ]
       },
       {
-        n: "E1 单分子消除", cat: "消除 · 碳正离子",
+        id: "e1", n: "E1 单分子消除", cat: "消除 · 碳正离子",
         eq: "(CH₃)₃COH —浓H₂SO₄, Δ→ (CH₃)₂C=CH₂ + H₂O",
         cond: "叔醇用酸加热就脱水（叔卤代烷则在极性质子溶剂中加热，不需要酸）；加热有利于消除（生成气体/小分子，熵增），常与 SN1 竞争。",
         steps: [
@@ -1435,7 +1435,7 @@
         ]
       },
       {
-        n: "E2 双分子消除", cat: "消除 · 一步反式共平面",
+        id: "e2", n: "E2 双分子消除", cat: "消除 · 一步反式共平面",
         eq: "CH₃CH₂Br + OH⁻ —乙醇, Δ→ CH₂=CH₂ + Br⁻ + H₂O",
         cond: "强碱（醇溶液中的 OH⁻、叔丁醇钾）+ 加热；水溶液偏取代、醇溶液加热偏消除，是经典考点。",
         steps: [
@@ -1468,7 +1468,7 @@
         ]
       },
       {
-        n: "烯烃亲电加成", cat: "加成 · Markovnikov",
+        id: "electrophilic_addition", n: "烯烃亲电加成", cat: "加成 · Markovnikov",
         eq: "CH₃CH=CH₂ + HBr → CH₃CHBrCH₃（主产物）",
         cond: "常温；无过氧化物时按 Markovnikov 规则，有过氧化物时 HBr 走自由基机理得反 Markovnikov 产物。",
         steps: [
@@ -1501,7 +1501,7 @@
         ]
       },
       {
-        n: "烯烃水合", cat: "加成 · 酸催化",
+        id: "alkene_hydration", n: "烯烃水合", cat: "加成 · 酸催化",
         eq: "CH₂=CH₂ + H₂O —H₃PO₄, 高温高压→ CH₃CH₂OH",
         cond: "工业上磷酸催化、约 300°C、6–7 MPa；实验室常用稀硫酸催化。酸是催化剂，最后再生。",
         steps: [
@@ -1535,7 +1535,7 @@
       },
 
       {
-        n: "羰基亲核加成", cat: "加成 · C=O 极性键",
+        id: "carbonyl_addition", n: "羰基亲核加成", cat: "加成 · C=O 极性键",
         eq: "(CH₃)₂C=O —①NaBH₄ ②H₂O→ (CH₃)₂CHOH",
         cond: "NaBH₄ 在甲醇/乙醇中常温即可还原醛酮，不还原酯和羧酸（选择性是考点）；LiAlH₄ 更强但遇水剧烈反应。",
         steps: [
@@ -1568,7 +1568,7 @@
         ]
       },
       {
-        n: "酯化与酯水解", cat: "缩合 · 可逆平衡",
+        id: "esterification", n: "酯化与酯水解", cat: "缩合 · 可逆平衡",
         eq: "CH₃COOH + CH₃CH₂OH ⇌ CH₃COOCH₂CH₃ + H₂O（浓H₂SO₄, Δ）",
         cond: "酯化：浓硫酸催化兼吸水、加热回流；水解：稀酸加热（可逆）或 NaOH 溶液加热（皂化，不可逆）。",
         steps: [
@@ -1607,7 +1607,7 @@
         ]
       },
       {
-        n: "芳香亲电取代", cat: "取代 · 保住芳香性",
+        id: "aromatic_substitution", n: "芳香亲电取代", cat: "取代 · 保住芳香性",
         eq: "C₆H₆ + Br₂ —FeBr₃→ C₆H₅Br + HBr",
         cond: "FeBr₃（或铁粉）作催化剂极化 Br₂；苯的 π 电子离域稳定，不用催化剂与 Br₂ 基本不反应（与烯烃形成对比）。",
         steps: [
@@ -1640,7 +1640,7 @@
         ]
       },
       {
-        n: "自由基取代", cat: "自由基 · 链反应",
+        id: "radical_substitution", n: "自由基取代", cat: "自由基 · 链反应",
         eq: "CH₄ + Cl₂ —光照/加热→ CH₃Cl + HCl（可继续取代）",
         cond: "紫外光或高温；黑暗常温不反应。产物是混合物，控制原料比例可让某一种为主。",
         steps: [
@@ -1679,7 +1679,7 @@
         ]
       },
       {
-        n: "氧化还原", cat: "无机 · 电子转移",
+        id: "redox", n: "氧化还原", cat: "无机 · 电子转移",
         eq: "Zn + Cu²⁺ → Zn²⁺ + Cu",
         cond: "锌片放入硫酸铜溶液常温即反应：锌表面析出红色铜，蓝色逐渐变浅。金属活动性 Zn > Cu。",
         steps: [
@@ -1711,7 +1711,7 @@
         ]
       },
       {
-        n: "配位", cat: "无机 · 配位键",
+        id: "coordination", n: "配位", cat: "无机 · 配位键",
         eq: "Cu²⁺ + 4NH₃ → [Cu(NH₃)₄]²⁺（深蓝色）",
         cond: "向硫酸铜溶液滴加氨水：先生成浅蓝色 Cu(OH)₂ 沉淀，氨水过量沉淀溶解成深蓝色溶液。",
         steps: [
@@ -1744,7 +1744,7 @@
         ]
       },
       {
-        n: "沉淀离子反应", cat: "无机 · 离子反应",
+        id: "precipitation", n: "沉淀离子反应", cat: "无机 · 离子反应",
         eq: "Ag⁺ + Cl⁻ → AgCl↓（白色）",
         cond: "溶液中 Ag⁺ 与 Cl⁻ 浓度乘积超过溶度积 Ksp≈1.8×10⁻¹⁰ 即沉淀，极稀也会沉淀。",
         steps: [
@@ -3007,6 +3007,35 @@
       return { state: issues.length ? "fail" : "pass", issues: issues, scope: scope, vizCheck: vizCheck };
     }
 
+    /* AI 动态不如预设明确，所以 AI 不再自己编动画：它只在 preset_mechanism 里
+       匹配 14 个预设机理的 id（或 null），命中就直接播机理库手工做的完整动画
+       （关键帧 + 弯箭头，SN1 连重排示例一起）；没命中只留 SMILES 结构图和分步文字。 */
+    function presetMechanismOf(data) {
+      if (!data || data.reacts === false || typeof data.preset_mechanism !== "string") return null;
+      var id = data.preset_mechanism.trim().toLowerCase();
+      for (var i = 0; i < MECHANISMS.length; i++) {
+        if (MECHANISMS[i].id === id) return MECHANISMS[i];
+      }
+      return null;
+    }
+    function mountPresetMechanism(slot, m, hasScenes) {
+      slot.appendChild(el("h4", null, "预设机理动画：" + esc(m.n)));
+      slot.appendChild(el("p", "muted small",
+        "机理库里的完整版（分步关键帧 + 电子转移弯箭头），用课本示例演示：" + esc(m.eq) + "。" +
+        (hasScenes ? "你这个反应的具体反应物和产物结构，看下面的 SMILES 结构图。" : "")));
+      var main = el("div");
+      slot.appendChild(main);
+      mountViz(main, { title: m.n, atoms: m.atoms, bonds: m.bonds, view: m.view, stages: mechStages(m) });
+      if (m.extra) {
+        slot.appendChild(el("h4", null, esc(m.extra.title)));
+        slot.appendChild(el("p", null, esc(m.extra.intro)));
+        var extra = el("div");
+        slot.appendChild(extra);
+        mountViz(extra, { title: m.extra.title, atoms: m.extra.atoms, bonds: m.extra.bonds,
+          view: m.extra.view, stages: mechStages(m.extra) });
+      }
+    }
+
     function renderResult(host, data, kind, opts) {
       opts = opts || {};
       host.innerHTML = "";
@@ -3055,19 +3084,34 @@
       card.innerHTML = html;
       var viz = data.visualization || {};
       var slot = $(".viz-slot", card);
-      if (structure && structure.scenes) {
-        /* 结构图由程序按 SMILES 生成；分步文字照常播放，最后一步自动切到产物 */
+      var preset = opts.ai ? presetMechanismOf(data) : null;
+      if (!opts.ai && structure && structure.scenes) {
+        /* 内置示例：结构图由程序按 SMILES 生成，分步播放，最后一步自动切到产物 */
         mountViz(slot, { title: viz.title || "反应结构", scenes: structure.scenes,
           stages: Array.isArray(viz.stages) ? viz.stages : [], view: [-0.28, 0.42] });
       } else if (opts.ai) {
-        var reason = structure && structure.errors && structure.errors.length
-          ? structure.errors.join("；")
-          : "AI 这次没有给出可核对的 SMILES 结构";
-        if (check.vizCheck && check.vizCheck.state === "mismatch") {
-          slot.innerHTML = hiddenVisualizationHTML(check.vizCheck) + stageTextHTML(viz);
-        } else if ((Array.isArray(viz.stages) && viz.stages.length) || (structure && structure.errors.length)) {
-          slot.innerHTML = '<div class="notice viz-hidden"><b>不画结构图。</b>' + esc(reason) +
-            "。下面只保留分步文字和电子转移说明——宁可没图，也不能错图。</div>" + stageTextHTML(viz);
+        /* 命中预设就播预设动画；AI 的 stages 只作分步文字讲解，绝不播 AI 编的动态。
+           SMILES 结构图静态显示（反应物/产物可手动切换），所以不传 stages。 */
+        if (preset) mountPresetMechanism(slot, preset, !!(structure && structure.scenes));
+        if (structure && structure.scenes) {
+          if (preset) slot.appendChild(el("h4", null, "本反应的结构（程序按 SMILES 生成）"));
+          var structSlot = el("div");
+          slot.appendChild(structSlot);
+          mountViz(structSlot, { title: viz.title || "反应结构", scenes: structure.scenes,
+            stages: [], view: [-0.28, 0.42] });
+          slot.insertAdjacentHTML("beforeend", stageTextHTML(viz));
+        } else {
+          var reason = structure && structure.errors && structure.errors.length
+            ? structure.errors.join("；")
+            : "AI 这次没有给出可核对的 SMILES 结构";
+          if (!preset && check.vizCheck && check.vizCheck.state === "mismatch") {
+            slot.insertAdjacentHTML("beforeend", hiddenVisualizationHTML(check.vizCheck) + stageTextHTML(viz));
+          } else if (preset || (Array.isArray(viz.stages) && viz.stages.length) ||
+              (structure && structure.errors.length)) {
+            slot.insertAdjacentHTML("beforeend",
+              '<div class="notice viz-hidden"><b>不画结构图。</b>' + esc(reason) +
+              "。下面只保留分步文字和电子转移说明——宁可没图，也不能错图。</div>" + stageTextHTML(viz));
+          }
         }
       } else if (Array.isArray(viz.atoms) && viz.atoms.length) {
         mountViz(slot, viz);
@@ -3282,7 +3326,14 @@
       "如果某个 SMILES 你不确定，就把它的 smiles 留空字符串，宁可没有图也不要编结构。";
     var STAGES_RULE =
       "visualization 规则：只含 type、title 和 stages。stages 给 3 到 4 步，每步写清 label、description、electron_flow，箭头永远从电子对出发。" +
-      "有具体反应时最后一步必须是生成产物，因为前端会在最后一步把结构图从反应物切到产物；中间体和过渡态只在文字里讲清，不要声称图里画了中间体。";
+      "stages 只作分步文字讲解，前端不会把它做成动画；有具体反应时最后一步讲生成产物，中间体和过渡态在文字里讲清，不要声称 SMILES 结构图里画了中间体。";
+    /* 动画不由 AI 编：AI 只匹配预设机理 id，前端播机理库手工做的完整动画 */
+    var PRESET_RULE =
+      "preset_mechanism 规则：机理动画由前端预设播放，你不用也不能编动画，只负责匹配。preset_mechanism 只能填下面 14 个 id 之一或 null：" +
+      MECHANISMS.map(function (m) { return m.id + "（" + m.n + "）"; }).join("、") + "。" +
+      "只有当本次反应的机理确实就是其中一个时才填对应 id，哪怕底物和课本示例不同（例如溴乙烷加氢氧根也是 sn2、叔丁基溴水解是 sn1、苯的硝化是 aromatic_substitution、酯水解填 esterification）；" +
+      "烯烃酸催化加水填 alkene_hydration，不要填 electrophilic_addition，electrophilic_addition 是烯烃加 HX、卤素这类亲电加成。" +
+      "不反应、只讲单个分子、机理不在清单里（例如狄尔斯-阿尔德、格氏试剂、燃烧、聚合），或你拿不准走哪条时，一律填 null，绝不要硬凑一个相近的。";
     var CONDITION_RULE =
       "条件准确性规则：conditions、equation、direct_answer、key_points 和 stages 里的温度、催化剂、溶剂必须与具体反应对应，禁止把相近反应的条件串过来；" +
       "不确定精确温度时只写加热、回流、催化剂等定性条件，不要编数字。特别注意：乙酸与乙醇酯化是浓硫酸催化、加热回流（可移走水或用过量原料推动平衡），不得写 170℃；" +
@@ -3294,10 +3345,10 @@
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"方程式或空字符串\",\"key_points\":[\"要点\"]," +
-      "\"common_mistake\":\"最常见的错误\",\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"}," +
+      "\"common_mistake\":\"最常见的错误\",\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
       "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}],\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
       "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]}}。" +
-      STRUCTURE_RULE + STAGES_RULE + CONDITION_RULE + SAFETY_RULE +
+      STRUCTURE_RULE + STAGES_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE +
       "化学必须准确：机理箭头从电子对出发；不确定的就说明不确定，不要编造数据、条件或产率。";
     var BUILDER_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文。用户会给你两个自己搭的结构（分子式、SMILES、电荷）和可选条件，" +
@@ -3307,13 +3358,13 @@
       "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
       "\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式；不反应写不反应及极端条件下的反应（如有）\"," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"易错点\",\"self_test\":{\"question\":\"自测题\",\"answer\":\"答案\"}," +
-      "\"confidence_note\":\"高/中/低 + 一句理由\"," +
+      "\"confidence_note\":\"高/中/低 + 一句理由\",\"preset_mechanism\":null," +
       "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]}}。" +
       "判断原则：敢说不反应——没有官能团、没有进攻位点、或常温下活化能太高就老实说 reacts=false 并解释什么条件才行，绝不硬编反应；" +
       "如果温度、溶剂、浓度不同会得到不同产物（如乙醇加浓硫酸 170°C 得乙烯、140°C 得乙醚），必须把几种可能和条件差异都列出来；" +
       "如果用户搭的结构价态不合理或不像真实分子，先在 direct_answer 里指出问题再判断；" +
       "confidence_note 必须诚实：教科书标准反应写高，推测性或条件敏感的写中或低。" +
-      STRUCTURE_RULE + STAGES_RULE + CONDITION_RULE + SAFETY_RULE;
+      STRUCTURE_RULE + STAGES_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
 
     /* 试用 / 解锁：设备标识与解锁码存本机，后端是试用次数和解锁码的最终裁判 */
     var store = {
