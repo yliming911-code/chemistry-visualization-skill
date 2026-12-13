@@ -3356,15 +3356,18 @@
         if (ch === "#") { pending = 3; i++; continue; }
         if (ch === ":") { pending = 1.5; i++; continue; }
         if (ch === "/" || ch === "\\" || ch === "~") { i++; continue; }
-        if (/[1-9]/.test(ch)) {
-          if (cur < 0) throw new Error("环编号 " + ch + " 前面没有原子");
-          if (rings[ch] != null) {
-            var other = rings[ch];
+        if (/[1-9]/.test(ch) || (ch === "%" && /^\d{2}/.test(s.substr(i + 1, 2)))) {
+          /* RDKit 多环结构会写 %10 这样的两位环编号，不能因为它把
+             整串判成解析不了 */
+          var ringKey = ch === "%" ? s.substr(i, 3) : ch;
+          if (cur < 0) throw new Error("环编号 " + ringKey + " 前面没有原子");
+          if (rings[ringKey] != null) {
+            var other = rings[ringKey];
             var o2 = pending != null ? pending : (other.order != null ? other.order : (atoms[cur].ar && atoms[other.idx].ar ? 1.5 : 1));
             if (other.idx !== cur) bonds.push({ a: other.idx, b: cur, order: o2 });
-            delete rings[ch];
-          } else rings[ch] = { idx: cur, order: pending };
-          pending = null; i++; continue;
+            delete rings[ringKey];
+          } else rings[ringKey] = { idx: cur, order: pending };
+          pending = null; i += ringKey.length; continue;
         }
         if (ch === "[") {
           var end = s.indexOf("]", i);
@@ -6950,7 +6953,13 @@
     写不出五价碳。箭头本身写错（键不存在、碳超四价、产物对不上图上
     给定产物）就带具体问题让 AI 重答箭头，结构始终不重猜。 */
     function normalizeSmilesFragment(raw) {
-    var s = String(raw || "").trim().split(/\s+/)[0] || "";
+    /* 服务或用户手改可能带 S1: 前缀、引号、反引号或行尾标点，
+    先剥掉这些包装再认结构，免得有结构却触发不了锁定 */
+    var s = String(raw || "").trim()
+    .replace(/^`+|`+$/g, "").replace(/^["']|["']$/g, "")
+    .replace(/^(?:S\d+|结构\s*\d+|\d+)\s*[:：]\s*/i, "")
+    .split(/\s+/)[0] || "";
+    s = s.replace(/^["'`]+|["'`,;，；]+$/g, "");
     /* 通用基团按既定规则换甲基（[R19a]、[R]、* 都是），其余一字不动；
     映射号去掉，程序标箭头时自己重新标 */
     s = s.replace(/\[[^\]]*(?:R|\*)[^\]]*\]/g, "C")
@@ -7128,24 +7137,26 @@
     return "原子 " + atoms + "｜键 " + bonds;
     }
     /* 锁定上下文：清洗后能解析的 DECIMER 结构（编号和核对卡一致）+
-    程序试剂表。解析不了的行不进来，AI 也看不到它，没机会重猜。 */
+    程序试剂表。解析不了的行记进 rejected 交调用方拦下让用户改对或
+    删掉——有 DECIMER 结构时绝不静默丢行、更不回退让 AI 自己写
+    SMILES 的旧路径（旧路径正是原子不守恒、骨架被改写的来源）。 */
     function prepareLockedContext(lines) {
-    var structures = [];
-    (lines || []).forEach(function (line, i) {
-    var smiles = cleanedDecimerSmiles(line);
-    if (!smiles) return;
+    if (!lines || !lines.length) return null;
+    var structures = [], rejected = [];
+    lines.forEach(function (line, i) {
     var id = "S" + (i + 1);
+    var smiles = cleanedDecimerSmiles(line);
+    if (!smiles) { rejected.push(id); return;}
     try {
     structures.push({ id: id, smiles: smiles, graph: graphFromSmiles(id, smiles, id)});
-    } catch (e) { /* 清洗后仍解析不了：不进锁定表 */}
+    } catch (e) { rejected.push(id);}
     });
-    if (!structures.length) return null;
     var reagents = LOCKED_REAGENTS.map(function (r) {
     return { id: r[0], label: r[1], smiles: r[2], graph: graphFromSmiles(r[0], r[2], r[1])};
     });
     var byId = {};
     structures.concat(reagents).forEach(function (x) { byId[x.id] = x;});
-    return { structures: structures, reagents: reagents, byId: byId};
+    return { structures: structures, reagents: reagents, byId: byId, rejected: rejected};
     }
     function lockedContextText(ctx) {
     return "【锁定结构表（DECIMER/RDKit 清洗后的题目结构，程序已编好原子号；你只能按编号引用原子，如 S1.2，绝对不要写任何 SMILES 或结构）】\n" +
@@ -8818,7 +8829,9 @@
     paint("上一稿格式不对，正在让 AI 按箭头清单重答…");
     return attempt(n + 1, best, ["上一稿没有给出可用的 arrow_steps 箭头清单"]);
     }
-    return best? best.data: { plain: text};
+    if (best) return best.data;
+    throw new Error("骨架已锁定在 DECIMER 结构上，但 AI 这次没给出可用的弯箭头清单，" +
+    "结构没有交给 AI 重猜。再点一次解题通常就能拿到箭头。");
     }
     var result = executeLockedAnswer(ai, ctx);
     if (!best || result.score < best.score) best = result;
@@ -9294,17 +9307,16 @@
         return '<figure class="decimer-item"><b>S' + (i + 1) + "</b></figure>";
       }).join("");
       drawSmiles2D(grid, lines.map(function (smiles, i) {
-        return { smiles: smiles, name: "S" + (i + 1) };
+        return { smiles: cleanedDecimerSmiles(smiles) || smiles, name: "S" + (i + 1) };
       }));
       lines.forEach(function (smiles, i) {
         var item = grid.children[i];
         if (!item) return;
         var code = el("code", null, esc(smiles));
         item.appendChild(code);
-        try { parseSMILES(smiles); }
-        catch (err) {
+        if (!cleanedDecimerSmiles(smiles)) {
           item.appendChild(el("span", "decimer-unparsed",
-            "这串清洗后仍解析不了，不会进锁定结构表；对照原图改对或删掉。"));
+            "这串清洗后仍解析不了：对照原图改对或删掉这一行，改好前不会开始解题。"));
         }
       });
     }
@@ -9687,16 +9699,21 @@
       var fieldLines = values.map(function (v) {
           return "【" + v.label + "】" + (v.value || "（未单独填写，按转述全文理解）");
         }).join("\n");
-      /* 有清洗后能解析的 DECIMER 结构就走骨架锁定：tail 带的是程序
-         编好原子号的锁定结构表和试剂表，AI 只回箭头；一串都解析不了
-         才回退旧流程。结构表一字不截，转述过长先截转述。 */
+      /* 核对卡里只要还有 DECIMER 结构，这题就只能走骨架锁定：
+         tail 带程序编好原子号的锁定结构表和试剂表，AI 只回箭头。
+         哪怕只有一串解析不了也停下来让用户改对或删掉那一行，
+         绝不回退让 AI 自己写 SMILES 的旧路径——旧路径会改写骨架、
+         算出原子不守恒。只有 DECIMER 一串都没有时才用原流程。
+         结构表一字不截，转述过长先截转述。 */
       var locked = decimer.length ? prepareLockedContext(decimer) : null;
-      var decimerBlock = locked
-        ? "\n" + lockedContextText(locked)
-        : decimer.length
-          ? "\n【DECIMER 认出的题目结构（用户已核对；画出结构必须用这些 SMILES，不许自己猜）】\n" +
-            decimer.map(function (smiles, i) { return "S" + (i + 1) + ": " + smiles; }).join("\n")
-          : "";
+      if (locked && (locked.rejected.length || !locked.structures.length)) {
+        msg.textContent = (locked.rejected.length ? locked.rejected.join("、") + " 这几串" : "上面的结构") +
+          "清洗后仍解析不了。对照原图改对，或删掉对应那一行，再确认；" +
+          "有 DECIMER 结构时骨架必须锁定，不会改让 AI 自己猜结构。";
+        msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
+        return;
+      }
+      var decimerBlock = locked ? "\n" + lockedContextText(locked) : "";
       if (locked && decimerBlock.length > 5600) {
         msg.textContent = "锁定结构太多了（多半拍进了整页题）。只留下这道题的结构、删掉其余行，再确认。";
         msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
@@ -9706,9 +9723,7 @@
       (note ? "\n【用户补充说明】" + note : "") +
       (locked
         ? "\n字段与转述冲突时以字段为准，但骨架已锁定在上面的结构表里：转述和字段只定角色、条件和所问范围，你只按原子编号给弯箭头和讲解，不要写任何 SMILES 或结构。"
-        : decimer.length
-          ? "\n字段与转述冲突时以字段为准，但图上画出结构的骨架以 DECIMER SMILES 为准，转述和字段只定角色、条件和所问范围。只按以上确认内容解题，清单外不许凭空猜底物（题目中的 R、R2、NR2、CONR2 和 SMILES 里的 * 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。"
-          : "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。");
+        : "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造（题目中的 R、R2、NR2、CONR2 按系统硬规则以甲基代替，不算编造，必须给出 SMILES）。");
       var head = "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n";
       /* 锁定流程留出重答时附上程序问题清单的余量 */
       var budget = (locked ? 7000 : 7600) - head.length - tail.length;
@@ -9719,16 +9734,13 @@
         summary += "\nDECIMER/RDKit 清洗后的结构：" + locked.structures.map(function (x) {
           return x.id + " " + x.smiles;
         }).join("；");
-      } else if (decimer.length) {
-        summary += "\nDECIMER 结构：" + decimer.map(function (smiles, i) {
-          return "S" + (i + 1) + " " + smiles;
-        }).join("；");
       }
       if (note) summary += "\n补充说明：" + note;
       buttons.forEach(function (b) { b.disabled = true; });
-      /* 有锁定结构走骨架锁定（AI 只给箭头，程序生成中间体）；没有时
+      /* 有 DECIMER 结构必走骨架锁定（上面已拦下解析不了的串，所以
+         到这里 locked 与 decimer.length 同真同假）；一串都没有时
          解锁后分段答题，免费试用后端按每次调用计、只有 1 次，仍一次答完 */
-      var segmented = !!savedCode && !locked;
+      var segmented = !!savedCode && !decimer.length;
       btn.textContent = locked ? "AI 给箭头、程序生成中间体中…"
         : segmented ? "AI 分段解题中，多步题会慢一点…" : "AI 解题中，通常十几秒…";
       host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在按你确认的题目生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
