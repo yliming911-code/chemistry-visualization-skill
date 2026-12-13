@@ -433,6 +433,8 @@
         border-top: 1px solid var(--line);
         color: var(--faint); font-size: 12.5px; line-height: 1.7;
       }
+      footer a { color: var(--accent-text); text-decoration: none; }
+      footer a:hover { text-decoration: underline; }
       [hidden] { display: none !important; }
       @media (prefers-reduced-motion: reduce) {
         * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
@@ -621,7 +623,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按已校验的 SMILES 绘制。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按已校验的 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
 
     <script>
     "use strict";
@@ -849,19 +851,27 @@
         if (f >= 1) return listB;
         var mapA = {}, mapB = {}, keys = {};
         function key(b) { return Math.min(b[0], b[1]) + "-" + Math.max(b[0], b[1]); }
+        /* 键强连续插值：无键 0、形成中/断裂中的虚线键 0.5、单键 1、芳香键 1.5、双键 2。
+           断键因此是实线 → 青色虚线 → 淡出，成键正好反过来，中途不跳变。 */
+        function strength(b) {
+          if (!b) return 0;
+          var o = b[2] == null ? 1 : +b[2];
+          return o === 0 ? 0.5 : o;
+        }
         listA.forEach(function (b) { mapA[key(b)] = b; keys[key(b)] = 1; });
         listB.forEach(function (b) { mapB[key(b)] = b; keys[key(b)] = 1; });
         return Object.keys(keys).map(function (k) {
-          var a = mapA[k], b = mapB[k];
-          if (a && b) {
-            var oa = a[2] == null ? 1 : +a[2], ob = b[2] == null ? 1 : +b[2];
-            if (oa === ob) return a;
-            if (oa === 0 || ob === 0) return [a[0], a[1], 0, 1];
-            return [a[0], a[1], (oa + ob) / 2, 1];
-          }
-          if (a) return [a[0], a[1], 0, Math.max(0, 1 - f * 1.2)];
-          return [b[0], b[1], 0, Math.min(1, f * 1.2)];
-        }).filter(function (b) { return b[3] == null || b[3] > 0.02; });
+          var a = mapA[k], b = mapB[k], ref = a || b;
+          var sa = strength(a), sb = strength(b);
+          if (a && b && sa === sb) return a;
+          var s = sa + (sb - sa) * f;
+          if (s <= 0.015) return null;
+          if (s >= 1) return [ref[0], ref[1], s, 1, 0];
+          /* 第 5 个数是虚线层占比：0.5 以下纯虚线并按强度淡入淡出，
+             0.5–1 之间虚线与实线交叉淡化。 */
+          return [ref[0], ref[1], 1, Math.min(1, s / 0.5),
+            s <= 0.5 ? 1 : 1 - (s - 0.5) / 0.5];
+        }).filter(Boolean);
       }
       function frameState() {
         if (!animated || !keyframed) {
@@ -870,10 +880,18 @@
             marks: s0.marks || [], arrows: s0.arrows || [], spread: spread(st.p) };
         }
         var n = stages.length;
-        /* 关键帧落在每一步的中点：开头停在反应物、中间正好是过渡态/中间体、结尾停在产物 */
-        var t = Math.max(0, Math.min(n - 1, st.p * n - 0.5));
-        var i = Math.min(n - 2, Math.floor(t));
-        var f = t - i;
+        /* 每一步先在关键帧停住看清（过渡态/中间体不再一闪而过），再连续
+           过渡到下一步；最后一步全程停在产物。文字与画面同段切换：
+           过渡途中仍是当前步的说明，到达下一关键帧才换下一步。 */
+        var i = stageIndex();
+        if (i >= n - 1) {
+          var last = stages[n - 1] || {};
+          return { atoms: stageAtoms(n - 1), bonds: stageBonds(n - 1),
+            charges: last.charges || null, marks: last.marks || [],
+            arrows: last.arrows || [], spread: 1 };
+        }
+        var q = Math.max(0, Math.min(1, st.p * n - i));
+        var f = q <= 0.42 ? 0 : (q - 0.42) / 0.58;
         f = f * f * (3 - 2 * f);
         var A = stageAtoms(i), B = stageAtoms(i + 1);
         var mixed = A.map(function (a, j) {
@@ -912,7 +930,7 @@
           groups = [frameState()];
           centers = [{ x: s.w / 2, y: s.h / 2 }];
           k = keyframed
-            ? Math.min(s.w / 2 / (spanX + 0.42), s.h / 2 / (spanY + 0.68)) * 1.06
+            ? Math.min(s.w / 2 / (spanX + 0.66), s.h / 2 / (spanY + 0.72))
             : Math.min(s.w, s.h) / 2 / (span * (animated ? 1.30 : 1.08) + 0.70);
         }
         groups.forEach(function (g, i) { drawGroup(g, centers[i]); });
@@ -968,8 +986,8 @@
                 var p = pts[b[0]], q = pts[b[1]], order = b[2] == null ? 1 : +b[2];
                 var dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
                 var ux = -dy / len, uy = dx / len;
-                ctx.globalAlpha = b[3] == null ? 1 : b[3];
-                ctx.strokeStyle = "#8fa3b8"; ctx.lineCap = "round";
+                var alpha = b[3] == null ? 1 : b[3];
+                ctx.lineCap = "round";
                 function line(off, width, shrink, dash) {
                   var sx = p.x + ux * off + dx * shrink, sy = p.y + uy * off + dy * shrink;
                   var ex = q.x + ux * off - dx * shrink, ey = q.y + uy * off - dy * shrink;
@@ -977,14 +995,28 @@
                   ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
                 }
                 var w0 = Math.max(2.4, k * 0.10);
-                if (order === 0) {
+                function dashed(a) {
+                  if (a <= 0.02) return;
+                  ctx.globalAlpha = a;
                   ctx.strokeStyle = "#22d3ee"; ctx.shadowColor = "rgba(34,211,238,.85)"; ctx.shadowBlur = 8;
                   line(0, w0 * 0.85, 0.06, [5, 5]); ctx.shadowBlur = 0;
                 }
-                else if (order >= 3) { line(-w0 * 1.5, w0 * 0.8, 0, null); line(0, w0 * 0.8, 0, null); line(w0 * 1.5, w0 * 0.8, 0, null); }
-                else if (order >= 2) { line(-w0 * 0.95, w0 * 0.85, 0, null); line(w0 * 0.95, w0 * 0.85, 0, null); }
-                else if (order > 1) { line(0, w0, 0, null); line(w0 * 1.7, w0 * 0.7, 0.18, [4, 4]); }
-                else line(0, w0, 0, null);
+                function solid(a) {
+                  if (a <= 0.02) return;
+                  ctx.globalAlpha = a; ctx.strokeStyle = "#8fa3b8";
+                  if (order >= 3) { line(-w0 * 1.5, w0 * 0.8, 0, null); line(0, w0 * 0.8, 0, null); line(w0 * 1.5, w0 * 0.8, 0, null); }
+                  else if (order >= 2) { line(-w0 * 0.95, w0 * 0.85, 0, null); line(w0 * 0.95, w0 * 0.85, 0, null); }
+                  else if (order > 1) {
+                    line(0, w0, 0, null);
+                    /* π 键形成/断裂时第二条线按键级淡入淡出，芳香键 1.5 为全强度 */
+                    ctx.globalAlpha = a * Math.min(1, (order - 1) * 2);
+                    line(w0 * 1.7, w0 * 0.7, 0.18, [4, 4]);
+                  }
+                  else line(0, w0, 0, null);
+                }
+                if (b[4] != null) { solid(alpha * (1 - b[4])); dashed(alpha * b[4]); }
+                else if (order === 0) dashed(alpha);
+                else solid(alpha);
                 ctx.globalAlpha = 1;
               });
           }
@@ -1015,7 +1047,8 @@
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.fillText(text, x, y + 0.5);
           });
-          /* 自由基单电子与文字标注 */
+          /* 自由基单电子与文字标注；标注框记下来，弯箭头选弯曲方向时绕开它们 */
+          var markBoxes = [];
           (g.marks || []).forEach(function (m) {
             var p = pts[m.a];
             if (!p) return;
@@ -1030,6 +1063,7 @@
               var w = ctx.measureText(m.text).width + 14;
               x = Math.max(w / 2 + 4, Math.min(s.w - w / 2 - 4, x));
               y = Math.max(15, Math.min(s.h - 15, y));
+              markBoxes.push({ x1: x - w / 2, y1: y - 11.5, x2: x + w / 2, y2: y + 11.5 });
               ctx.beginPath();
               if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 11.5, w, 23, 11.5);
               else ctx.rect(x - w / 2, y - 11.5, w, 23);
@@ -1039,30 +1073,85 @@
               ctx.fillText(m.text, x, y + 0.5);
             }
           });
-          /* 电子转移弯箭头：永远从电子对（孤对电子或键中点）出发 */
+          /* 电子转移弯箭头（画法灵感来自 olomol，本页自研实现）：
+             起点吸附电子对——原子起点画孤对电子小点、箭头从小点出发，
+             键起点吸附键中点；终点停在成键原子/离去原子的球面外或目标键中点。
+             弯曲方向在几个候选里挑最不挡路的，绕开原子球（标签在球内）、
+             电荷角标和文字标注框；短箭头（如键中点 → 离去原子）也保证足够弧度。 */
+          var LONE_PAIR = { O: 1, N: 1, S: 1, P: 1, F: 1, Cl: 1, Br: 1, I: 1 };
           (g.arrows || []).forEach(function (spec) {
-            function pointOf(v) {
+            function anchorOf(v) {
               if (Array.isArray(v)) {
                 var a = pts[v[0]], b = pts[v[1]];
-                return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 2 } : null;
+                return a && b ? { bond: true, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 0 } : null;
               }
-              return pts[v] || null;
+              var p = pts[v];
+              return p ? { bond: false, p: p, x: p.x, y: p.y, r: p.r } : null;
             }
-            var from = pointOf(spec[0]), to = pointOf(spec[1]);
+            var from = anchorOf(spec[0]), to = anchorOf(spec[1]);
             if (!from || !to) return;
-            var bend = spec[2] == null ? 0.24 : spec[2];
+            var bend = spec[2] == null ? 0.26 : spec[2];
+            if (Math.abs(bend) < 0.24) bend = bend < 0 ? -0.24 : 0.24;
             var dx = to.x - from.x, dy = to.y - from.y, dist = Math.hypot(dx, dy) || 1;
             var ux = dx / dist, uy = dy / dist;
-            var sx = from.x + ux * Math.min(from.r + 4, dist * 0.3);
-            var sy = from.y + uy * Math.min(from.r + 4, dist * 0.3);
-            var ex = to.x - ux * Math.min(to.r + 7, dist * 0.3);
-            var ey = to.y - uy * Math.min(to.r + 7, dist * 0.3);
-            var cxp = (sx + ex) / 2 - (ey - sy) * bend;
-            var cyp = (sy + ey) / 2 + (ex - sx) * bend;
-            ctx.strokeStyle = "#22d3ee"; ctx.fillStyle = "#22d3ee"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
-            ctx.shadowColor = "rgba(34,211,238,.65)"; ctx.shadowBlur = 6;
-            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(cxp, cyp, ex, ey); ctx.stroke();
-            var ang = Math.atan2(ey - cyp, ex - cxp);
+            var sx = from.x + ux * (from.bond ? 0 : from.r + 12);
+            var sy = from.y + uy * (from.bond ? 0 : from.r + 12);
+            var ex = to.x - ux * (to.bond ? 0 : to.r + 7);
+            var ey = to.y - uy * (to.bond ? 0 : to.r + 7);
+            var chord = Math.hypot(ex - sx, ey - sy);
+            var scale = Math.max(chord * 1.2, dist * 0.95, 94);
+            var px = chord > 1 ? -(ey - sy) / chord : -uy;
+            var py = chord > 1 ? (ex - sx) / chord : ux;
+            function controlFor(b) {
+              return { x: (sx + ex) / 2 + px * b * scale, y: (sy + ey) / 2 + py * b * scale };
+            }
+            function curveScore(c) {
+              var score = 0;
+              for (var i = 1; i <= 13; i++) {
+                var t = i / 14, u = 1 - t;
+                var x = u * u * sx + 2 * u * t * c.x + t * t * ex;
+                var y = u * u * sy + 2 * u * t * c.y + t * t * ey;
+                if (x < 7 || x > s.w - 7 || y < 7 || y > s.h - 7) score += 320;
+                pts.forEach(function (p) {
+                  var d = Math.hypot(x - p.x, y - p.y), clear = p.r + 4;
+                  if (d < clear) score += 46 + (clear - d) * (clear - d) * 3;
+                  if (p.charge) {
+                    var bd = Math.hypot(x - (p.x + p.r * 0.78), y - (p.y - p.r * 0.78));
+                    if (bd < 14) score += 60 + (14 - bd) * (14 - bd) * 3;
+                  }
+                });
+                markBoxes.forEach(function (b) {
+                  if (x > b.x1 - 4 && x < b.x2 + 4 && y > b.y1 - 4 && y < b.y2 + 4) score += 240;
+                });
+              }
+              return score;
+            }
+            var candidates = [1, 1.65, 2.5, -1, -1.65, -2.5, 0.55, -0.55];
+            var preference = [0, 70, 160, 240, 330, 440, 180, 380];
+            var best = null, bestScore = Infinity;
+            candidates.forEach(function (m, i) {
+              var c = controlFor(bend * m), score = curveScore(c) + preference[i];
+              if (score < bestScore) { bestScore = score; best = c; }
+            });
+            /* 亲核原子的孤对电子：朝向进攻方向的两个小点，箭头就从这里出发。
+               自由基单钩箭头和金属失电子（Zn）不画孤对。 */
+            if (!from.bond && spec[3] !== "half" &&
+                (LONE_PAIR[from.p.e] || (from.p.e === "H" && from.p.charge < 0))) {
+              var lx = from.x + ux * (from.r + 5.5), ly = from.y + uy * (from.r + 5.5);
+              ctx.fillStyle = "#fcd34d";
+              ctx.shadowColor = "rgba(252,211,77,.9)"; ctx.shadowBlur = 6;
+              [-3.7, 3.7].forEach(function (off) {
+                ctx.beginPath();
+                ctx.arc(lx - uy * off, ly + ux * off, 2.7, 0, Math.PI * 2);
+                ctx.fill();
+              });
+              ctx.shadowBlur = 0;
+            }
+            /* 琥珀色 = 电子流向，青色虚线 = 形成中/断裂中的键，两者不混 */
+            ctx.strokeStyle = "#fbbf24"; ctx.fillStyle = "#fbbf24"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+            ctx.shadowColor = "rgba(251,191,36,.55)"; ctx.shadowBlur = 6;
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(best.x, best.y, ex, ey); ctx.stroke();
+            var ang = Math.atan2(ey - best.y, ex - best.x);
             ctx.beginPath();
             ctx.moveTo(ex, ey);
             ctx.lineTo(ex - Math.cos(ang - 0.42) * 11, ey - Math.sin(ang - 0.42) * 11);
@@ -1081,7 +1170,7 @@
         var dt = st.last ? Math.min(80, t - st.last) : 16;
         st.last = t;
         if (animated) {
-          st.p += dt / (keyframed ? 9000 : 7000);
+          st.p += dt / (keyframed ? Math.max(7200, stages.length * 2400) : 7000);
           if (st.p >= 1) { st.p = 1; stop(); }
           syncText();
         } else {
@@ -1222,20 +1311,22 @@
           { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 11: [-1.84, -0.89, -0.85], 12: [-1.84, 0.77, -1.06], 13: [-1.84, 0.12, 0.47], 14: [0.78, 1.68, -1.43], 15: [1.70, 1.14, -0.15], 16: [0.28, 1.96, 0.14], 17: [0.31, -1.95, -1.13], 18: [0.74, -1.70, 0.46], 19: [1.71, -1.14, -0.77] },
             bonds: BD("0-4 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
             charges: {},
-            marks: [{ a: 0, text: "四面体碳", dy: 62 }] },
+            marks: [{ a: 0, text: "四面体碳", dy: 62 }],
+            arrows: [[[0, 4], 4, 0.28]] },
           { pos: { 4: [3.30, 1.50, 1.30], 5: [2.60, -1.50, 1.90], 6: [3.25, -0.90, 2.20], 7: [2.05, -2.25, 2.20] },
             bonds: BD("0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
             charges: { 0: 1, 4: -1 },
-            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "平面碳正离子 · 空 p 轨道", dy: -72 }] },
+            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "平面碳正离子 · 空 p 轨道", dy: -72 }],
+            arrows: [[5, 0, 0.2]] },
           { pos: { 4: [3.50, 1.60, 1.10], 5: [0.30, 0.25, 2.35], 6: [1.05, 0.75, 2.70], 7: [-0.35, 0.85, 2.70] },
             bonds: BD("0-5:0 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-6 5-7 8-9 8-10"),
             charges: { 0: 1, 4: -1 },
             marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "平面两面都能进攻 → 外消旋", dy: 72 }],
-            arrows: [[5, 0, 0.2]] },
+            arrows: [[5, 0, 0.2], [[5, 6], 5, 0.38]] },
           { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 4: [3.60, -1.50, 0.60], 5: [0.30, 0.20, 1.50], 6: [1.95, 1.25, 1.90], 7: [-0.45, 0.75, 1.90], 8: [2.85, 1.75, 1.70], 9: [3.50, 1.25, 2.10], 10: [2.60, 2.65, 2.00], 11: [-1.84, -0.89, -0.85], 12: [-1.84, 0.77, -1.06], 13: [-1.84, 0.12, 0.47], 14: [0.78, 1.68, -1.43], 15: [1.70, 1.14, -0.15], 16: [0.28, 1.96, 0.14], 17: [0.31, -1.95, -1.13], 18: [0.74, -1.70, 0.46], 19: [1.71, -1.14, -0.77] },
             bonds: BD("0-5 0-1 0-2 0-3 1-11 1-12 1-13 2-14 2-15 2-16 3-17 3-18 3-19 5-7 8-6 8-9 8-10"),
             charges: { 4: -1, 8: 1 },
-            marks: [{ a: 8, text: "H₃O⁺", dy: -44 }] }
+            marks: [{ a: 0, text: "叔丁醇", dy: 78 }, { a: 8, text: "H₃O⁺", dy: -44 }, { a: 4, text: "Br⁻ 已分离", dy: 50 }] }
         ],
         extra: {
           title: "碳正离子重排示例：3,3-二甲基-2-丁醇体系",
@@ -1269,32 +1360,38 @@
         eq: "CH₃Br + OH⁻ → CH₃OH + Br⁻",
         cond: "甲基或伯卤代烷 + 强亲核试剂，极性非质子溶剂（DMSO、丙酮）更快；叔卤代烷空间位阻太大，基本不走 SN2。",
         steps: [
-          ["背面进攻", "OH⁻ 必须从 C–Br 键的正背面（O···C–Br 成 180° 直线）进攻，因为 σ* 反键轨道的大瓣在那一侧；正面被 Br 挡住。拖动画面可以从侧面看这条直线。"],
-          ["五配位过渡态", "C–O 键形成一半、C–Br 键拉长断裂一半（两条青色虚线），碳同时连着五个基团，三个氢被压到同一个平面，负电荷分摊在 O 和 Br 上。"],
-          ["构型翻转（Walden）", "Br⁻ 离去，三个氢像雨伞被风吹翻一样整体翻到另一侧。手性碳上这就是构型完全翻转，不会外消旋。"]
+          ["背面进攻", "OH⁻ 必须从 C–Br 键的正背面（O···C–Br 成 180° 直线）进攻，因为 σ* 反键轨道的大瓣在那一侧；正面被 Br 挡住。留意此时三个氢的伞面朝左、正对着 OH⁻。"],
+          ["五配位过渡态", "C–O 键形成一半、C–Br 键拉长断裂一半（两条青色虚线），碳同时连着五个基团，三个氢被压到同一个平面，负电荷分摊在 O 和 Br 上（δ−）。"],
+          ["雨伞翻转 · Br⁻ 离去中", "越过过渡态：C–O 变成实线，C–Br 虚线继续拉长、正在断裂，Br 带走成键电子对成为 Br⁻ 向右远离；三个氢像雨伞被风吹翻一样翻到右侧。这不是新中间体，只是同一步的后半段。"],
+          ["产物 · Br⁻ 完全离去", "甲醇恢复四面体，但三个氢的伞面已朝右、与反应物完全相反（Walden 翻转）；Br⁻ 完全分离在远处，和碳之间再没有任何键。手性碳上这就是构型完全翻转，不会外消旋。"]
         ],
         flow: "OH⁻ 氧的孤对电子 → 碳；C–Br 成键电子对 → Br。两支箭头在同一步里同时发生。",
-        inter: "没有中间体，只有一个五配位过渡态。速率 = k[卤代烷][亲核试剂]，二级反应。",
+        inter: "没有中间体，只有一个五配位过渡态；动画的四帧是同一个基元步的四个时刻，不是四步反应。速率 = k[卤代烷][亲核试剂]，二级反应。",
         stereo: "Walden 翻转：手性碳构型完全翻转（R 变 S，前提是优先顺序不变）。反应活性：甲基 > 伯 > 仲 ≫ 叔。",
         energy: [[0, 45], [0.5, 88], [1, 20]], energyNote: "只有一个峰：一步完成，峰顶是五配位过渡态，没有中间体谷。",
         quiz: ["(R)-2-溴丁烷与 OH⁻ 发生 SN2，产物构型？", "(S)-2-丁醇。背面进攻导致构型完全翻转，且 OH 与 Br 的优先顺序都是第一，所以 R 变 S。"],
-        atoms: A("O,-2.75,0.00,0.00 C,0.00,0.00,0.00 Br,1.95,0.00,0.00 H,-0.38,1.02,0.00 H,-0.38,-0.51,0.88 H,-0.38,-0.51,-0.88 H,-3.30,0.78,0.20"),
+        atoms: A("O,-2.90,0.00,0.00 C,0.00,0.00,0.00 Br,1.95,0.00,0.00 H,-0.38,1.02,0.00 H,-0.38,-0.51,0.88 H,-0.38,-0.51,-0.88 H,-3.45,0.78,0.20"),
         bonds: BD("1-2 1-3 1-4 1-5 0-6"),
-        view: [-0.22, 0.34],
+        view: [-0.15, 0.20],
         frames: [
           { bonds: BD("1-2 1-3 1-4 1-5 0-6"),
             charges: { 0: -1 },
-            marks: [{ a: 0, text: "背面进攻 180°", dy: -48 }],
+            marks: [{ a: 0, text: "OH⁻ 背面进攻 180°", dy: -52 }, { a: 1, text: "三个 H 伞面朝左", dy: 78 }],
             arrows: [[0, 1, 0.16]] },
-          { pos: { 0: [-1.95, 0.00, 0.00], 2: [2.40, 0.00, 0.00], 3: [0.00, 1.05, 0.00], 4: [0.00, -0.53, 0.91], 5: [0.00, -0.53, -0.91], 6: [-2.60, 0.82, 0.20] },
+          { pos: { 0: [-1.95, 0.00, 0.00], 2: [2.45, 0.00, 0.00], 3: [0.00, 1.05, 0.00], 4: [0.00, -0.53, 0.91], 5: [0.00, -0.53, -0.91], 6: [-2.58, 0.80, 0.20] },
             bonds: BD("0-1:0 1-2:0 1-3 1-4 1-5 0-6"),
             charges: {},
-            marks: [{ a: 1, text: "五配位过渡态 · 三个 H 共平面", dy: -64 }, { a: 0, text: "δ−", dx: -6, dy: 42, small: true }, { a: 2, text: "δ−", dx: 6, dy: 42, small: true }],
+            marks: [{ a: 1, text: "五配位过渡态 · 三个 H 共平面", dy: -68 }, { a: 0, text: "δ−", dx: -6, dy: 44, small: true }, { a: 2, text: "δ−", dx: 6, dy: 44, small: true }],
             arrows: [[0, 1, 0.2], [[1, 2], 2, 0.25]] },
-          { pos: { 0: [-1.45, 0.00, 0.00], 2: [3.05, 0.35, 0.00], 3: [0.38, 1.05, 0.00], 4: [0.38, -0.53, 0.91], 5: [0.38, -0.53, -0.91], 6: [-2.05, 0.85, 0.20] },
+          { pos: { 0: [-1.70, 0.00, 0.00], 1: [-0.20, 0.00, 0.00], 2: [3.00, 0.25, 0.00], 3: [0.08, 1.04, 0.00], 4: [0.08, -0.52, 0.90], 5: [0.08, -0.52, -0.90], 6: [-2.28, 0.80, 0.20] },
+            bonds: BD("0-1 1-2:0 1-3 1-4 1-5 0-6"),
+            charges: { 2: -1 },
+            marks: [{ a: 1, text: "雨伞翻转", dy: 78 }, { a: 2, text: "C–Br 断裂 · Br⁻ 离去中", dy: -60 }],
+            arrows: [[[1, 2], 2, 0.18]] },
+          { pos: { 0: [-2.05, 0.00, 0.00], 1: [-0.60, 0.00, 0.00], 2: [3.35, 0.55, 0.00], 3: [-0.22, 1.02, 0.00], 4: [-0.22, -0.51, 0.88], 5: [-0.22, -0.51, -0.88], 6: [-2.62, 0.80, 0.20] },
             bonds: BD("0-1 1-3 1-4 1-5 0-6"),
             charges: { 2: -1 },
-            marks: [{ a: 1, text: "雨伞翻转 · 构型翻转", dy: -58 }] }
+            marks: [{ a: 1, text: "CH₃OH · 伞面朝右，已翻转", dy: 80 }, { a: 2, text: "Br⁻ 已完全离去", dy: -60 }] }
         ]
       },
       {
@@ -1324,16 +1421,17 @@
           { pos: { 1: [-1.50, 0.00, -0.48], 2: [0.75, 1.30, -0.48], 3: [0.75, -1.30, -0.48], 6: [1.00, 0.55, 2.05], 10: [-1.84, -0.89, -0.85], 11: [-1.84, 0.77, -1.06], 12: [-1.84, 0.12, 0.47], 13: [0.78, 1.68, -1.43], 14: [1.70, 1.14, -0.15], 15: [0.28, 1.96, 0.14], 16: [0.31, -1.95, -1.13], 17: [0.74, -1.70, 0.46], 18: [1.71, -1.14, -0.77] },
             bonds: BD("0-4 4-5 4-6 0-1 0-2 0-3 1-10 1-11 1-12 2-13 2-14 2-15 3-16 3-17 3-18 7-8 7-9"),
             charges: { 4: 1 },
-            marks: [{ a: 4, text: "OH 变成好的离去基团 H₂O", dy: -58 }] },
-          { pos: { 4: [3.20, -1.20, 1.80], 5: [2.55, -0.60, 2.20], 6: [3.85, -0.65, 2.20] },
+            marks: [{ a: 4, text: "OH 变成好的离去基团 H₂O", dy: -58 }],
+            arrows: [[[0, 4], 4, 0.28]] },
+          { pos: { 4: [3.20, -1.20, 1.80], 5: [2.55, -0.60, 2.20], 6: [3.85, -0.65, 2.20], 7: [2.35, 2.70, 0.55], 8: [3.00, 2.20, 0.85], 9: [2.10, 3.55, 0.80] },
             bonds: BD("4-5 4-6 0-1 0-2 0-3 1-10 1-11 1-12 2-13 2-14 2-15 3-16 3-17 3-18 7-8 7-9"),
             charges: { 0: 1 },
-            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "叔碳正离子 · 空 p 轨道", dy: 72 }] },
+            marks: [{ a: 0, type: "p", axis: "z" }, { a: 0, text: "叔碳正离子 · 空 p 轨道", dy: 72 }],
+            arrows: [[7, 13, 0.18], [[2, 13], [0, 2], 0.32]] },
           { pos: { 4: [3.20, -1.20, 1.80], 5: [2.55, -0.60, 2.20], 6: [3.85, -0.65, 2.20], 7: [2.13, 2.63, 1.00], 8: [2.78, 2.13, 1.40], 9: [1.88, 3.48, 1.30], 13: [1.40, 2.18, 0.75] },
             bonds: BD("4-5 4-6 0-1 0-2:2 0-3 1-10 1-11 1-12 2-14 2-15 3-16 3-17 3-18 7-13 7-8 7-9"),
             charges: { 7: 1 },
-            marks: [{ a: 0, text: "C=C 形成 · 异丁烯", dy: 68 }],
-            arrows: [[7, 13, 0.2]] }
+            marks: [{ a: 0, text: "C=C 形成 · 异丁烯", dy: 68 }, { a: 7, text: "H₃O⁺", dy: -46 }] }
         ]
       },
       {
@@ -1366,7 +1464,7 @@
           { pos: { 0: [-2.30, 2.35, 0.20], 1: [-3.10, 1.90, 0.50], 2: [-1.55, 1.55, 0.35], 5: [3.30, -1.90, 0.00], 6: [-1.35, 0.85, 0.25], 7: [-1.35, -0.85, -0.10], 8: [1.35, 0.85, -0.10], 9: [1.35, -0.85, 0.25] },
             bonds: BD("3-4:2 0-2 3-6 3-7 4-8 4-9 0-1"),
             charges: { 5: -1 },
-            marks: [{ a: 4, text: "乙烯 · 平面形", dy: 66 }] }
+            marks: [{ a: 4, text: "乙烯 · 平面形", dy: 66 }, { a: 5, text: "Br⁻ 已分离", dy: 48 }] }
         ]
       },
       {
@@ -1394,12 +1492,12 @@
           { pos: { 3: [-1.75, 0.55, 0.90], 4: [0.55, 0.35, 2.90] },
             bonds: BD("0-1 0-3 1-2 1-7 0-5 0-6 2-8 2-9 2-10"),
             charges: { 1: 1, 4: -1 },
-            marks: [{ a: 1, type: "p", axis: "z" }, { a: 1, text: "仲碳正离子（比伯碳稳）", dy: 76 }] },
+            marks: [{ a: 1, type: "p", axis: "z" }, { a: 1, text: "仲碳正离子（比伯碳稳）", dy: 76 }],
+            arrows: [[4, 1, 0.2]] },
           { pos: { 3: [-1.75, 0.55, 0.90], 4: [0.25, 0.15, 1.95] },
             bonds: BD("0-1 0-3 1-4 1-2 1-7 0-5 0-6 2-8 2-9 2-10"),
             charges: {},
-            marks: [{ a: 1, text: "2-溴丙烷 · Br 在仲碳", dy: 76 }],
-            arrows: [[4, 1, 0.2]] }
+            marks: [{ a: 1, text: "2-溴丙烷 · Br 在仲碳", dy: 76 }] }
         ]
       },
       {
@@ -1428,7 +1526,7 @@
             bonds: BD("0-1 0-2 1-3:0 3-4 3-5 0-6 0-7 1-8 1-9"),
             charges: { 1: 1 },
             marks: [{ a: 1, type: "p", axis: "z" }, { a: 1, text: "碳正离子 · 水来进攻", dy: 76 }],
-            arrows: [[3, 1, 0.2]] },
+            arrows: [[3, 1, 0.2], [[3, 4], 3, 0.34]] },
           { pos: { 2: [-1.15, 0.50, 0.95], 3: [0.95, 0.25, 1.45], 4: [2.90, 1.90, 1.80], 5: [0.35, 1.00, 1.90] },
             bonds: BD("0-1 0-2 1-3 3-5 0-6 0-7 1-8 1-9"),
             charges: { 4: 1 },
@@ -1458,10 +1556,11 @@
             charges: { 4: -1 },
             marks: [{ a: 4, text: "BH₄⁻ 送出的 H⁻", dy: 56 }, { a: 0, text: "平面羰基 · 碳缺电子", dy: -76 }],
             arrows: [[4, 0, 0.18], [[0, 1], 1, 0.3]] },
-          { pos: { 1: [0.00, 1.55, -0.25], 4: [0.10, -0.15, 1.05] },
+          { pos: { 1: [0.00, 1.55, -0.25], 4: [0.10, -0.15, 1.05], 5: [2.35, 2.45, 0.55], 6: [1.50, 2.05, 0.30], 7: [2.15, 3.35, 0.85] },
             bonds: BD("0-1 0-4 5-6 5-7 0-2 0-3 2-8 2-9 2-10 3-11 3-12 3-13"),
             charges: { 1: -1 },
-            marks: [{ a: 0, text: "四面体烷氧负离子", dy: 78 }] },
+            marks: [{ a: 0, text: "四面体烷氧负离子", dy: 78 }],
+            arrows: [[1, 6, 0.2], [[5, 6], 5, 0.34]] },
           { pos: { 1: [0.00, 1.55, -0.25], 4: [0.10, -0.15, 1.05], 5: [2.50, 2.50, 0.60], 6: [0.75, 2.15, 0.15], 7: [2.20, 3.35, 0.90] },
             bonds: BD("0-1 0-4 1-6 5-7 0-2 0-3 2-8 2-9 2-10 3-11 3-12 3-13"),
             charges: { 5: -1 },
@@ -1495,11 +1594,12 @@
             bonds: BD("0-1 1-5 0-2 2-4 0-6 6-7 6-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
             charges: { 6: 1 },
             marks: [{ a: 0, text: "四面体中间体", dy: 82 }],
-            arrows: [[6, 0, 0.2]] },
+            arrows: [[6, 0, 0.2], [[0, 2], 2, 0.3]] },
           { pos: { 2: [-3.50, 0.70, 0.80], 4: [-4.15, 0.15, 1.10], 5: [-0.85, 2.35, 0.25], 6: [0.75, 0.45, 1.15], 7: [1.95, -0.15, 0.95], 8: [2.50, -1.50, 0.40], 9: [-2.95, 1.35, 1.10], 13: [2.43, -0.17, 1.85], 14: [2.43, 0.49, 0.32], 15: [2.82, -1.37, -0.56], 16: [1.71, -2.14, 0.41], 17: [3.26, -1.89, 0.97] },
             bonds: BD("0-1:2 1-5 0-6 6-7 2-4 2-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
             charges: { 1: 1 },
-            marks: [{ a: 2, text: "水离去（氧来自羧酸）", dy: -50 }] },
+            marks: [{ a: 2, text: "水离去（氧来自羧酸）", dy: -50 }],
+            arrows: [[[1, 5], 1, 0.36]] },
           { pos: { 2: [-3.50, 0.70, 0.80], 4: [-4.15, 0.15, 1.10], 5: [-0.85, 3.15, 0.60], 6: [0.75, 0.45, 1.15], 7: [1.95, -0.15, 0.95], 8: [2.50, -1.50, 0.40], 9: [-2.95, 1.35, 1.10], 13: [2.43, -0.17, 1.85], 14: [2.43, 0.49, 0.32], 15: [2.82, -1.37, -0.56], 16: [1.71, -2.14, 0.41], 17: [3.26, -1.89, 0.97] },
             bonds: BD("0-1:2 0-6 6-7 2-4 2-9 0-3 3-10 3-11 3-12 7-13 7-14 8-15 8-16 8-17 7-8"),
             charges: { 5: 1 },
@@ -1526,12 +1626,13 @@
         frames: [
           { bonds: BD("0-1:1.5 1-2:1.5 2-3:1.5 3-4:1.5 4-5:1.5 5-0:1.5 0-6 1-7 2-8 3-9 4-10 5-11 12-13"),
             charges: {},
-            marks: [{ a: 12, text: "FeBr₃ 极化 Br₂", dy: -52 }, { a: 3, text: "芳香环", dy: 56 }] },
-          { pos: { 0: [1.45, 0.00, 0.30], 6: [2.20, -0.55, -0.55], 12: [2.55, 0.35, 1.15], 13: [4.60, 1.90, 1.20] },
+            marks: [{ a: 12, text: "FeBr₃ 极化 Br₂", dy: -52 }, { a: 3, text: "芳香环", dy: 56 }],
+            arrows: [[[0, 1], 12, 0.22], [[12, 13], 13, 0.32]] },
+          { pos: { 0: [1.45, 0.00, 0.30], 6: [2.20, -0.55, -0.55], 12: [2.55, 0.35, 1.15], 13: [3.85, 0.15, 0.75] },
             bonds: BD("0-1 1-2 2-3:2 3-4 4-5:2 5-0 0-6 1-7 2-8 3-9 4-10 5-11 0-12"),
             charges: { 1: 1, 13: -1 },
             marks: [{ a: 0, text: "σ 络合物 · 该碳变 sp³", dy: 82 }],
-            arrows: [[[0, 1], 12, 0.25]] },
+            arrows: [[13, 6, 0.18], [[0, 6], [0, 1], 0.36]] },
           { pos: { 6: [3.85, -0.75, 0.60], 12: [2.90, 0.15, 0.35], 13: [4.70, -1.20, 0.70] },
             bonds: BD("0-1:1.5 1-2:1.5 2-3:1.5 3-4:1.5 4-5:1.5 5-0:1.5 1-7 2-8 3-9 4-10 5-11 0-12 13-6"),
             charges: {},
@@ -1559,16 +1660,18 @@
         frames: [
           { bonds: BD("0-1 0-2 0-3 0-4 7-8"),
             charges: {},
-            marks: [{ a: 5, type: "radical" }, { a: 6, type: "radical" }, { a: 5, text: "光照均裂 · 两个 Cl·", dy: -54 }] },
+            marks: [{ a: 5, type: "radical" }, { a: 6, type: "radical" }, { a: 5, text: "光照均裂 · 两个 Cl·", dy: -54 }],
+            arrows: [[5, 1, 0.2, "half"], [[0, 1], 0, 0.38, "half"]] },
           { pos: { 1: [-0.55, 0.95, 0.45], 5: [0.35, 1.35, 0.55] },
             bonds: BD("0-2 0-3 0-4 5-1 7-8"),
             charges: {},
             marks: [{ a: 0, type: "radical" }, { a: 6, type: "radical" }, { a: 0, text: "甲基自由基 ·CH₃", dy: 74 }, { a: 5, text: "HCl", dy: -46 }],
-            arrows: [[5, 1, 0.2, "half"]] },
+            arrows: [[0, 7, 0.18, "half"], [[7, 8], 8, 0.36, "half"]] },
           { pos: { 1: [-0.55, 0.95, 0.45], 5: [0.35, 1.35, 0.55], 7: [-0.15, -0.55, 0.85], 8: [2.60, -1.60, 0.50] },
             bonds: BD("0-2 0-3 0-4 5-1 0-7"),
             charges: {},
-            marks: [{ a: 6, type: "radical" }, { a: 8, type: "radical" }, { a: 0, text: "CH₃Cl · 再生 Cl·", dy: 78 }] },
+            marks: [{ a: 6, type: "radical" }, { a: 8, type: "radical" }, { a: 0, text: "CH₃Cl · 再生 Cl·", dy: 78 }],
+            arrows: [[6, [6, 8], 0.24, "half"], [8, [6, 8], 0.24, "half"]] },
           { pos: { 1: [-0.55, 0.95, 0.45], 5: [0.35, 1.35, 0.55], 6: [2.20, 0.60, 0.40], 7: [-0.15, -0.55, 0.85], 8: [3.60, 0.20, 0.40] },
             bonds: BD("0-2 0-3 0-4 5-1 0-7 6-8"),
             charges: {},
@@ -1633,7 +1736,7 @@
             bonds: BD("0-5:0 0-6:0 5-19 6-20 0-1:0 0-2:0 0-3:0 0-4:0 1-7 1-8 1-9 2-10 2-11 2-12 3-13 3-14 3-15 4-16 4-17 4-18"),
             charges: {},
             marks: [{ a: 1, text: "氮孤对电子 → Cu²⁺ 空轨道", dy: -54 }],
-            arrows: [[1, 0, 0.2]] },
+            arrows: [[1, 0, 0.16], [2, 0, 0.16], [3, 0, 0.16], [4, 0, 0.16]] },
           { pos: { 5: [3.40, 2.60, 1.00], 6: [-3.40, -2.60, 1.00], 19: [3.95, 2.15, 1.30], 20: [-3.95, -2.15, 1.30] },
             bonds: BD("0-1 0-2 0-3 0-4 5-19 6-20 1-7 1-8 1-9 2-10 2-11 2-12 3-13 3-14 3-15 4-16 4-17 4-18"),
             charges: { 0: 2, 5: -1, 6: -1 },
