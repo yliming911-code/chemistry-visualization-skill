@@ -572,6 +572,24 @@
       #photoStatus:empty { display: none; }
       .photo-structures .scene-caption { flex-basis: 230px; }
       .photo-structures .smiles-2d { height: 192px; }
+      /* 拍照两步：识别转述的核对卡 */
+      .photo-review { border-color: rgba(103, 232, 249, 0.42); scroll-margin-top: 98px; }
+      .photo-review.uncertain { border-color: rgba(252, 211, 77, 0.7); box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.38), var(--shadow); }
+      .confidence-alert {
+        background: var(--warn-soft); color: #fde68a;
+        border: 1.5px solid rgba(252, 211, 77, 0.75);
+        border-radius: 14px; padding: 14px 16px; margin: 12px 0 4px;
+        font-size: 15.5px; line-height: 1.65;
+      }
+      .confidence-alert.low { background: var(--bad-soft); color: #fecaca; border-color: rgba(252, 165, 165, 0.8); }
+      .confidence-alert .badge { margin: 0 8px 2px 0; vertical-align: 1px; }
+      .photo-review textarea { font-size: 15px; }
+      #photoTranscript { min-height: 132px; }
+      .photo-fields { display: grid; gap: 0 14px; }
+      @media (min-width: 700px) { .photo-fields { grid-template-columns: 1fr 1fr; } }
+      .photo-fields textarea { min-height: 72px; }
+      .photo-review-msg { color: var(--bad); font-size: 13.5px; font-weight: 650; margin: 10px 0 0; }
+      .photo-review-msg:empty { display: none; }
       #practiceStep { scroll-margin-top: 92px; }
       #practiceDetail > .diagram { max-width: 780px; margin-inline: auto; }
       @media (max-width: 560px) {
@@ -683,7 +701,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">拍一道机理题（或上传截图），AI 先转述识别到的题目，再给平面 2D 结构式和分步弯箭头。拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 只识别转述题目，你核对修改起始物、试剂、条件和要求；点确认后才生成平面 2D 结构式和分步弯箭头。拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -693,11 +711,12 @@
           </div>
           <img id="photoPreview" alt="已选择的题目图片预览" hidden />
           <p id="photoStatus" role="status"></p>
-          <label class="field" for="photoNote">补充说明（可选，例如：只做第 2 题 a；条件是浓硫酸加热）</label>
-          <input type="text" id="photoNote" placeholder="图片里有多道题时，在这里写明做哪道" />
+          <label class="field" for="photoNote">补充说明（可选：写题号和条件，例如「只做第 2 题 a；浓硫酸加热」）</label>
+          <input type="text" id="photoNote" placeholder="图片里有多道题时写明题号；条件看不清时也写在这里" />
           <div style="height:12px"></div>
-          <button class="btn primary big" type="button" id="photoSolveBtn" disabled>开始解题</button>
+          <button class="btn primary big" type="button" id="photoSolveBtn" disabled>第一步：识别题目</button>
         </div>
+        <div id="photoReview"></div>
         <div id="photoResult"></div>
 
         <h2 style="margin-top:30px">预设题库 · 8 题</h2>
@@ -4546,7 +4565,11 @@
       "不要用 R、X、Ph、Et 等缩写，不要漏甲基、亚甲基或副产物；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），而且必须和 SMILES 推出的分子式完全一致，前端会逐项解析核对，对不上整张图就不画。" +
       "方程式必须配平、原子和电荷都守恒。有多种条件或产物时，reactants/products 只写一条明确路径（并在 conditions 里说明是哪条），其他可能只在文字里列出。" +
       "不反应时 products 填 []、reactants 写原来的结构；只讲单个分子时 reactants 写那个分子、products 填 []；没有具体分子时两者都填 []。" +
-      "如果某个 SMILES 你不确定，就把它的 smiles 留空字符串，宁可没有图也不要编结构。";
+      "如果某个 SMILES 你不确定，就把它的 smiles 留空字符串，宁可没有图也不要编结构。" +
+      "硬规则（输出前逐条自查）：（1）SMILES 禁止占位符 X、R 以及 Ar、Me 等缩写，必须写具体原子：格氏试剂不许写 MgX，卤素未指明时写 Br（如环己基溴化镁 C1CCCCC1[Mg]Br），题目已指明时写给定的 Cl、Br 或 I；甲基写 C。每个 SMILES 按价态补氢后推出的分子式必须与该项标注的 formula 完全一致，对不上就先改正再输出。" +
+      "（2）格氏试剂对酮/醛加成：碳负离子等价物（C–Mg 键电子对）进攻羰基碳形成 C–C 键，C=O 的 π 电子移到氧，形成烷氧基镁卤化物（四面体烷氧负离子中间体）；这不是烯醇，也不消除卤离子，酸性后处理才得醇。方程式按 RMgBr + 酮/醛 → 烷氧基溴化镁 写（具体题目换成本题的格氏试剂、酮/醛和加成产物，卤素已指明时换成相应卤素），未做后处理时 products 写烷氧基镁卤化物，不要直接写醇。" +
+      "（3）拍照解题时，转述里没有的官能团（如胺基）不许编造或当成存在；识别不确定就降低 recognition_confidence，并在 recognition_note 说明不确定处。" +
+      "（4）环己基甲基酮是 C8H14O（SMILES CC(=O)C1CCCCC1），不要写 C9H16O。";
     var STAGES_RULE =
       "visualization 规则：只含 type、title 和 stages。stages 给 3 到 4 步，每步写清 label、description、electron_flow，箭头永远从电子对出发。" +
       "stages 只作分步文字讲解，前端不会把它做成动画；有具体反应时最后一步讲生成产物，中间体和过渡态在文字里讲清，不要声称 SMILES 结构图里画了中间体。";
@@ -4792,15 +4815,18 @@
       askAI(host, btn, "问 AI", QA_SYSTEM, q, "qa");
     });
 
-    /* --- 拍照解题：图片压缩后交 Worker 识别 + 解题，结果只用平面形式 ---
-       前端把图片压到最长边 1280px 的 JPEG data URL，连同 deviceId 和
-       unlockCode 一起 POST（和 AI 问答共用试用/解锁，后端是最终裁判）。
-       Worker 先用视觉模型转述题目，再生成和问答同结构的答案 JSON。
+    /* --- 拍照解题：两步走，结果只用平面形式 ---
+       第一步把压缩到最长边 1280px 的 JPEG data URL 以 mode:"transcribe"
+       交 Worker，视觉模型只转述题目、不解题；转述和起始物/试剂/条件/要求
+       四个字段都可编辑，用户核对修改、点「确认题目，开始解题」后，
+       第二步才发纯文本请求生成和问答同结构的答案 JSON（和 AI 问答共用
+       试用/解锁，后端是最终裁判）。
        结果不画球棍模型：结构是 SmilesDrawer 按已校验 SMILES 画的 2D 结构式，
        机理是分步弯箭头文字，命中预设机理时再播机理库的预设动画。 */
     var PHOTO_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
-      "用户拍了一道化学题（多半是画机理）。先忠实转述你识别到的题目，再解题。" +
+      "用户拍了一道化学题（多半是画机理），视觉模型转述后用户已经核对修改。用户消息里就是确认后的题目（转述全文、起始物/试剂/条件/要求字段和补充说明），" +
+      "不要重新识别、不要质疑或改写题目；字段与转述冲突时以用户填写的字段为准，空字段按转述全文理解。只按确认内容解题。" +
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"recognized_question\":\"识别到的题目原文转述，包括结构、条件和所问内容；结构用名称或 SMILES 写清\"," +
       "\"recognition_confidence\":\"高/中/低\",\"recognition_note\":\"看不清或拿不准的地方；完全清楚就填空字符串\"," +
@@ -4810,8 +4836,8 @@
       "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}]," +
       "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
       "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"这一步发生什么、中间体是什么\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}]}}。" +
-      "识别规则：图片模糊、结构看不清、有多道题分不清问哪道、或手写字迹拿不准时，recognition_confidence 必须填中或低，" +
-      "并在 recognition_note 里写明哪一处不确定；绝对不要编造看不清的结构、条件或数字。用户补充说明指定了题号就只解那一道。" +
+      "确认内容规则：recognized_question 原样复述用户确认的题目要点；确认内容里没有的官能团、结构、条件和数字绝对不要编造或当成存在，" +
+      "结构仍不确定时 recognition_confidence 填中或低、在 recognition_note 里写明哪一处不确定，并把不确定结构的 smiles 留空字符串。补充说明指定了题号就只解那一道。" +
       "分步规则：stages 按机理实际步数给 1 到 6 步（SN2、E2 就是一步，不要硬拆；酯化、内酯化给全五步），" +
       "每步 electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，箭头永远从电子对出发；" +
       "中间体、过渡态、电荷位置和立体化学在 description 里讲清。visualization 只写标题和分步文字，绝对不要给原子坐标。" +
@@ -4851,6 +4877,8 @@
       status.textContent = "正在压缩图片…";
       compressPhoto(file).then(function (dataUrl) {
         photoDataUrl = dataUrl;
+        $("#photoReview").innerHTML = "";
+        $("#photoResult").innerHTML = "";
         var img = $("#photoPreview");
         img.src = dataUrl;
         img.hidden = false;
@@ -4878,6 +4906,8 @@
       $("#photoSolveBtn").disabled = true;
       $("#photoClearBtn").hidden = true;
       $("#photoStatus").textContent = "";
+      $("#photoReview").innerHTML = "";
+      $("#photoResult").innerHTML = "";
     });
 
     function renderPhotoResult(host, data) {
@@ -4895,12 +4925,21 @@
           '<div class="notice" style="margin:8px 0">前端校验发现问题：' +
           esc(check.issues.join("；")) + "。下面的 AI 内容仅供参考，请对课本核对后再用。</div>";
       }
-      if (data.recognized_question) {
-        html += '<div class="exam-prompt"><div class="zh" style="margin-top:0">AI 识别到的题目' +
-          (confidence ? "（置信度：" + esc(confidence) + "）" : "") + '</div><p style="margin:6px 0 0">' +
-          esc(data.recognized_question) + "</p></div>";
+      var questionText = data.confirmed_question || data.recognized_question;
+      if (questionText) {
+        html += '<div class="exam-prompt"><div class="zh" style="margin-top:0">' +
+          (data.confirmed_question ? "你确认的题目" :
+            "AI 识别到的题目" + (confidence ? "（置信度：" + esc(confidence) + "）" : "")) +
+          '</div><p class="plain-text" style="margin:6px 0 0">' +
+          esc(questionText) + "</p></div>";
       }
-      if (uncertain || data.recognition_note) {
+      if (data.confirmed_question) {
+        if (data.recognition_note) {
+          html += '<div class="notice" style="margin:10px 0"><b>仍有不确定处。</b>' +
+            esc(data.recognition_note) +
+            " 回到上面的核对卡把这一处改清，再确认一次。</div>";
+        }
+      } else if (uncertain || data.recognition_note) {
         html += '<div class="notice" style="margin:10px 0"><b>先核对题目转述。</b>' +
           esc(data.recognition_note || "AI 对图片的识别不完全确定。") +
           " 转述和原题对不上时，重新拍清楚一点，或在补充说明里写明题号和条件，再解一次。</div>";
@@ -4957,65 +4996,243 @@
       card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     }
 
-    $("#photoSolveBtn").addEventListener("click", function () {
-      var host = $("#photoResult"), btn = $("#photoSolveBtn");
-      if (!photoDataUrl) { renderNotice(host, "先拍照或上传一道题的图片。"); return; }
-      var note = $("#photoNote").value.trim();
-      btn.disabled = true;
-      btn.textContent = "AI 识别并解题中，通常十几秒…";
-      host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在识别题目、生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
-        '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
-      fetch(WORKER_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageDataUrl: photoDataUrl,
-          deviceId: deviceId,
-          unlockCode: savedCode,
-          system: PHOTO_SYSTEM,
-          user: note ? "用户补充说明：" + note : "识别图片里的化学题并解题。",
-          note: note
-        })
-      }).then(function (resp) {
-        return resp.json().catch(function () { return null; }).then(function (data) {
-          if (!resp.ok || !data || data.error) {
-            var err = new Error((data && data.error) ||
-              (data && ACCESS_ERRORS[data.code]) ||
-              ("后端返回了 " + resp.status + "，稍后再试"));
-            err.code = data && data.code;
-            throw err;
+    /* 第一步只识别：把视觉模型的转述拆成可编辑字段，置信度中/低醒目提示。
+       后端 mode:"transcribe" 回 {transcription:"纯文本转述"}；也兼容结构化回法
+       （转述是 JSON，或直接带起始物/试剂/条件/要求/置信度字段）。 */
+    function photoTextValue(v) {
+      if (v == null) return "";
+      if (Array.isArray(v)) return v.map(photoTextValue).filter(Boolean).join("；");
+      if (typeof v === "object") return "";
+      return String(v).trim();
+    }
+    function splitTranscription(text) {
+      var headings = [
+        [null, /^(?:handwriting|handwritten(?:\s+notes?)?|confidence|notes?|手写(?:字迹|内容)?|置信度|备注)\s*(?:[:：\-—]\s*(.*))?$/i],
+        ["start", /^(?:starting\s+materials?|starting\s+compounds?|substrates?|reactants?|structures?|起始物|底物|反应物|结构式?)\s*(?:[:：\-—]\s*(.*))?$/i],
+        ["reagents", /^(?:reagents?|试剂|反应试剂)\s*(?:[:：\-—]\s*(.*))?$/i],
+        ["conditions", /^(?:(?:reaction\s+)?conditions?|反应条件|条件)\s*(?:[:：\-—]\s*(.*))?$/i],
+        ["requirement", /^(?:(?:the\s+)?question|what\s+is\s+asked|asked|task|prompt|requirements?|题目要求|要求|问题|所问)\s*(?:[:：\-—]\s*(.*))?$/i]
+      ];
+      var parts = { start: [], reagents: [], conditions: [], requirement: []};
+      var current = null, seen = false;
+      String(text || "")
+      .replace(/[ \t]+(?=(?:starting\s+materials?|substrates?|reactants?|structures?|reagents?|(?:reaction\s+)?conditions?|(?:the\s+)?question|handwriting|起始物|底物|试剂|反应条件|条件|题目要求|要求)\s*[:：])/gi, "\n")
+      .split(/\r?\n/).forEach(function (raw) {
+          var clean = raw.replace(/\*\*/g, "")
+          .replace(/^\s*(?:#{1,6}\s*)?(?:[-*•]\s*)?(?:\d+\s*[.、)）]\s*)?/, "").trim();
+          if (!clean) return;
+          for (var i = 0; i < headings.length; i++) {
+            var m = clean.match(headings[i][1]);
+            if (m) {
+              current = headings[i][0];
+              if (current) {
+                seen = true;
+                if (m[1] && m[1].trim()) parts[current].push(m[1].trim());
+              }
+              return;
+            }
           }
-          if (typeof data.trialLeft === "number") {
-            trialLeft = data.trialLeft;
-            store.set("chemTrialLeft", String(trialLeft));
-          }
-          if (data.paid) setUnlockMsg("", "");
-          updateAccess();
-          /* 兼容后端三种回法：{text:"JSON"}、{result:{...}}、直接给答案对象 */
-          var answer = null;
-          if (typeof data.text === "string") answer = parseAIJSON(data.text);
-          if (!answer && data.result && typeof data.result === "object") answer = data.result;
-          if (!answer && data.answer && typeof data.answer === "object") answer = data.answer;
-          if (!answer && (data.direct_answer || data.recognized_question)) answer = data;
-          if (!answer) {
-            if (typeof data.text === "string" && data.text) { renderPlain(host, data.text); return; }
-            throw new Error("AI 返回了空内容，再试一次");
-          }
-          ["recognized_question", "recognition_confidence", "recognition_note"].forEach(function (k) {
-            if (!answer[k] && data[k]) answer[k] = data[k];
-          });
-          renderPhotoResult(host, answer);
+          if (current) parts[current].push(clean);
         });
-      }, function () {
-        throw new Error("连不上后端（chemistry-ai.yliming911.workers.dev）。检查网络后再试。");
-      }).catch(function (err) {
-        renderError(host, err.message || "请求失败，稍后再试");
-        handleAccessError(err);
-      }).then(function () {
-        btn.disabled = !photoDataUrl;
-        btn.textContent = "开始解题";
+      var fields = {};
+      Object.keys(parts).forEach(function (k) { fields[k] = seen? parts[k].join("\n").trim(): "";});
+      return fields;
+    }
+    function transcriptionConfidence(text, given) {
+      var level = "";
+      var g = String(given || "");
+      if (/低|low/i.test(g)) level = "低";
+      else if (/中|medium|moderate/i.test(g)) level = "中";
+      else if (/高|high/i.test(g)) level = "高";
+      var stated = String(text || "").match(/(?:置信度|confidence)\s*[:：]?\s*(高|中|低|high|medium|moderate|low)/i);
+      if (!level && stated) {
+        level = /低|low/i.test(stated[1])? "低": /中|medium|moderate/i.test(stated[1])? "中": "高";
+      }
+      /* 转述自己承认看不清/拿不准时，以转述为准，不采信「高」 */
+      if (/illegible|unreadable|unclear|blurry|blurred|cannot\s+(?:be\s+)?(?:read|determine|identify|make\s+out)|not\s+(?:clear|legible|readable)|看不清|无法确定|无法辨认|不清晰|模糊|认不出/i.test(text)) return "低";
+      if (level!== "低" && /appears\s+to|seems|possibly|maybe|likely|probably|might\s+be|uncertain|可能|似乎|大概|也许|不确定|拿不准|疑似/i.test(text)) return "中";
+      if (!level && String(text || "").trim().length < 40) return "低";
+      return level;
+    }
+    function normalizeRecognition(data) {
+      var src = data || {};
+      var transcript = photoTextValue(src.transcription) || photoTextValue(src.recognized_question) ||
+      photoTextValue(src.text);
+      var structured = null;
+      if (transcript && transcript.charAt(0) === "{") structured = parseAIJSON(transcript);
+      if (!structured && src.result && typeof src.result === "object") structured = src.result;
+      if (!structured && (src.starting_materials || src.reagents || src.requirement)) structured = src;
+      var fields = splitTranscription(transcript);
+      var note = photoTextValue(src.recognition_note);
+      var confidence = src.recognition_confidence || src.confidence || "";
+      if (structured) {
+        transcript = photoTextValue(structured.recognized_question) ||
+        photoTextValue(structured.transcription) || transcript;
+        var aliases = {
+          start: ["starting_materials", "starting_material", "substrate", "reactants_text", "structures"],
+          reagents: ["reagents", "reagent"],
+          conditions: ["conditions", "condition"],
+          requirement: ["requirement", "requirements", "asked", "question_requirement", "task"]
+        };
+        Object.keys(aliases).forEach(function (k) {
+            for (var i = 0; i < aliases[k].length; i++) {
+              var v = photoTextValue(structured[aliases[k][i]]);
+              if (v) { fields[k] = v; break;}
+            }
+          });
+        note = photoTextValue(structured.recognition_note) || note;
+        confidence = structured.recognition_confidence || structured.confidence || confidence;
+      }
+      return {
+        transcript: transcript, fields: fields, note: note,
+        confidence: transcriptionConfidence(transcript, confidence)
+      };
+    }
+
+    var PHOTO_FIELDS = [
+      ["start", "photoFieldStart", "起始物", "名称或 SMILES；图里也有产物结构时，写清哪个是起始物"],
+      ["reagents", "photoFieldReagents", "试剂", "写具体试剂和卤素，例如环己基溴化镁，别写 X"],
+      ["conditions", "photoFieldConditions", "条件", "溶剂、温度、催化剂、后处理，例如 THF；之后 H3O+ 处理"],
+      ["requirement", "photoFieldRequirement", "要求", "题目要什么，例如画完整机理弯箭头，标中间体和立体化学"]
+    ];
+    function renderPhotoReview(rec) {
+      var host = $("#photoReview");
+      host.innerHTML = "";
+      var uncertain = rec.confidence === "中" || rec.confidence === "低";
+      var card = el("article", "card photo-review" + (uncertain? " uncertain": ""));
+      host.appendChild(card);
+      var html = "<h3>第一步完成 · 核对题目</h3>";
+      if (uncertain) {
+        html += '<div class="confidence-alert' + (rec.confidence === "低"? " low": "") + '" role="alert">' +
+        '<span class="badge ' + (rec.confidence === "低"? "bad": "warn") + '">识别置信度：' + esc(rec.confidence) + "</span>" +
+        "<b>先别急着解，AI 对这张图的识别不完全确定。</b>" +
+        (rec.note? esc(rec.note) + " ": "") +
+        "对照原图逐项改对下面的起始物、试剂、条件和要求，认错的官能团删掉、看不清的按原题补上；" +
+        "实在改不清就重新拍一张（正对、光线足、只拍这一题），或在补充说明里写明题号和条件。</div>";
+      } else {
+        html += '<p class="muted" style="margin-top:2px">' +
+        (rec.confidence === "高"? '<span class="badge good">识别置信度：高</span> ': "") +
+        "对照原图核对一遍再确认：认错的官能团删掉，看不清的按原题补上。四个字段填了就以字段为准，留空就按转述全文理解。</p>";
+        if (rec.note) html += '<div class="notice" style="margin:10px 0 2px">' + esc(rec.note) + "</div>";
+      }
+      html += '<label class="field" for="photoTranscript">AI 转述全文（可直接改）</label>' +
+      '<textarea id="photoTranscript">' + esc(rec.transcript) + "</textarea>" +
+      '<div class="photo-fields">' +
+      PHOTO_FIELDS.map(function (f) {
+          return "<div><label class=\"field\" for=\"" + f[1] + "\">" + f[2] + "</label>" +
+          '<textarea id="' + f[1] + '" placeholder="' + esc(f[3]) + '">' +
+          esc(rec.fields[f[0]] || "") + "</textarea></div>";
+        }).join("") + "</div>";
+      var note = $("#photoNote").value.trim();
+      if (note) html += '<p class="muted small" style="margin-top:10px">你的补充说明：' + esc(note) + "（解题时一并发送，可在上面改）</p>";
+      html += '<p class="photo-review-msg" role="status"></p><div style="height:12px"></div>' +
+      '<button class="btn primary big" type="button" id="photoConfirmBtn">确认题目，开始解题</button>';
+      card.innerHTML = html;
+      $("#photoConfirmBtn", card).addEventListener("click", function () { solveConfirmedPhoto(card);});
+      card.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "start"});
+    }
+
+    /* 第二步：用户确认后才发纯文本请求解题，确认内容就是题目的全部依据 */
+    function solveConfirmedPhoto(card) {
+      var host = $("#photoResult"), btn = $("#photoConfirmBtn", card);
+      var transcript = $("#photoTranscript", card).value.trim();
+      var values = PHOTO_FIELDS.map(function (f) {
+          return { label: f[2], value: $("#" + f[1], card).value.trim()};
+        });
+      var note = $("#photoNote").value.trim();
+      var msg = $(".photo-review-msg", card);
+      if (!transcript &&!values.some(function (v) { return v.value;})) {
+        msg.textContent = "转述和四个字段都是空的。先按原题补上起始物、试剂、条件和要求，再确认。";
+        return;
+      }
+      msg.textContent = "";
+      var fieldLines = values.map(function (v) {
+          return "【" + v.label + "】" + (v.value || "（未单独填写，按转述全文理解）");
+        }).join("\n");
+      var tail = "\n" + fieldLines +
+      (note ? "\n【用户补充说明】" + note : "") +
+      "\n字段与转述冲突时以字段为准。只按以上确认内容解题，确认内容里没有的官能团、结构和条件不许编造。";
+      var head = "用户确认的题目（拍照转述已经用户核对修改）：\n【转述全文】\n";
+      var budget = 7600 - head.length - tail.length;
+      if (transcript.length > budget) transcript = transcript.slice(0, Math.max(0, budget - 20)) + "…（转述过长已截断，字段为准）";
+      var summary = values.filter(function (v) { return v.value;})
+      .map(function (v) { return v.label + "：" + v.value;}).join("\n") || transcript;
+      if (note) summary += "\n补充说明：" + note;
+      btn.disabled = true;
+      btn.textContent = "AI 解题中，通常十几秒…";
+      host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在按你确认的题目生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
+      '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+      callAI(PHOTO_SYSTEM, head + (transcript || "（转述已清空，只按下面字段解题）") + tail)
+      .then(function (text) {
+          var answer = parseAIJSON(text);
+          if (!answer ||!(answer.direct_answer || answer.equation || answer.visualization)) {
+            renderPlain(host, text);
+            return;
+          }
+          answer.confirmed_question = summary;
+          renderPhotoResult(host, answer);
+        }).catch(function (err) {
+          renderError(host, err.message || "请求失败，稍后再试");
+          handleAccessError(err);
+        }).then(function () {
+          btn.disabled = false;
+          btn.textContent = "确认题目，开始解题";
+        });
+    }
+
+    $("#photoSolveBtn").addEventListener("click", function () {
+        var host = $("#photoReview"), btn = $("#photoSolveBtn");
+        if (!photoDataUrl) { renderNotice(host, "先拍照或上传一道题的图片。"); return;}
+        var note = $("#photoNote").value.trim();
+        btn.disabled = true;
+        btn.textContent = "AI 识别题目中，通常十几秒…";
+        $("#photoResult").innerHTML = "";
+        host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在识别转述题目。这一步不解题，转述出来先让你核对修改…</p>' +
+        '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+        fetch(WORKER_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json"},
+            body: JSON.stringify({
+                imageDataUrl: photoDataUrl,
+                deviceId: deviceId,
+                unlockCode: savedCode,
+                mode: "transcribe",
+                /* 后端 transcribe 模式只用视觉模型、不用 system；留着是防旧后端直接解题 */
+                system: "只忠实转述题目，绝对不要解题、不要给机理或产物。按「起始物：」「试剂：」「条件：」「要求：」分行写清，看不清处明说看不清，不要编造。",
+                user: note? "用户补充说明（题号/条件）：" + note: "只转述题目，不要解题。",
+                note: note
+              })
+          }).then(function (resp) {
+            return resp.json().catch(function () { return null;}).then(function (data) {
+                if (!resp.ok ||!data || data.error) {
+                  var err = new Error((data && data.error) ||
+                    (data && ACCESS_ERRORS[data.code]) ||
+                    ("后端返回了 " + resp.status + "，稍后再试"));
+                  err.code = data && data.code;
+                  throw err;
+                }
+                if (typeof data.trialLeft === "number") {
+                  trialLeft = data.trialLeft;
+                  store.set("chemTrialLeft", String(trialLeft));
+                }
+                if (data.paid) setUnlockMsg("", "");
+                updateAccess();
+                var rec = normalizeRecognition(data);
+                if (!rec.transcript &&!Object.keys(rec.fields).some(function (k) { return rec.fields[k];})) {
+                  throw new Error("没识别出题目，请拍清楚一点重试（正对、光线足、只拍这一题）");
+                }
+                renderPhotoReview(rec);
+              });
+          }, function () {
+            throw new Error("连不上后端（chemistry-ai.yliming911.workers.dev）。检查网络后再试。");
+          }).catch(function (err) {
+            renderError(host, err.message || "请求失败，稍后再试");
+            handleAccessError(err);
+          }).then(function () {
+            btn.disabled =!photoDataUrl;
+            btn.textContent = "第一步：识别题目";
+          });
       });
-    });
 
     /* 初始：A 放乙烯、B 放 HBr，打开搭建页就有东西可试 */
     (function () {
