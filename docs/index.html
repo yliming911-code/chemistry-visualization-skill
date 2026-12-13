@@ -3276,7 +3276,7 @@
       /* 常见无机物按课本习惯写法，不按 Hill 字母序 */
       var FIX = { H2O4S: "H2SO4", H3O4P: "H3PO4", NaHO: "NaOH", KHO: "KOH", H3N: "NH3",
         CaH2O2: "Ca(OH)2", CH2O3: "H2CO3", CuO4S: "CuSO4", ZnO4S: "ZnSO4", FeO4S: "FeSO4",
-        H2O2S: "H2SO3", HNO2: "HNO2", BaH2O2: "Ba(OH)2", H4N: "NH4" };
+        H2O2S: "H2SO3", HNO2: "HNO2", BaH2O2: "Ba(OH)2", H4N: "NH4", HO: "OH" };
       if (FIX[out]) out = FIX[out];
       if (charge) out += " (" + (Math.abs(charge) > 1 ? Math.abs(charge) : "") + (charge > 0 ? "+" : "−") + ")";
       return out;
@@ -3974,7 +3974,8 @@
     /* ============ 程序按 SMILES 生成结构图（AI 不再编坐标） ============
        AI 只负责判断、讲解和给出每个反应物/产物的 SMILES；前端用已有的
        SMILES 解析器得到原子和键，补齐氢，再用键长 + 键角约束自动布局。
-       SMILES 解析失败、与分子式对不上或价态不合理时不画这张球棍图，改走平面机理图并标注问题。 */
+       分子式和电荷一律由程序按 SMILES 重算，不采信 AI 手写的 formula；
+       只有 SMILES 解析失败或价态不合理时才不画这张球棍图，改走平面机理图并标注问题。 */
     function structCounts(s) {
       var count = {};
       s.atoms.forEach(function (a, i) {
@@ -4005,6 +4006,76 @@
         struct: item.struct || null,
         built: !!item.built
       };
+    }
+    function structureValenceIssue(struct) {
+      var cap = { H: 1, C: 4, N: 4, O: 3, F: 1, B: 4 };
+      for (var i = 0; i < struct.atoms.length; i++) {
+        var atom = struct.atoms[i], e = atom.el;
+        if (cap[e] == null) continue;
+        /* 解析器把芳香键记作 1.5，稠环芳香 C/N 的键级和可达 4.5 */
+        var limit = cap[e] + (atom.ar && (e === "C" || e === "N") ? 0.5 : 0);
+        if (bondSum(struct, i) > limit + 0.01) return { element: e, sum: bondSum(struct, i) };
+      }
+      return null;
+    }
+    /* AI 常把 SMILES 写对、formula 数错。能解析且价态合理的结构，分子式和
+       电荷全部由程序按 SMILES 重算后再做守恒校验和显示；SMILES 本身坏了
+       则保留原值，让结构错误照常报出来，不能用重算掩盖连接错误。 */
+    function canonicalizeStructureFormulas(data) {
+      if (!data || data._structureFormulasCanonicalized) return data;
+      data._structureFormulasCanonicalized = true;
+      var corrections = [], seen = {}, replacements = {}, lists = [];
+      ["reactants", "products"].forEach(function (side) {
+        if (Array.isArray(data[side])) lists.push(data[side]);
+        if (data.validation && Array.isArray(data.validation[side])) lists.push(data.validation[side]);
+      });
+      lists.forEach(function (list) {
+        list.forEach(function (item) {
+          if (!item || typeof item !== "object") return;
+          var smiles = String(item.smiles || item.SMILES || item.smi || "").trim();
+          if (!smiles) return;
+          var struct;
+          try { struct = parseSMILES(smiles); } catch (err) { return; }
+          if (structureValenceIssue(struct)) return;
+          var derived = formulaOf(struct).replace(/ \([^)]*\)$/, "");
+          var charge = totalCharge(struct);
+          var old = String(item.formula || "").trim();
+          var oldCounts = parseFormulaCounts(old);
+          var formulaWrong = !!old && Object.keys(oldCounts).length &&
+            !countsMatch(structCounts(struct), oldCounts);
+          var chargeWrong = item.charge != null && +item.charge !== charge;
+          if (formulaWrong || chargeWrong) {
+            var note = (item.name || item.label || smiles) + "：" + (old || "未标注") +
+              " → " + derived + (chargeWrong ? "，电荷 " + charge : "");
+            if (!seen[note]) { seen[note] = 1; corrections.push(note); }
+            if (old && formulaWrong) {
+              replacements[old] = replacements[old] || {};
+              replacements[old][derived] = 1;
+            }
+          }
+          item.formula = derived;
+          item.charge = charge;
+        });
+      });
+      data._formulaCorrections = corrections;
+      if (data.equation) {
+        Object.keys(replacements).forEach(function (old) {
+          var derivedList = Object.keys(replacements[old]);
+          if (derivedList.length !== 1) return;
+          var escaped = old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          data.equation = String(data.equation).replace(
+            new RegExp("(^|[^A-Za-z])" + escaped + "(?![A-Za-z0-9])", "g"),
+            "$1" + derivedList[0]);
+        });
+      }
+      return data;
+    }
+    function formulaCorrectionHTML(data) {
+      var list = data && data._formulaCorrections;
+      return list && list.length
+        ? '<p class="muted small" style="margin:8px 0">分子式已由程序按 SMILES 重新计算：' +
+          esc(list.join("；")) + "。结构连接仍请对题核对。</p>"
+        : "";
     }
     /* 键长 + 键角约束松弛：初值确定性，所以同一个 SMILES 每次画得一样 */
     function layoutSmilesStruct(struct) {
@@ -4144,26 +4215,13 @@
       } catch (err) {
         return { error: label + " 的 SMILES「" + item.smiles + "」解析失败（" + err.message + "）" };
       }
-      var counts = structCounts(struct);
-      if (item.formula && !item.built) {
-        var claimed = parseFormulaCounts(item.formula);
-        if (Object.keys(claimed).length && !countsMatch(counts, claimed)) {
-          return { error: label + " 的 SMILES 推出来是 " + countsLabel(counts) +
-            "，与标注的 " + item.formula + " 对不上" };
-        }
-      }
+      /* formula / charge 不看 AI 标注，下面统一按解析出的结构重算 */
       var charge = totalCharge(struct);
-      if (item.charge != null && item.charge !== charge && !item.built) {
-        return { error: label + " 的 SMILES 电荷是 " + charge + "，与标注的 " + item.charge + " 对不上" };
-      }
       if (!item.built) {
-        var cap = { H: 1, C: 4, N: 4, O: 3, F: 1, B: 4 };
-        for (var i = 0; i < struct.atoms.length; i++) {
-          var e = struct.atoms[i].el;
-          if (cap[e] != null && bondSum(struct, i) > cap[e] + 0.01) {
-            return { error: label + " 的 SMILES 里有 " + e + " 成键数 " +
-              bondSum(struct, i) + "，超过正常价态" };
-          }
+        var valence = structureValenceIssue(struct);
+        if (valence) {
+          return { error: label + " 的 SMILES 里有 " + valence.element + " 成键数 " +
+            valence.sum + "，超过正常价态" };
         }
       }
       var laid = layoutSmilesStruct(struct);
@@ -4208,6 +4266,7 @@
       });
     }
     function buildStructureScenes(data, kind, opts) {
+      canonicalizeStructureFormulas(data);
       opts = opts || {};
       var reactantItems = opts.builtReactants && opts.builtReactants.length
         ? opts.builtReactants : structureList(data, "reactants");
@@ -4899,6 +4958,7 @@
     }
 
     function validateResult(data, kind, opts) {
+      canonicalizeStructureFormulas(data);
       opts = opts || {};
       var issues = [], checked = false;
       var viz = data.visualization || {};
@@ -5019,6 +5079,7 @@
         html += '<div class="notice" style="margin:8px 0">前端校验发现问题：' +
           esc(check.issues.join("；")) + "。下面的 AI 内容仅供参考，请对课本核对后再用。</div>";
       }
+      html += formulaCorrectionHTML(data);
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data.equation) html += '<div class="eq">' + esc(data.equation) + "</div>";
       if (data.conditions) html += "<p><b>条件：</b>" + esc(data.conditions) + "</p>";
@@ -5298,17 +5359,20 @@
     var WORKER_URL = "https://chemistry-ai.yliming911.workers.dev/";
     var STRUCTURE_RULE =
       "结构规则（最重要）：结构图由前端程序按 SMILES 自动生成，你绝对不要给原子坐标、atoms 或 bonds（平面机理图规则要求的原子编号和 dashed_bonds 除外），visualization 只写标题和分步文字。" +
-      "reactants 和 products 的每一项都必须是 {\"name\":\"乙酸乙酯\",\"formula\":\"C4H8O2\",\"smiles\":\"CCOC(C)=O\",\"coefficient\":1,\"charge\":0}，" +
+      "reactants 和 products 的每一项都必须是 {\"name\":\"乙酸乙酯\",\"connectivity\":\"CH3-C(=O)-O-CH2-CH3\",\"smiles\":\"CCOC(C)=O\",\"atom_count\":\"C4 O2; H=3+2+0+0+3+0=8\",\"formula\":\"C4H8O2\",\"coefficient\":1,\"charge\":0}，" +
       "列全所有反应物、产物、副产物（包括水）和系数，催化剂和溶剂不列入（除非被净消耗）。" +
-      "SMILES 必须写出完整重原子骨架和正确键级，氢可以省略、由程序按价态补齐；常用例子：乙醇 CCO、乙酸 CC(=O)O、乙酸乙酯 CCOC(C)=O、水 O、乙烯 C=C、溴化氢 Br、溴乙烷 CCBr、苯 c1ccccc1、丙酮 CC(C)=O、氢氧根 [OH-]、溴离子 [Br-]、水合氢离子 [OH3+]、铵离子 [NH4+]、钠离子 [Na+]、二氧化碳 O=C=O。" +
-      "SMILES 本身不要写 R、X、Ph、Et 等缩写（题目中的 R 按下面硬规则（5）用甲基代替，绝不留空），不要漏甲基、亚甲基或副产物；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），而且必须和 SMILES 推出的分子式完全一致，前端会逐项解析核对，对不上会在图上标出校验问题，所以输出前必须自己数对。" +
-      "方程式必须配平、原子和电荷都守恒。有多种条件或产物时，reactants/products 只写一条明确路径（并在 conditions 里说明是哪条），其他可能只在文字里列出。" +
+      "每一项严格按 connectivity→smiles→atom_count→formula 的顺序生成，绝不许先凭名称、记忆或方程式猜 formula。connectivity 不超过 140 字、只写连接不写解释：写清环的原子顺序和杂原子位置、每个取代基接在哪个原子或位号、侧链从连接点起逐个原子、分支点、键级和电荷；smiles 只能逐键翻译这条 connectivity。" +
+      "连接准确性：题目文字里的连字符是单键，括号是接在括号前原子上的分支，CH、CH2、CH3 各是一个碳；逐字保留链长、连接点和位号，不许按熟悉的药物或课本结构挪取代基、删 CH2、补官能团。题目或用户已给 SMILES 时沿用其骨架。写 SMILES 时检查括号分支接在括号前原子上、分支后主链仍从该原子继续；每个环编号恰出现两次，稠环共用两个原子；羰基、酰胺、酯分别是 C(=O)、C(=O)N、C(=O)O。成环、断键或取代的产物只改机理涉及的键和离去/加入的原子，其余环、侧链和取代基原样保留，并逐原子检查价态；分子内亲核进攻烷基卤成环时产物碳数必须与底物相同，只少卤素和被夺走的质子，少一个碳就是漏了 CH2、必须重画。" +
+      "SMILES 必须写出完整重原子骨架和正确键级，氢可以省略、由程序按价态补齐；常用例子：乙醇 CCO、乙酸 CC(=O)O、乙酸乙酯 CCOC(C)=O、水 O、乙烯 C=C、溴化氢 Br、溴乙烷 CCBr、苯 c1ccccc1、丙酮 CC(C)=O、氢氧根 [OH-]、溴离子 [Br-]、水合氢离子 [OH3+]、铵离子 [NH4+]、钠离子 [Na+]、二氧化碳 O=C=O。SMILES 本身不要写 R、X、Ph、Et 等缩写（题目中的 R 按下面硬规则（5）用甲基代替，绝不留空）；reactants/products 不写原子映射号，除 H2 外也不写显式 [H]，需要的氢写进 [nH]、[OH-] 这类方括号。" +
+      "数原子方法：atom_count 必须从左到右扫描刚写完的最终 SMILES——Cl、Br、Na 等双字母算一个原子，环数字、键符号和括号不算，点号两边的片段都算；先写重原子总数，再按 SMILES 中重原子出现的顺序逐个写出每个原子带的 H 数并相加，系数不乘进单项。非芳香中性 C 的 H 数=4-键级和；芳香 c 只有两个环键时 1H，再连取代基或稠环第三键时 0H；吡咯 NH 必须写 [nH] 且为 1H，n 和 [n-] 为 0H；中性 N、O 分别按三价、二价补 H，连在骨架上的卤素、羰基 O 和金属为 0H，单独的 Cl、Br 是 HCl、HBr 且为 1H；带电荷的方括号原子只按明写的 H 计（[OH-]=1、[O-]=0、[CH+]=1、[C+]=0）。" +
+      "formula 只能把 atom_count 的总数抄下来：含 C 时 C、H 在前、其余元素按字母序，不含 C 时用通常写法，1 省略，不带下标和电荷，charge 等于 SMILES 的电荷和；与名称或印象中的分子式冲突时，以最终 SMILES 的逐原子计数为准，绝不单独改 formula 凑数。前端会逐项解析核对。输出前还要按 atom_count×coefficient 把两边逐元素和电荷求和；不守恒就检查漏掉的水、醇、离子或盐、离去基团和系数，修正清单或 SMILES 后重新数，equation 只能用已经数出的 formula。" +
+      "有多种条件或产物时，reactants/products 只写一条明确路径（并在 conditions 里说明是哪条），其他可能只在文字里列出。" +
       "不反应时 products 填 []、reactants 写原来的结构；只讲单个分子时 reactants 写那个分子、products 填 []；没有具体分子时两者都填 []。" +
-      "硬规则（输出前逐条自查）：（1）SMILES 禁止占位符 X、R 以及 Ar、Me 等缩写，必须写具体原子：格氏试剂不许写 MgX，卤素未指明时写 Br（如环己基溴化镁 C1CCCCC1[Mg]Br），题目已指明时写给定的 Cl、Br 或 I；甲基写 C。每个 SMILES 按价态补氢后推出的分子式必须与该项标注的 formula 完全一致，对不上就先改正再输出。" +
+      "硬规则（输出前逐条自查）：（1）SMILES 禁止占位符 X、R 以及 Ar、Me 等缩写，必须写具体原子：格氏试剂不许写 MgX，卤素未指明时写 Br（如环己基溴化镁 C1CCCCC1[Mg]Br），题目已指明时写给定的 Cl、Br 或 I；甲基写 C。" +
       "（2）格氏试剂对酮/醛加成：碳负离子等价物（C–Mg 键电子对）进攻羰基碳形成 C–C 键，C=O 的 π 电子移到氧，形成烷氧基镁卤化物（四面体烷氧负离子中间体）；这不是烯醇，也不消除卤离子，酸性后处理才得醇。方程式按 RMgBr + 酮/醛 → 烷氧基溴化镁 写（具体题目换成本题的格氏试剂、酮/醛和加成产物，卤素已指明时换成相应卤素），未做后处理时 products 写烷氧基镁卤化物，不要直接写醇。" +
       "（3）拍照解题时，转述里没有的官能团（如胺基）不许编造或当成存在；识别不确定就降低 recognition_confidence，并在 recognition_note 说明不确定处（含 R、R2、NR2、CONR2 不算识别不确定，按（5）处理）。" +
       "（4）环己基甲基酮是 C8H14O（SMILES CC(=O)C1CCCCC1），不要写 C9H16O。" +
-      "（5）最高优先级硬规则，覆盖本提示词其他任何关于不确定、不要编造结构或留空 SMILES 的说法：题目含 R、R2、NR2、CONR2 等通用基团时，含 R 的每个反应物和产物都必须给出完整 SMILES，不得留空或省略，不得说 R 未指定或结构不确定，也不得因此降低置信度或写进 recognition_note；SMILES 里每个 R 一律用甲基 C 代替，NR2 写 N(C)C，CONR2（即 -C(=O)NR2）写 C(=O)N(C)C，formula 按代替后的具体结构计算，该项 name 里注明「R 以甲基代替」。用甲基代替 R 是规定写法，不算编造结构。";
+      "（5）最高优先级硬规则，覆盖本提示词其他任何关于不确定、不要编造结构或留空 SMILES 的说法：题目含 R、R2、NR2、CONR2 等通用基团时，含 R 的每个反应物和产物都必须给出完整 SMILES，不得留空或省略，不得说 R 未指定或结构不确定，也不得因此降低置信度或写进 recognition_note；每个 R 基团都独立换成一个甲基 C（带 3H），NR2、R2N 里的 2 表示两个 R，R1、R2 若只是不同基团的编号则各换一个甲基；NR2 写 N(C)C（这个片段计 N1 C2 H6），CONR2（即 -C(=O)NR2）写 C(=O)N(C)C（计 C3 H6 N1 O1，不含它连接的骨架原子）。connectivity、smiles、atom_count、formula 里都不许留 R，atom_count 必须把代替出的每个甲基碳和 3H 都数进去，该项 name 里注明「R 以甲基代替」。用甲基代替 R 是规定写法，不算编造结构。";
     var STAGES_RULE =
       "visualization 规则：只含 type、title 和 stages。stages 给 3 到 4 步，每步写清 label、description、electron_flow，箭头永远从电子对出发。" +
       "stages 只作分步文字讲解，前端不会把它做成动画；有具体反应时最后一步讲生成产物，中间体和过渡态在文字里讲清，不要声称 SMILES 结构图里画了中间体。";
@@ -5329,9 +5393,10 @@
     var QA_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
-      "{\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"方程式或空字符串\",\"key_points\":[\"要点\"]," +
+      "{\"direct_answer\":\"先给结论，2到3句\"," +
+      "\"reactants\":[{\"name\":\"名称\",\"connectivity\":\"C=C\",\"smiles\":\"C=C\",\"atom_count\":\"C2; H=2+2=4\",\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}],\"products\":[{\"name\":\"产物名称\",\"connectivity\":\"CH3-CH2-Br\",\"smiles\":\"CCBr\",\"atom_count\":\"C2 Br1; H=3+2+0=5\",\"formula\":\"C2H5Br\",\"coefficient\":1,\"charge\":0}]," +
+      "\"equation\":\"方程式或空字符串；分子式只能抄上面已数出的 formula\",\"key_points\":[\"要点\"]," +
       "\"common_mistake\":\"最常见的错误\",\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
-      "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}],\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
       "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]}}。" +
       STRUCTURE_RULE + STAGES_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE +
       "化学必须准确：机理箭头从电子对出发；不确定的就说明不确定，不要编造数据、条件或产率；含 R、R2、NR2、CONR2 的结构按硬规则（5）以甲基代替，不算不确定或编造。";
@@ -5339,8 +5404,8 @@
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文。用户会给你两个自己搭的结构（分子式、SMILES、电荷）和可选条件，" +
       "你要判断它们会不会反应。你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"reacts\":true或false,\"reaction_type\":\"反应类型或不反应的原因类别\",\"conditions\":\"所需条件；不反应时写什么条件才行\"," +
-      "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}]," +
-      "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
+      "\"reactants\":[{\"name\":\"名称\",\"connectivity\":\"C=C\",\"smiles\":\"C=C\",\"atom_count\":\"C2; H=2+2=4\",\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}]," +
+      "\"products\":[{\"name\":\"产物名称\",\"connectivity\":\"CH3-CH2-Br\",\"smiles\":\"CCBr\",\"atom_count\":\"C2 Br1; H=3+2+0=5\",\"formula\":\"C2H5Br\",\"coefficient\":1,\"charge\":0}]," +
       "\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式；不反应写不反应及极端条件下的反应（如有）\"," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"易错点\",\"self_test\":{\"question\":\"自测题\",\"answer\":\"答案\"}," +
       "\"confidence_note\":\"高/中/低 + 一句理由\",\"preset_mechanism\":null," +
@@ -5789,7 +5854,8 @@
       "arrows 每支三选一起点、二选一终点：{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2} 是孤对电子进攻；{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2} 是成键电子对断键、跟离去原子走；{\"from_bond\":[1,2],\"to_bond\":[2,3],\"electrons\":2} 是电子对移去形成新键或双键；自由基单电子用 from_atom 且 electrons 填 1。" +
       "箭头永远从电子对出发，不许从正电荷或空轨道出发；这一步所有箭头列全，进攻和断键通常同时有两支，质子转移也有两支。" +
       "涉及氢的箭头必须把那个氢写成显式 [H:编号] 连在结构上（如碱夺吡咯 N-H：结构写 [H:4][n:1]1cccc1 后接侧链，碱孤对 to_atom 4，N-H 键 from_bond [1,4]、to_atom 1），不许指向没画出来的氢。" +
-      "电荷写进 SMILES（[n-]、[OH-]、[C+]、[OH+]、[Cl-]），中间体的电荷位置必须正确；自由基写 [CH3]、[OH]，卤素自由基写 [Cl•:1]。题目中的 R 仍以甲基代替。图里结构必须和文字机理是同一个反应，不许为了好画换底物或简化掉侧链。" +
+      "电荷写进 SMILES（[n-]、[OH-]、[Cl-]），带电原子按实际氢数明写（有 1H 的碳正离子写 [CH+]、无 H 才写 [C+]，质子化氧同理），中间体的电荷位置必须正确；自由基写 [CH3]、[OH]，卤素自由基写 [Cl•:1]。题目中的 R 仍以甲基代替。图里结构必须和文字机理是同一个反应，不许为了好画换底物或简化掉侧链。" +
+      "机理图不许重新凭印象画结构：第一步底物和试剂逐键复制 reactants 的对应 SMILES，终步产物逐键复制 products 的对应 SMILES，只可加映射号和弯箭头需要的显式 [H]；中间体只能在上一步结构上改本步形成或断裂的键、电荷和离去/加入的片段，未反应的环、连接点、侧链 CH2 数和 N(C)C 原样保留。每步写完核对重原子，除明确离去或加入的片段外不得增减，R 仍是已代替的甲基、不许变回 R。" +
       "transition_state 可选：只有协同一步（SN2、E2、周环）且你确定部分键时才给一个结构，正在形成和断裂的键照常连上、并在 dashed_bonds 里用原子编号列出，如 {\"label\":\"过渡态\",\"smiles\":\"C[C:2]([OH:1])[Cl:3]\",\"dashed_bonds\":[[1,2],[2,3]]}；拿不准就填 []，多步机理以中间体为主，不许硬编过渡态。" +
       "完整例子（氯乙烷 SN2）：steps=[{\"label\":\"背面进攻，Cl 离去\",\"left\":[{\"label\":\"氢氧根\",\"smiles\":\"[OH-:1]\"},{\"label\":\"氯乙烷\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2},{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"乙醇\",\"smiles\":\"CCO\"},{\"label\":\"氯离子\",\"smiles\":\"[Cl-]\"}],\"right_label\":\"产物\",\"conditions\":\"\",\"note\":\"背面进攻，构型翻转\"}]。" +
       "只问概念或计算、没有机理可画时 mechanism_diagram 填 {\"steps\":[]}，不要编反应。mechanism_diagram 只给 SMILES 和编号，绝对不要给坐标。";
@@ -5800,12 +5866,13 @@
       "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
       "{\"recognized_question\":\"识别到的题目原文转述，包括结构、条件和所问内容；结构用名称或 SMILES 写清\"," +
       "\"recognition_confidence\":\"高/中/低\",\"recognition_note\":\"看不清或拿不准的地方；完全清楚就填空字符串\"," +
-      "\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式或空字符串\",\"conditions\":\"反应条件\"," +
+      "\"direct_answer\":\"先给结论，2到3句\"," +
+      "\"reactants\":[{\"name\":\"名称\",\"connectivity\":\"C=C\",\"smiles\":\"C=C\",\"atom_count\":\"C2; H=2+2=4\",\"formula\":\"C2H4\",\"coefficient\":1,\"charge\":0}]," +
+      "\"products\":[{\"name\":\"产物名称\",\"connectivity\":\"CH3-CH2-Br\",\"smiles\":\"CCBr\",\"atom_count\":\"C2 Br1; H=3+2+0=5\",\"formula\":\"C2H5Br\",\"coefficient\":1,\"charge\":0}]," +
+      "\"mechanism_diagram\":{\"steps\":[{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}]}," +
+      "\"equation\":\"配平方程式或空字符串；分子式只能抄上面已数出的 formula\",\"conditions\":\"反应条件\"," +
       "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
       "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
-      "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}]," +
-      "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
-      "\"mechanism_diagram\":{\"steps\":[{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}]}," +
       "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"这一步发生什么、中间体是什么\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}]}}。" +
       "确认内容规则：recognized_question 原样复述用户确认的题目要点；确认内容里没有的官能团、结构、条件和数字绝对不要编造或当成存在（R 以甲基代替除外，见结构规则硬规则（5）），" +
       "结构仍不确定时 recognition_confidence 填中或低、在 recognition_note 里写明哪一处不确定；但含 R、R2、NR2、CONR2 不算不确定，必须按结构规则硬规则（5）以甲基代替并给出 SMILES，不得留空。补充说明指定了题号就只解那一道。" +
@@ -5915,6 +5982,7 @@
           esc(data.recognition_note || "AI 对图片的识别不完全确定。") +
           " 转述和原题对不上时，重新拍清楚一点，或在补充说明里写明题号和条件，再解一次。</div>";
       }
+      html += formulaCorrectionHTML(data);
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       /* 结果先给课本式平面机理图，方程式和文字讲解排在图后面 */
       html += '<div class="photo-structures"></div>';
