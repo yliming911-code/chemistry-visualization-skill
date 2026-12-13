@@ -428,6 +428,156 @@
       @keyframes shimmer { 0% { background-position: 130% 0; } 100% { background-position: -90% 0; } }
       @keyframes breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
 
+      /* 机理练习：平面结构式 + 弯箭头点选 */
+      #practiceList { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; counter-reset: pq; }
+      #practiceList .chip {
+        border-radius: 16px; text-align: left; padding: 12px 15px; min-height: 76px;
+        display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+        font-size: 15px; font-weight: 720;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.028));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      }
+      #practiceList .chip::before {
+        counter-increment: pq; content: "Q" counter(pq);
+        font-family: var(--mono); font-size: 11px; font-weight: 700;
+        letter-spacing: 0.14em; color: var(--accent-text);
+      }
+      #practiceList .chip small { color: var(--faint); font-size: 12px; font-weight: 560; line-height: 1.4; }
+      #practiceList .chip small.done { color: var(--good); font-weight: 720; }
+      #practiceList .chip[aria-pressed="true"] {
+        background: var(--grad-soft); border-color: rgba(103, 232, 249, 0.6);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 24px rgba(14, 116, 144, 0.26);
+      }
+      @media (min-width: 700px) { #practiceList { grid-template-columns: repeat(4, 1fr); } }
+      .practice-progress {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+        margin: 4px 0 14px; color: var(--muted); font-size: 13.5px; font-weight: 650;
+      }
+      .practice-progress b { color: var(--ink); font-family: var(--mono); font-size: 15px; }
+      .practice-bar {
+        flex: 1 1 160px; height: 8px; border-radius: 999px; overflow: hidden;
+        background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line);
+      }
+      .practice-bar i { display: block; height: 100%; border-radius: 999px; background: var(--grad); transition: width 0.35s ease; }
+      .exam-prompt {
+        background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line);
+        border-radius: 14px; padding: 14px 17px; margin: 12px 0;
+      }
+      .exam-prompt .en {
+        font-family: Georgia, "Times New Roman", "Songti SC", serif;
+        font-size: 16.5px; line-height: 1.6; color: var(--ink);
+      }
+      .exam-prompt .zh { color: var(--muted); font-size: 13.5px; margin-top: 5px; }
+      .diagram {
+        background: var(--canvas); border: 1px solid var(--line);
+        border-radius: 16px; padding: 8px 4px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      }
+      .diagram svg { display: block; width: 100%; height: auto; }
+      .diagram text {
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        paint-order: stroke; stroke: var(--canvas); stroke-width: 7px; stroke-linejoin: round;
+      }
+      .diagram-cap { color: var(--faint); font-size: 12.5px; margin-top: 7px; }
+      .step-head {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+        margin: 24px 0 4px; padding-top: 20px; border-top: 1px solid var(--line);
+      }
+      .step-head h3 { font-size: 18px; margin: 0; }
+      .step-head .step-no {
+        font-family: var(--mono); font-size: 12px; font-weight: 800;
+        letter-spacing: 0.1em; color: var(--accent-text);
+      }
+      .step-head .step-score { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 650; }
+      .step-head .step-score b { color: var(--ink); font-family: var(--mono); }
+      .step-ask { color: var(--muted); font-size: 14.5px; margin: 4px 0 14px; max-width: 46em; }
+      .step-dots { display: flex; gap: 6px; margin: 10px 0 2px; }
+      .step-dots i {
+        width: 26px; height: 6px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .step-dots i.done { background: var(--good); }
+      .step-dots i.part { background: var(--warn); }
+      .step-dots i.now { background: var(--accent); box-shadow: 0 0 10px rgba(34, 211, 238, 0.7); }
+      .practice-step { display: grid; gap: 16px; }
+      @media (min-width: 940px) {
+        .practice-step { grid-template-columns: minmax(0, 1.18fr) minmax(300px, 0.82fr); align-items: start; }
+      }
+      .option-list { display: grid; gap: 9px; }
+      .option {
+        display: flex; gap: 12px; align-items: flex-start; text-align: left;
+        width: 100%; min-height: 56px; padding: 12px 14px; border-radius: 14px;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        font-size: 15px; font-weight: 620; line-height: 1.55;
+      }
+      @media (hover: hover) { .option:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface2); } }
+      .option .letter {
+        flex: 0 0 auto; width: 28px; height: 28px; margin-top: 1px; border-radius: 50%;
+        border: 1px solid var(--line-strong); display: grid; place-items: center;
+        font-family: var(--mono); font-size: 13px; font-weight: 800; color: var(--muted);
+      }
+      .option[aria-pressed="true"] {
+        border-color: rgba(103, 232, 249, 0.65); background: var(--accent-soft);
+        box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.35);
+      }
+      .option[aria-pressed="true"] .letter { border-color: var(--accent); color: var(--accent-text); }
+      .option:disabled { cursor: default; }
+      .option.is-correct { border-color: rgba(110, 231, 183, 0.6); background: var(--good-soft); box-shadow: none; }
+      .option.is-correct .letter { border-color: var(--good); color: var(--good); }
+      .option.is-wrong { border-color: rgba(252, 165, 165, 0.6); background: var(--bad-soft); box-shadow: none; }
+      .option.is-wrong .letter { border-color: var(--bad); color: var(--bad); }
+      .option.is-missed { border-color: rgba(252, 211, 77, 0.65); border-style: dashed; background: var(--warn-soft); }
+      .option.is-missed .letter { border-color: var(--warn); color: var(--warn); }
+      .option .why { display: block; margin-top: 5px; font-size: 13.5px; font-weight: 500; color: var(--muted); line-height: 1.6; }
+      .option .verdict { font-weight: 820; }
+      .option.is-correct .verdict { color: var(--good); }
+      .option.is-wrong .verdict { color: var(--bad); }
+      .option.is-missed .verdict { color: var(--warn); }
+      .option.is-neutral { opacity: 0.82; }
+      .option.is-neutral .verdict { color: var(--muted); }
+      .step-explain {
+        margin-top: 14px; border-radius: 14px; padding: 13px 16px; font-size: 14.5px;
+        background: var(--grad-soft); border: 1px solid rgba(103, 232, 249, 0.28);
+      }
+      .step-explain b { color: var(--accent-text); }
+      .practice-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+      .practice-actions .btn { flex: 1 1 150px; min-height: 52px; font-size: 15px; }
+      .final-mech { max-width: 760px; margin: 0 auto; }
+      .final-step { margin-top: 18px; }
+      .final-step h4 { margin: 0 0 8px; }
+      .final-step .cap { color: var(--muted); font-size: 14px; margin-top: 8px; }
+      .final-down {
+        text-align: center; color: var(--accent-text); font-size: 20px; line-height: 1;
+        margin: 14px 0 0;
+      }
+      .score-banner {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+        border-radius: 16px; padding: 16px 18px; margin: 14px 0 4px;
+        background: var(--grad-soft); border: 1px solid rgba(103, 232, 249, 0.32);
+      }
+      .score-banner .big-score { font-family: var(--mono); font-size: 30px; font-weight: 800; line-height: 1.1; }
+      .score-banner .big-score small { font-size: 15px; color: var(--muted); }
+      .score-banner p { color: var(--muted); font-size: 14px; margin: 0; flex: 1 1 220px; }
+
+      /* 拍照解题 */
+      .photo-card { border-color: rgba(103, 232, 249, 0.3); }
+      .photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+      .photo-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+      .photo-actions .btn { flex: 1 1 150px; min-height: 52px; font-size: 15px; }
+      #photoPreview {
+        display: block; width: 100%; max-height: 300px; object-fit: contain;
+        margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
+      }
+      #photoStatus { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
+      #photoStatus:empty { display: none; }
+      .photo-structures .scene-caption { flex-basis: 230px; }
+      .photo-structures .smiles-2d { height: 192px; }
+      #practiceStep { scroll-margin-top: 92px; }
+      #practiceDetail > .diagram { max-width: 780px; margin-inline: auto; }
+      @media (max-width: 560px) {
+        .tabs { padding: 10px 10px 8px; }
+        .tab { font-size: 13px; padding: 7px 2px; white-space: nowrap; }
+      }
       footer {
         max-width: 1080px; margin: 0 auto; padding: 20px 16px 38px;
         border-top: 1px solid var(--line);
@@ -488,6 +638,7 @@
     <nav class="tabs" aria-label="功能标签">
       <div class="tabs-inner" role="tablist">
         <button class="tab" role="tab" data-tab="library" aria-selected="true">化学机理库<small>14 个机理 · 10 种有机物</small></button>
+        <button class="tab" role="tab" data-tab="practice" aria-selected="false">机理练习<small>平面弯箭头 · 拍照解题</small></button>
         <button class="tab" role="tab" data-tab="builder" aria-selected="false">结构搭建<small>搭 A + B · AI 判断</small></button>
         <button class="tab" role="tab" data-tab="ai" aria-selected="false">AI 问答<small>问机理 · 生成动画</small></button>
       </div>
@@ -500,7 +651,7 @@
           <div class="unlock-info">
             <div class="access-status"><span class="access-pill" id="accessPill">免费试用 1 次</span><span id="accessText">AI 判断与问答</span></div>
             <!-- 价格与购买方式是占位文案，定价和收款方式确定后改这一行即可 -->
-            <p class="muted" id="unlockHint">HK$38 一次解锁，联系作者购买解锁码。机理库和内置示例免费不限次。</p>
+            <p class="muted" id="unlockHint">HK$38 一次解锁，联系作者购买解锁码。机理库、预设练习题和内置示例免费不限次。</p>
           </div>
           <form class="unlock-form" id="unlockForm">
             <label class="field" for="unlockInput" hidden>解锁码</label>
@@ -525,7 +676,38 @@
         <article class="card" id="compDetail"></article>
       </section>
 
-      <!-- 标签 2：结构搭建 -->
+      <!-- 标签 2：机理练习（平面弯箭头 + 拍照解题） -->
+      <section id="panel-practice" role="tabpanel" hidden>
+        <h2>机理练习 · 平面弯箭头</h2>
+        <p class="lede">考试纸上画的是平面骨架式，这里就按纸上的样子练：每一步点选所有正确的弯箭头，选中的会先画到图上，检查后逐支讲解，做完给完整标准机理对照手写。预设题免费不限次。</p>
+
+        <div class="card photo-card">
+          <h3>拍照解题</h3>
+          <p class="muted" style="margin-top:2px">拍一道机理题（或上传截图），AI 先转述识别到的题目，再给平面 2D 结构式和分步弯箭头。拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
+          <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
+          <div class="photo-actions">
+            <button class="btn" type="button" id="photoCameraBtn">拍照</button>
+            <button class="btn" type="button" id="photoUploadBtn">从相册上传</button>
+            <button class="btn" type="button" id="photoClearBtn" hidden>移除图片</button>
+          </div>
+          <img id="photoPreview" alt="已选择的题目图片预览" hidden />
+          <p id="photoStatus" role="status"></p>
+          <label class="field" for="photoNote">补充说明（可选，例如：只做第 2 题 a；条件是浓硫酸加热）</label>
+          <input type="text" id="photoNote" placeholder="图片里有多道题时，在这里写明做哪道" />
+          <div style="height:12px"></div>
+          <button class="btn primary big" type="button" id="photoSolveBtn" disabled>开始解题</button>
+        </div>
+        <div id="photoResult"></div>
+
+        <h2 style="margin-top:30px">预设题库 · 8 题</h2>
+        <p class="lede">内酯化是作业同款，放在第一题；其余覆盖酯化、SN2、SN1、E2、亲电加成、芳香取代和羰基加成。</p>
+        <div class="practice-progress" id="practiceProgress"></div>
+        <div class="chips" id="practiceList"></div>
+        <article class="card" id="practiceDetail"></article>
+      </section>
+
+      <!-- 标签 3：结构搭建 -->
       <section id="panel-builder" role="tabpanel" hidden>
         <h2>搭结构，让 AI 判断会不会反应</h2>
         <p class="lede">像计算器一样点元素、点画布放原子、连键、标电荷；也可以一键插入基团、载入模板或直接打 SMILES。搭好 A 和 B，点「判断反应」。</p>
@@ -602,7 +784,7 @@
         <div id="builderResult"></div>
       </section>
 
-      <!-- 标签 3：AI 问答 -->
+      <!-- 标签 4：AI 问答 -->
       <section id="panel-ai" role="tabpanel" hidden>
         <h2>问一个化学问题</h2>
         <p class="lede">AI 会给结论、方程式、球棍动画、要点、易错点和一道自测。下面五个示例免费不限次；自己提问计入免费试用，解锁后不限次。</p>
@@ -1836,7 +2018,7 @@
     $$(".tab").forEach(function (t) {
       t.addEventListener("click", function () {
         $$(".tab").forEach(function (x) { x.setAttribute("aria-selected", x === t ? "true" : "false"); });
-        ["library", "builder", "ai"].forEach(function (k) {
+        ["library", "practice", "builder", "ai"].forEach(function (k) {
           $("#panel-" + k).hidden = k !== t.dataset.tab;
         });
         window.scrollTo(0, 0);
@@ -1929,6 +2111,1047 @@
     });
     renderMech(2);
     renderCompound(4);
+
+    /* ============ 机理练习：平面结构式 + 弯箭头点选 ============
+       考试纸上画的是平面骨架式，不是球棍模型，所以这里的图全部手绘坐标：
+       骨架式、孤对电子、电荷都固定在平面上，弯箭头才能准确地从电子对
+       出发、落到成键或断键处。题库是预设的，不调用 AI，免费不限次；
+       每一步点选所有正确的箭头（选中的会先画到图上），检查后逐支讲解，
+       做完显示完整标准机理供对照手写。进度只记在本次页面里。 */
+    (function () {
+      var COL = { ink: "#eef3fa", bond: "#d3e0ef", O: "#ff8a7a", Br: "#f09a6b",
+        N: "#7db0ff", H: "#b8c6d9", cyan: "#67e8f9", amber: "#fcd34d",
+        muted: "#9fadc2", faint: "#7e8ea6", good: "#6ee7b7", bad: "#fca5a5" };
+      function b(x1, y1, x2, y2, o) { return ["b", x1, y1, x2, y2, o || 1]; }
+      function t(x, y, s, c, size) { return ["t", x, y, s, c || "ink", size || 24]; }
+      function lp(x, y, a) { return ["lp", x, y, a || 0]; }
+      function ch(x, y, s) { return ["ch", x, y, s]; }
+      function nt(x, y, s, c) { return ["n", x, y, s, c || "faint"]; }
+      function pl(x, y) { return ["plus", x, y]; }
+      function ra(x1, x2, y, above, below) { return ["ra", x1, x2, y, above || "", below || ""]; }
+      function da(x, y1, y2, label) { return ["da", x, y1, y2, label || ""]; }
+      function g(tx, ty, s, items) { return ["g", tx, ty, s, items]; }
+      function sc(h, items) { return { w: 640, h: h, items: items }; }
+
+      function num(n) { return Math.round(n * 10) / 10; }
+      function bondSVG(x1, y1, x2, y2, order) {
+        var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        var px = -dy / len, py = dx / len;
+        var offs = order === 2 ? [-5, 5] : order === 3 ? [-7.5, 0, 7.5] : [0];
+        return offs.map(function (o) {
+          return '<line x1="' + num(x1 + px * o) + '" y1="' + num(y1 + py * o) +
+            '" x2="' + num(x2 + px * o) + '" y2="' + num(y2 + py * o) +
+            '" stroke="' + COL.bond + '" stroke-width="' + (order === 3 ? 2.6 : 3) +
+            '" stroke-linecap="round"/>';
+        }).join("");
+      }
+      function textSVG(x, y, s, color, size, weight) {
+        return '<text x="' + x + '" y="' + y + '" fill="' + (COL[color] || color) +
+          '" font-size="' + size + '" font-weight="' + (weight || 750) +
+          '" text-anchor="middle" dominant-baseline="central">' + esc(s) + "</text>";
+      }
+      function itemsSVG(items) {
+        return (items || []).map(function (it) {
+          if (!it) return "";
+          if (typeof it[0] !== "string") return itemsSVG(it);
+          if (it[0] === "b") return bondSVG(it[1], it[2], it[3], it[4], it[5]);
+          if (it[0] === "t") return textSVG(it[1], it[2], it[3], it[4], it[5]);
+          if (it[0] === "n") return textSVG(it[1], it[2], it[3], it[4], 15.5, 650);
+          if (it[0] === "lp") {
+            var r = it[3] * Math.PI / 180, dx = Math.cos(r) * 6, dy = Math.sin(r) * 6;
+            return '<circle cx="' + num(it[1] - dx) + '" cy="' + num(it[2] - dy) + '" r="3.4" fill="' + COL.amber + '"/>' +
+              '<circle cx="' + num(it[1] + dx) + '" cy="' + num(it[2] + dy) + '" r="3.4" fill="' + COL.amber + '"/>';
+          }
+          if (it[0] === "ch") {
+            var c = it[3] === "+" ? "#7dd3fc" : COL.amber;
+            return '<circle cx="' + it[1] + '" cy="' + it[2] + '" r="11.5" fill="#0a101b" stroke="' + c + '" stroke-width="1.8"/>' +
+              textSVG(it[1], it[2] - 1, it[3], c, 17, 850);
+          }
+          if (it[0] === "plus") return textSVG(it[1], it[2], "+", "muted", 26, 700);
+          if (it[0] === "ra") {
+            var y = it[3];
+            return '<line x1="' + it[1] + '" y1="' + y + '" x2="' + (it[2] - 8) + '" y2="' + y +
+              '" stroke="' + COL.muted + '" stroke-width="2.6" stroke-linecap="round"/>' +
+              '<path d="M' + it[2] + " " + y + " l-13 -7 l3 7 l-3 7 Z\" fill=\"" + COL.muted + '"/>' +
+              (it[4] ? textSVG((it[1] + it[2]) / 2, y - 20, it[4], "ink", 17, 720) : "") +
+              (it[5] ? textSVG((it[1] + it[2]) / 2, y + 22, it[5], "muted", 15.5, 650) : "");
+          }
+          if (it[0] === "da") {
+            return '<line x1="' + it[1] + '" y1="' + it[2] + '" x2="' + it[1] + '" y2="' + (it[3] - 8) +
+              '" stroke="' + COL.muted + '" stroke-width="2.6" stroke-linecap="round"/>' +
+              '<path d="M' + it[1] + " " + it[3] + " l-7 -13 l7 3 l7 -3 Z\" fill=\"" + COL.muted + '"/>' +
+              (it[4] ? textSVG(it[1] + 52, (it[2] + it[3]) / 2, it[4], "ink", 17, 720) : "");
+          }
+          if (it[0] === "g") {
+            return '<g transform="translate(' + it[1] + " " + it[2] + ") scale(" + it[3] + ')">' +
+              itemsSVG(it[4]) + "</g>";
+          }
+          return "";
+        }).join("");
+      }
+      /* 弯箭头：[x1,y1,x2,y2,弯曲量]，弯曲量是控制点偏离中点的垂直距离 */
+      function arrowSVG(a, color, letter, dashed) {
+        var x1 = a[0], y1 = a[1], x2 = a[2], y2 = a[3], bend = a[4] || 0;
+        var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        var cx = (x1 + x2) / 2 - dy / len * bend;
+        var cy = (y1 + y2) / 2 + dx / len * bend;
+        var tx = x2 - cx, ty = y2 - cy, tl = Math.hypot(tx, ty) || 1;
+        tx /= tl; ty /= tl;
+        var hx = x2 - tx * 16, hy = y2 - ty * 16;
+        var s = '<path d="M' + num(x1) + " " + num(y1) + " Q" + num(cx) + " " + num(cy) +
+          " " + num(x2 - tx * 6) + " " + num(y2 - ty * 6) + '" fill="none" stroke="' + color +
+          '" stroke-width="3.6" stroke-linecap="round"' +
+          (dashed ? ' stroke-dasharray="7 6"' : "") + "/>" +
+          '<path d="M' + num(x2) + " " + num(y2) +
+          " L" + num(hx - ty * 7.5) + " " + num(hy + tx * 7.5) +
+          " L" + num(hx + tx * 4) + " " + num(hy + ty * 4) +
+          " L" + num(hx + ty * 7.5) + " " + num(hy - tx * 7.5) + ' Z" fill="' + color + '"/>';
+        if (letter) {
+          var mx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+          var my = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+          var side = bend >= 0 ? 1 : -1;
+          mx += -dy / len * side * 18; my += dx / len * side * 18;
+          s += '<circle cx="' + num(mx) + '" cy="' + num(my) + '" r="12.5" fill="#0a101b" stroke="' +
+            color + '" stroke-width="1.8"/>' + textSVG(num(mx), num(my) - 1, letter, color, 14, 850);
+        }
+        return s;
+      }
+      function sceneSVG(scene, arrows, label) {
+        return '<svg viewBox="0 0 ' + scene.w + " " + scene.h + '" role="img" aria-label="' +
+          esc(label || "平面结构式") + '">' + itemsSVG(scene.items) +
+          (arrows || []).map(function (x) { return arrowSVG(x.a, x.color, x.letter, x.dashed); }).join("") +
+          "</svg>";
+      }
+      function ringPts(cx, cy, r) {
+        return [-90, -30, 30, 90, 150, 210].map(function (a) {
+          var q = a * Math.PI / 180;
+          return [Math.round(cx + r * Math.cos(q)), Math.round(cy + r * Math.sin(q))];
+        });
+      }
+      /* 苯环 Kekulé 式：双键的第二条线缩短并收进环内，和课本画法一致 */
+      function benzene(cx, cy, r, doubles) {
+        var p = ringPts(cx, cy, r), out = [];
+        for (var i = 0; i < 6; i++) {
+          var a = p[i], c = p[(i + 1) % 6];
+          out.push(b(a[0], a[1], c[0], c[1]));
+          if (doubles.indexOf(i) >= 0) {
+            function inn(q) {
+              var dx = cx - q[0], dy = cy - q[1], l = Math.hypot(dx, dy) || 1;
+              return [q[0] + dx / l * 11, q[1] + dy / l * 11];
+            }
+            var a2 = inn(a), c2 = inn(c);
+            out.push(b(a2[0] + (c2[0] - a2[0]) * 0.14, a2[1] + (c2[1] - a2[1]) * 0.14,
+              a2[0] + (c2[0] - a2[0]) * 0.86, a2[1] + (c2[1] - a2[1]) * 0.86));
+          }
+        }
+        return out;
+      }
+
+      /* --- 葡萄糖醛酸：开链式（省略楔形/虚线立体化学，只练箭头） --- */
+      function glucChain(cfg) {
+        cfg = cfg || {};
+        var items = [
+          b(135, 175, 205, 125), b(205, 125, 275, 175), b(275, 175, 345, 125),
+          b(345, 125, 415, 175), b(415, 175, 485, 125),
+          b(205, 125, 205, 62), b(275, 175, 275, 242), b(345, 125, 345, 62),
+          b(415, 175, 415, 242),
+          b(485, 125, 530, 70, 2), b(485, 125, 536, 176),
+          b(135, 175, 86, 238),
+          t(205, 54, "OH", "O"), t(275, 254, "OH", "O"),
+          t(345, 54, "OH", "O"), t(415, 254, "OH", "O"),
+          t(538, 62, "O", "O"), t(548, 184, "H", "H"),
+          t(78, 248, "HO", "O"),
+          nt(345, 20, "γ-OH", "amber"), nt(500, 232, "醛基 C1")
+        ];
+        if (cfg.protonated) {
+          items.push(b(135, 175, 90, 106, 2), t(82, 98, "HO", "O"), ch(52, 72, "+"),
+            lp(316, 42, 20));
+        } else {
+          items.push(b(135, 175, 90, 106, 2), t(84, 98, "O", "O"), lp(66, 80, -35), lp(316, 42, 20));
+        }
+        if (cfg.hplus) items.push(t(34, 46, "H⁺", "cyan", 27));
+        return items;
+      }
+      /* --- 内酯四面体中间体 / 产物：五元环 + CH(OH)CHO 尾巴 --- */
+      function lactoneRing(cfg) {
+        cfg = cfg || {};
+        var items = [
+          b(215, 120, 190, 205), b(190, 205, 280, 248), b(280, 248, 370, 205),
+          b(370, 205, 350, 116), b(350, 112, 215, 120),
+          b(190, 205, 120, 242), b(280, 248, 280, 312),
+          b(370, 205, 458, 248), b(458, 248, 458, 312), b(458, 248, 538, 205),
+          b(538, 205, 580, 152, 2), b(538, 205, 586, 250),
+          t(350, 112, "O", "O"),
+          t(110, 250, "OH", "O"), t(280, 324, "OH", "O"), t(458, 324, "OH", "O"),
+          t(588, 144, "O", "O"), t(598, 258, "H", "H")
+        ];
+        if (cfg.carbonyl === "=O") {
+          items.push(b(215, 120, 182, 58, 2), t(178, 50, "O", "O"));
+        } else if (cfg.carbonyl === "=OH") {
+          items.push(b(215, 120, 188, 62, 2), t(186, 56, "O", "O"),
+            b(186, 56, 142, 32), t(132, 28, "H", "H"), ch(220, 38, "+"));
+        } else {
+          items.push(b(215, 120, 184, 60), t(180, 52, "OH", "O"), lp(208, 40, 30));
+        }
+        if (cfg.leaving === "HO") {
+          items.push(b(215, 120, 126, 140), t(112, 144, "HO", "O"));
+        } else if (cfg.leaving === "water") {
+          items.push(b(215, 120, 130, 140), t(104, 144, "OH₂", "O"), ch(76, 114, "+"));
+        }
+        if (cfg.ringH) {
+          items.push(b(350, 112, 350, 54), t(350, 46, "H", "H"), ch(384, 94, "+"));
+        }
+        if (cfg.base) {
+          items.push(t(cfg.base[0], cfg.base[1], "H₂O", "cyan", 23),
+            lp(cfg.base[2], cfg.base[3], cfg.base[4] || 0));
+        }
+        return items;
+      }
+      /* --- 酯化：乙酸 + 乙醇 --- */
+      function aceticEthanol(cfg) {
+        cfg = cfg || {};
+        var items = [
+          b(255, 165, 175, 212), b(255, 165, 255, 244),
+          t(255, 258, "OH", "O"), nt(150, 240, "CH₃"),
+          b(430, 155, 430, 104), b(430, 155, 508, 200), b(508, 200, 582, 160),
+          t(430, 155, "O", "O"), t(430, 94, "H", "H"), lp(402, 140, 65)
+        ];
+        if (cfg.protonated) {
+          items.push(b(255, 165, 255, 88, 2), t(255, 80, "O", "O"),
+            b(255, 80, 214, 50), t(204, 44, "H", "H"), ch(290, 62, "+"));
+        } else {
+          items.push(b(255, 165, 255, 88, 2), t(255, 80, "O", "O"), lp(232, 58, -30), lp(280, 58, 30));
+        }
+        if (cfg.hplus) items.push(t(338, 38, "H⁺", "cyan", 27));
+        return items;
+      }
+      function esterTet(cfg) {
+        cfg = cfg || {};
+        var items = [
+          b(285, 170, 205, 218), nt(180, 246, "CH₃"),
+          b(385, 140, 465, 188), b(465, 188, 545, 148),
+          t(385, 140, "O", "O")
+        ];
+        if (cfg.carbonyl === "=OH") {
+          items.push(b(285, 170, 285, 96, 2), t(285, 88, "O", "O"),
+            b(285, 88, 242, 58), t(232, 52, "H", "H"), ch(320, 70, "+"),
+            b(285, 170, 385, 140));
+        } else {
+          items.push(b(285, 170, 285, 100), t(285, 92, "OH", "O"), lp(314, 80, 30),
+            b(285, 170, 385, 140));
+        }
+        if (cfg.leaving === "OH") {
+          items.push(b(285, 170, 285, 248), t(285, 262, "OH", "O"));
+        } else if (cfg.leaving === "water") {
+          items.push(b(285, 170, 285, 248), t(285, 264, "OH₂", "O"), ch(330, 246, "+"));
+        }
+        if (cfg.ethoxyH) {
+          items.push(b(385, 140, 385, 88), t(385, 80, "H", "H"), ch(418, 122, "+"));
+        }
+        if (cfg.base) {
+          items.push(t(cfg.base[0], cfg.base[1], "H₂O", "cyan", 23),
+            lp(cfg.base[2], cfg.base[3], cfg.base[4] || 0));
+        }
+        return items;
+      }
+
+      var QUESTIONS = [
+        {
+          id: "lactone", tag: "作业同款 · 分子内酯化", title: "内酯化（葡萄糖醛酸）",
+          en: "Draw the reaction mechanism for the cyclization of glucuronic acid to glucurono-γ-lactone.",
+          zh: "画出葡萄糖醛酸环化成 glucurono-γ-lactone（γ-内酯）的机理。图里省略楔形/虚线立体化学，只练箭头；考试手写时照原题把立体化学抄回来。",
+          cond: "H⁺ 催化（水溶液，酸性）· 分子内 Fischer 酯化",
+          overview: sc(706, [
+            glucChain({}),
+            da(320, 292, 338, "H⁺"), t(468, 315, "+ H₂O", "muted", 21),
+            g(0, 356, 1, lactoneRing({ carbonyl: "=O" }))
+          ]),
+          overviewCap: "开链式葡萄糖醛酸（左端羧基、右端醛基）→ 五元环 γ-内酯 + 水。成环的是标了 γ-OH 的那个羟基（C3），不是醛基那一头。",
+          steps: [
+            {
+              title: "H⁺ 先活化羰基",
+              ask: "酸催化第一步，质子加到哪里最有用？选出这一步所有正确的弯箭头。",
+              scene: sc(292, [glucChain({ hplus: true })]),
+              options: [
+                { s: "H⁺ → 羰基氧（箭头从 H⁺ 出发）", a: [46, 56, 70, 82, 18],
+                  why: "箭头永远从电子对出发。H⁺ 没有电子，只能当箭头的终点——这是阅卷最爱扣的一分。" },
+                { s: "羰基氧的孤对电子 → H⁺", a: [66, 78, 44, 54, 16], ok: 1,
+                  why: "羰基氧被质子化后，羰基碳更缺电子（更亲电），弱亲核试剂羟基才攻得进去。" },
+                { s: "C=O 的 π 电子 → 羰基碳", a: [112, 138, 130, 166, 22],
+                  why: "π 电子不会跑到碳上：氧电负性更大，要断也是 π 电子去氧。而且这一步羰基还没被进攻，π 键不动。" },
+                { s: "羧基 –OH 的氧孤对电子 → H⁺", a: [66, 232, 36, 62, 42],
+                  why: "质子化 –OH 不会让羰基碳更亲电，是条死胡同（可逆退回）。能往下走的路径是质子化羰基氧。" }
+              ],
+              explain: "<b>活化。</b>羰基氧质子化，C=O 极化加剧，羰基碳的 δ+ 变大。手写时把 + 写在氧上，孤对电子点出来再画箭头。"
+            },
+            {
+              title: "γ-OH 进攻，成环",
+              ask: "链弯折后 γ-OH（C3 羟基）靠近羧基。这一步有两支箭头同时发生，选全。",
+              scene: sc(292, [glucChain({ protonated: true }), nt(320, 286, "链会弯折，γ-OH 实际靠在羧基旁边")]),
+              options: [
+                { s: "γ-OH 氧的孤对电子 → 羰基碳", a: [314, 44, 142, 162, 96], ok: 1,
+                  why: "分子内亲核进攻，形成 C–O 键，数一数环：羰基碳–C5–C4–C3–O，正好五元环（γ-内酯）。" },
+                { s: "γ-OH 氧的孤对电子 → 醛基碳（C1）", a: [362, 44, 478, 112, -62],
+                  why: "那样成的是四元环半缩醛，张力太大；题目产物是内酯，进攻的是羧基碳，不是醛基。" },
+                { s: "C=O 的 π 电子 → 氧", a: [108, 140, 92, 112, 24], ok: 1,
+                  why: "碳不能五根键：新键形成的同时 π 电子退到氧上，得到四面体中间体。漏这支箭头是本步最常见的扣分。" },
+                { s: "C=O 的 π 电子 → 羰基碳", a: [116, 136, 132, 164, -22],
+                  why: "方向反了。π 电子去电负性更大的氧，碳上不会多出一对电子。" }
+              ],
+              explain: "<b>四面体中间体。</b>原来的羰基碳现在连着四个单键：C5、OH、原羧基 OH、环氧。环氧还带着 H 和正电荷——下一步要把质子挪走。"
+            },
+            {
+              title: "质子转移（溶剂接力）",
+              ask: "环氧上的正电荷待不住。先让水把它的质子拿走——选出这两支箭头。质子之后经溶剂接力加到要离去的羟基上，下一图它已是 –OH₂⁺。",
+              scene: sc(356, [lactoneRing({ leaving: "HO", ringH: true, base: [472, 42, 438, 42, 80] })]),
+              options: [
+                { s: "C–OH（原羧基羟基）键电子 → 氧，OH⁻ 直接离去", a: [170, 130, 128, 140, 20],
+                  why: "OH⁻ 是很差的离去基团，酸性条件下不会这样走。必须先质子化成 H₂O 才离得开。" },
+                { s: "水的氧孤对电子 → 环氧上的 H", a: [434, 42, 364, 46, 20], ok: 1,
+                  why: "水作碱夺质子。箭头从水的孤对电子出发，指向 H，不是氧。" },
+                { s: "环氧 O–H 键电子 → 环氧", a: [350, 82, 350, 104, 20], ok: 1,
+                  why: "键电子留给氧，环氧恢复中性，正电荷随质子一起走。" },
+                { s: "C–O（环）键电子 → 环氧，环重新打开", a: [282, 116, 336, 112, -24],
+                  why: "这确实可逆发生，但那是退回原料。往产物走要先处理质子，再让水离去。" }
+              ],
+              explain: "<b>质子转移是酯化的枢纽。</b>净结果：环氧变中性、原羧基羟基变成 –OH₂⁺。考试可以写 proton transfer 一步带过，但箭头要画对方向。"
+            },
+            {
+              title: "四面体塌陷，水离去",
+              ask: "离去基团已经是 –OH₂⁺ 了。哪两支箭头让 C=O 重新形成、水离开？",
+              scene: sc(356, [lactoneRing({ leaving: "water" })]),
+              options: [
+                { s: "羟基氧（原羰基氧）孤对电子 → C–O 键，形成 C=O", a: [206, 42, 204, 84, 22], ok: 1,
+                  why: "氧的孤对电子下去成 π 键，这是塌陷的驱动力。箭头终点是 C–O 键，不是碳原子本身。" },
+                { s: "C–OH₂ 键电子 → 氧，水离去", a: [172, 130, 132, 140, 20], ok: 1,
+                  why: "键电子跟氧走，离开的是中性 H₂O。注意这分子水的氧来自原羧基的 –OH，不是 γ-OH。" },
+                { s: "C–O（环）键电子 → 环氧", a: [282, 116, 336, 112, -24],
+                  why: "断这根键就开环退回去了。要断的是连着 –OH₂⁺ 的那根——离去基团越稳定，断哪根越清楚。" },
+                { s: "环氧孤对电子 → 羰基碳", a: [336, 96, 228, 108, 30],
+                  why: "环氧已经和碳成键了，再攻一次碳就五根键。成 π 键的是羟基氧的孤对电子。" }
+              ],
+              explain: "<b>失水。</b>得到质子化的内酯：C=OH⁺。还差最后一步把催化剂 H⁺ 还回去。"
+            },
+            {
+              title: "去质子化，H⁺ 再生",
+              ask: "最后一步：水拿走羰基氧上的质子。选出两支箭头。",
+              scene: sc(356, [lactoneRing({ carbonyl: "=OH", base: [62, 76, 92, 62, -40] })]),
+              options: [
+                { s: "水的氧孤对电子 → 羰基氧上的 H", a: [94, 60, 124, 36, 18], ok: 1,
+                  why: "水作碱，H⁺ 回到溶剂里——所以 H⁺ 是催化剂，方程式里不消耗。" },
+                { s: "O–H 键电子 → 羰基氧", a: [162, 42, 180, 52, 18], ok: 1,
+                  why: "键电子留给氧，得到中性的 C=O，内酯完成。" },
+                { s: "C=O 的 π 电子 → 氧", a: [202, 92, 192, 66, 20],
+                  why: "产物就是要这个 C=O，再把 π 键拆掉就前功尽弃了。" },
+                { s: "水的氧孤对电子 → 羰基碳", a: [92, 82, 202, 114, 34],
+                  why: "水攻羰基碳是逆反应（内酯水解）的第一步。题目问环化，这一步水只当碱。" }
+              ],
+              explain: "<b>完成。</b>glucurono-γ-lactone + H₂O，H⁺ 再生。在水溶液里这反应可逆，内酯会慢慢水解回葡萄糖醛酸——正是题干说的 slowly hydrolyzes。"
+            }
+          ],
+          tips: [
+            "先数环：γ-OH（C3）攻羧基碳是五元环。攻错羟基（比如 C2）环大小就错，整题跟着错。",
+            "每一步检查碳的键数：进攻时 π 电子必须同时退到氧，碳永远不超过四根键。",
+            "水的氧来自原羧基 –OH，环里的氧来自 γ-OH。同位素标记题就考这个。",
+            "质子转移可以合并写 proton transfer，但 –OH₂⁺ 必须出现，否则 OH⁻ 离去会被扣分。",
+            "最后把 H⁺ 还回去，证明它是催化剂；立体化学楔形/虚线照原题抄，成环不改变各手性中心。"
+          ]
+        },
+        {
+          id: "ester", tag: "Fischer 酯化", title: "酯化（乙酸 + 乙醇）",
+          en: "Draw the mechanism for the acid-catalysed esterification of ethanoic acid with ethanol.",
+          zh: "画出酸催化下乙酸与乙醇酯化的机理。和内酯化是同一个机理，只是亲核试剂换成另一分子乙醇。",
+          cond: "浓 H₂SO₄ 催化 · 加热回流（可逆，移走水推动平衡）",
+          overview: sc(452, [
+            b(180, 130, 100, 176), b(180, 130, 180, 62, 2), b(180, 130, 180, 202),
+            t(180, 54, "O", "O"), t(180, 216, "OH", "O"), nt(82, 204, "CH₃"),
+            pl(268, 130),
+            b(348, 130, 428, 176), b(428, 176, 508, 132), t(336, 130, "HO", "O"),
+            da(320, 240, 272, "H₂SO₄, Δ"),
+            b(220, 360, 140, 406), b(220, 360, 220, 292, 2), b(220, 360, 308, 398),
+            t(220, 284, "O", "O"), t(316, 402, "O", "O"), nt(122, 434, "CH₃"),
+            b(316, 402, 396, 360), b(396, 360, 472, 402),
+            pl(520, 360), t(576, 360, "H₂O", "cyan", 23)
+          ]),
+          overviewCap: "乙酸 + 乙醇 ⇌ 乙酸乙酯 + 水。酯里桥连的氧来自乙醇，水的氧来自乙酸的 –OH。",
+          steps: [
+            {
+              title: "H⁺ 活化羰基",
+              ask: "浓硫酸的 H⁺ 先加到哪里，反应才走得下去？",
+              scene: sc(300, [aceticEthanol({ hplus: true })]),
+              options: [
+                { s: "乙醇氧的孤对电子 → H⁺", a: [404, 132, 352, 50, 36],
+                  why: "乙醇被质子化就失去亲核性了。确实有少量这样，但能反应的那部分乙醇是中性的。" },
+                { s: "羰基氧的孤对电子 → H⁺", a: [282, 56, 322, 42, 16], ok: 1,
+                  why: "羰基氧质子化让羰基碳更亲电。没有酸催化，乙醇攻不动羧酸的羰基。" },
+                { s: "H⁺ → 羰基氧（箭头从 H⁺ 出发）", a: [324, 46, 286, 60, 16],
+                  why: "H⁺ 没有电子对，箭头不能从它出发。方向永远是电子对 → H⁺。" },
+                { s: "C=O 的 π 电子 → H⁺", a: [262, 120, 326, 48, 30],
+                  why: "给电子的是氧的孤对电子，不是 π 键。π 键要到被进攻时才断。" }
+              ],
+              explain: "<b>活化。</b>C=OH⁺，羰基碳 δ+ 变大。注意条件是浓硫酸加热回流，不是 170℃——170℃ 是乙醇脱水制乙烯。"
+            },
+            {
+              title: "乙醇进攻羰基碳",
+              ask: "中性乙醇的氧进攻。两支箭头同时，选全。",
+              scene: sc(300, [aceticEthanol({ protonated: true })]),
+              options: [
+                { s: "乙醇氧的孤对电子 → 羰基碳", a: [400, 140, 272, 162, 34], ok: 1,
+                  why: "亲核进攻，新 C–O 键形成。乙醇氧带着 H，所以中间体里它带正电荷。" },
+                { s: "C=O 的 π 电子 → 氧", a: [248, 124, 250, 94, 22], ok: 1,
+                  why: "π 电子退到氧，碳保持四根键，得到四面体中间体。" },
+                { s: "乙醇 O–H 键电子 → 氧，先变成乙氧基负离子", a: [430, 126, 430, 146, 18],
+                  why: "强酸环境里不会有 CH₃CH₂O⁻。进攻的是中性乙醇，质子之后再处理。" },
+                { s: "羧基 –OH 的氧孤对电子 → 羰基碳", a: [238, 246, 246, 182, 28],
+                  why: "它已经连在碳上了。分子内的这支箭头只会让碳五根键。" }
+              ],
+              explain: "<b>四面体中间体。</b>碳上连着 CH₃、OH、OH、⁺O(H)Et。两个 OH 长得一样——哪一个走，取决于质子转移把 + 放在谁身上。"
+            },
+            {
+              title: "质子转移",
+              ask: "水先拿走乙氧基氧上的质子；质子经溶剂接力加到原羧基羟基上，下一图它已是 –OH₂⁺。",
+              scene: sc(312, [esterTet({ leaving: "OH", ethoxyH: true, base: [502, 62, 468, 66, 70] })]),
+              options: [
+                { s: "水的氧孤对电子 → 乙氧基氧上的 H", a: [464, 66, 400, 78, 18], ok: 1,
+                  why: "先把乙氧基变中性，它才不会作为乙醇直接离开退回原料。" },
+                { s: "乙氧基 O–H 键电子 → 氧", a: [385, 112, 385, 132, 18], ok: 1,
+                  why: "键电子留给氧，正电荷随质子走。" },
+                { s: "C–O（乙氧基）键电子 → 氧，乙醇离去", a: [336, 154, 374, 144, 20],
+                  why: "这就是逆反应方向。质子转移的意义就是把 + 挪到羟基上，让水而不是乙醇离开。" },
+                { s: "C–OH 键电子 → 氧，OH⁻ 离去", a: [285, 208, 285, 240, 20],
+                  why: "酸性条件下 OH⁻ 不是离去基团。等它变成 –OH₂⁺ 再说。" }
+              ],
+              explain: "<b>枢纽一步。</b>四面体中间体往哪边塌，全看质子在哪。酯化与酯水解共用这个中间体，条件决定方向。"
+            },
+            {
+              title: "塌陷失水",
+              ask: "–OH₂⁺ 准备好了。哪两支箭头重新形成 C=O 并送走水？",
+              scene: sc(312, [esterTet({ leaving: "water" })]),
+              options: [
+                { s: "羟基氧孤对电子 → C–O 键，形成 C=O", a: [312, 82, 296, 128, 22], ok: 1,
+                  why: "孤对电子下去成 π 键。箭头落到键上，不是落到碳原子上。" },
+                { s: "C–OH₂ 键电子 → 氧，水离去", a: [285, 210, 285, 244, 22], ok: 1,
+                  why: "离开的是中性水，氧来自乙酸的 –OH——同位素 ¹⁸O 标记实验就是这样证明的。" },
+                { s: "乙氧基氧孤对电子 → 羰基碳", a: [372, 124, 300, 158, 26],
+                  why: "它已经成键了。再攻一次碳就五根键；成 π 键的是羟基氧。" },
+                { s: "C–CH₃ 键电子 → 碳", a: [244, 194, 272, 178, 18],
+                  why: "碳碳键不会这样断，CH₃⁻ 也不是离去基团。只断连着 –OH₂⁺ 的那根。" }
+              ],
+              explain: "<b>失水。</b>得到质子化的乙酸乙酯，还差去质子化。"
+            },
+            {
+              title: "去质子化，H⁺ 再生",
+              ask: "最后把催化剂还回去。选出两支箭头。",
+              scene: sc(300, [esterTet({ carbonyl: "=OH", base: [140, 78, 172, 66, -40] })]),
+              options: [
+                { s: "水的氧孤对电子 → 羰基氧上的 H", a: [174, 64, 218, 54, 16], ok: 1,
+                  why: "H⁺ 回到溶剂，催化循环闭合。" },
+                { s: "O–H 键电子 → 羰基氧", a: [260, 70, 278, 82, 16], ok: 1,
+                  why: "得到中性酯：CH₃COOCH₂CH₃。" },
+                { s: "水的氧孤对电子 → 羰基碳", a: [172, 86, 268, 158, 36],
+                  why: "那是酯水解的第一步。移走水就是为了不让这支箭头有机会。" },
+                { s: "C=O 的 π 电子 → 氧", a: [278, 130, 280, 100, 20],
+                  why: "产物要的就是 C=O，不要再拆。" }
+              ],
+              explain: "<b>完成。</b>可逆反应：过量乙醇或蒸出水/酯，平衡才向右。机理每一步都可逆，逆着读就是酸催化酯水解。"
+            }
+          ],
+          tips: [
+            "五步口诀：质子化 → 进攻 → 质子转移 → 失水 → 去质子化。内酯化、酯水解都是它。",
+            "四面体中间体一定要画出来，碳上四根单键、电荷标在氧上。",
+            "水的氧来自酸的 –OH，酯的桥连氧来自醇。标记题和机理题都考。",
+            "条件写浓 H₂SO₄、加热回流；170℃ 是乙醇脱水，别串。"
+          ]
+        }
+      ];
+      QUESTIONS.push(
+        {
+          id: "sn2", tag: "亲核取代 · 一步", title: "SN2（溴乙烷 + OH⁻）",
+          en: "Draw the mechanism for the reaction of bromoethane with aqueous hydroxide ions.",
+          zh: "画出溴乙烷与水溶液中氢氧根反应的机理。伯卤代烷 + 强亲核试剂，先想清楚走 SN1 还是 SN2。",
+          cond: "NaOH(aq) · 加热回流",
+          overview: sc(268, [
+            t(48, 148, "HO", "O"), ch(80, 118, "−"), pl(116, 148),
+            b(168, 106, 224, 148), b(224, 148, 294, 148), t(310, 148, "Br", "Br"),
+            ra(344, 404, 148, "aq, Δ"),
+            b(450, 106, 506, 148), b(506, 148, 566, 148), t(584, 148, "OH", "O"),
+            t(516, 226, "+ Br⁻", "muted", 21)
+          ]),
+          overviewCap: "CH₃CH₂Br + OH⁻ → CH₃CH₂OH + Br⁻。一步完成，没有中间体——这题只有一步，但两支箭头一支不能漏。",
+          steps: [
+            {
+              title: "背面进攻与断键同时发生",
+              ask: "OH⁻ 已经摆在 C–Br 键的正背面。选出这一步所有正确的箭头。",
+              scene: sc(292, [
+                t(128, 168, "HO", "O"), ch(146, 128, "−"), lp(172, 160, 75),
+                b(262, 94, 320, 168), b(320, 168, 438, 168), t(458, 168, "Br", "Br"),
+                nt(320, 226, "δ+ 碳", "amber"), nt(240, 70, "CH₃")
+              ]),
+              options: [
+                { s: "OH⁻ 氧的孤对电子 → δ+ 碳（背面进攻）", a: [178, 158, 306, 166, -38], ok: 1,
+                  why: "从 Br 的正背面 180° 进攻，新 C–O 键形成。位阻越小越快，所以伯碳走 SN2、叔碳走不了。" },
+                { s: "OH⁻ 氧的孤对电子 → Br", a: [178, 178, 434, 180, 58],
+                  why: "Br 带 δ−，不缺电子。亲核试剂攻的是 δ+ 碳，不是卤素。" },
+                { s: "C–Br 键电子 → Br", a: [384, 168, 432, 168, -24], ok: 1,
+                  why: "键电子整对跟 Br 走，Br⁻ 离去。和进攻同时发生，中间只有五配位过渡态，没有碳正离子。" },
+                { s: "C–Br 键电子 → 碳", a: [384, 176, 338, 176, 22],
+                  why: "那样会得到碳负离子和 Br⁺，完全反了。键电子去电负性更大、能稳住负电荷的 Br。" }
+              ],
+              explain: "<b>一步协同。</b>过渡态里 C···O 和 C···Br 都是半根键（手写用虚线，碳上标 δ− 分布）。若碳是手性中心，背面进攻让构型完全翻转（Walden 反转）——预设动画里看的那把雨伞。"
+            }
+          ],
+          tips: [
+            "先判断再画：伯碳 + 强亲核试剂 = SN2；画出碳正离子这题就错了。",
+            "OH⁻ 摆在离去基团正背面，箭头和 C–Br 键在一条直线上，阅卷一眼看懂。",
+            "过渡态用虚线画两根半键，方括号 + ‡，负电荷分布在 O 和 Br 上。",
+            "手性底物记得写构型翻转，不是外消旋。"
+          ]
+        },
+        {
+          id: "sn1", tag: "亲核取代 · 碳正离子", title: "SN1（叔丁基溴水解）",
+          en: "Draw the mechanism for the hydrolysis of 2-bromo-2-methylpropane in water.",
+          zh: "画出 2-溴-2-甲基丙烷（叔丁基溴）在水中水解的机理。叔碳 + 弱亲核试剂水，和上一题正好相反。",
+          cond: "H₂O（极性质子溶剂）· 室温即可",
+          overview: sc(292, [
+            b(140, 152, 140, 86), b(140, 152, 74, 118), b(140, 152, 86, 216),
+            b(140, 152, 218, 152), t(236, 152, "Br", "Br"),
+            pl(282, 152), t(330, 152, "H₂O", "cyan", 23),
+            ra(368, 428, 152),
+            b(510, 152, 510, 86), b(510, 152, 444, 118), b(510, 152, 456, 216),
+            b(510, 152, 578, 152), t(598, 152, "OH", "O"),
+            t(516, 262, "+ HBr", "muted", 21)
+          ]),
+          overviewCap: "(CH₃)₃CBr + H₂O → (CH₃)₃COH + HBr。三步，慢的是第一步电离。",
+          steps: [
+            {
+              title: "电离：碳正离子形成（慢，决速）",
+              ask: "叔碳被三个甲基围住，水攻不进去。反应怎么开始？",
+              scene: sc(312, [
+                b(330, 170, 330, 90), b(330, 170, 252, 128), b(330, 170, 274, 248),
+                b(330, 170, 442, 170), t(464, 170, "Br", "Br"),
+                t(108, 266, "H₂O", "cyan", 23), lp(138, 254, -40)
+              ]),
+              options: [
+                { s: "水的氧孤对电子 → 叔碳（背面进攻）", a: [142, 252, 312, 186, 34],
+                  why: "三个甲基把背面堵死了，这正是叔卤代烷不走 SN2 的原因。水这一步只当溶剂稳住离子。" },
+                { s: "C–Br 键电子 → Br", a: [392, 170, 438, 170, -26], ok: 1,
+                  why: "异裂：键电子整对给 Br，得到平面叔碳正离子 + Br⁻。三个甲基供电子稳住正电荷，所以这步走得通。" },
+                { s: "C–Br 键电子 → 碳", a: [392, 178, 348, 178, 22],
+                  why: "方向反了。Br 拿走电子对才成为稳定的 Br⁻，碳留下空 p 轨道。" },
+                { s: "C–C 键电子 → 叔碳（甲基迁移）", a: [290, 148, 316, 164, -18],
+                  why: "现在还没有碳正离子，无从迁移。而且叔碳正离子已经最稳定，之后也不需要重排。" }
+              ],
+              explain: "<b>决速步。</b>速率只取决于卤代烷浓度，rate = k[(CH₃)₃CBr]。碳正离子是平面 sp²，空 p 轨道两面都能被进攻——手性底物因此外消旋。"
+            },
+            {
+              title: "水进攻碳正离子（快）",
+              ask: "平面碳正离子已经形成。哪支箭头往产物走？",
+              scene: sc(312, [
+                b(320, 170, 320, 90), b(320, 170, 250, 122), b(320, 170, 272, 250),
+                ch(356, 146, "+"),
+                t(126, 170, "H₂O", "cyan", 23), lp(162, 162, 75),
+                t(516, 170, "Br", "Br"), ch(552, 142, "−"), lp(482, 162, 75)
+              ]),
+              options: [
+                { s: "水的氧孤对电子 → 碳正离子", a: [168, 162, 304, 168, -34], ok: 1,
+                  why: "水用孤对电子填空 p 轨道，得到质子化的醇 (CH₃)₃COH₂⁺。两面进攻机会相等。" },
+                { s: "Br⁻ 的孤对电子 → 碳正离子", a: [478, 162, 340, 168, -36],
+                  why: "这会退回原料（可逆确实发生）。水大量过量作溶剂，净方向是水解，机理图画水的进攻。" },
+                { s: "甲基 C–C 键电子 → 碳正离子（重排）", a: [284, 146, 308, 162, -18],
+                  why: "叔碳正离子已经最稳定，甲基迁移只会变成伯碳正离子。重排只在能变稳时发生，比如仲→叔。" },
+                { s: "碳正离子 → 水的氧（箭头从 C⁺ 出发）", a: [304, 178, 172, 178, 30],
+                  why: "C⁺ 缺电子，没有电子对可给。箭头永远从电子对出发、指向缺电子处。" }
+              ],
+              explain: "<b>快步。</b>产物先是 (CH₃)₃COH₂⁺，正电荷在氧上。别直接画成中性醇，还差去质子化。"
+            },
+            {
+              title: "去质子化",
+              ask: "另一分子水拿走多余的质子。选出两支箭头。",
+              scene: sc(324, [
+                b(370, 178, 370, 98), b(370, 178, 452, 130), b(370, 178, 330, 260),
+                b(370, 178, 286, 178), t(276, 178, "O", "O"),
+                b(276, 178, 276, 118), t(276, 108, "H", "H"),
+                b(276, 178, 226, 224), t(216, 232, "H", "H"),
+                ch(312, 146, "+"),
+                t(148, 76, "H₂O", "cyan", 23), lp(182, 70, -30)
+              ]),
+              options: [
+                { s: "水的氧孤对电子 → 羟基氧上的 H", a: [186, 68, 260, 102, -20], ok: 1,
+                  why: "水作碱夺质子，生成 H₃O⁺。" },
+                { s: "O–H 键电子 → 氧", a: [276, 144, 276, 166, 20], ok: 1,
+                  why: "键电子留给氧，得到中性叔丁醇。" },
+                { s: "C–O 键电子 → 氧，水离去", a: [330, 178, 296, 178, -20],
+                  why: "那是退回碳正离子。去质子化快得多，产物就此锁定。" },
+                { s: "水的氧孤对电子 → 叔碳", a: [184, 86, 352, 164, 40],
+                  why: "碳已经四根键且被甲基围住，水这一步只碰质子。" }
+              ],
+              explain: "<b>完成。</b>SN1 三步：电离（慢）→ 进攻 → 去质子化。极性质子溶剂稳住碳正离子和 Br⁻，所以水里快、丙酮里慢。"
+            }
+          ],
+          tips: [
+            "叔碳 + 弱亲核试剂 + 极性质子溶剂 = SN1。先写判断理由再画箭头。",
+            "碳正离子画平面、标 +，最好注空 p 轨道；手性底物产物外消旋。",
+            "重排只在碳正离子能变稳时画（仲→叔、环扩大），叔碳正离子不要画重排。",
+            "水进攻后先得 –OH₂⁺，别跳过质子化中间体直接写醇。"
+          ]
+        },
+        {
+          id: "e2", tag: "消除 · 一步", title: "E2（溴乙烷制乙烯）",
+          en: "Draw the mechanism for the elimination of HBr from bromoethane with concentrated NaOH in ethanol.",
+          zh: "画出溴乙烷与浓 NaOH 乙醇溶液加热消除 HBr 的机理。同一个溴乙烷，条件变了产物就变——和 SN2 那题对照看。",
+          cond: "浓 NaOH / 乙醇 · 加热（醇溶剂、浓碱有利于消除）",
+          overview: sc(272, [
+            b(92, 106, 158, 152), b(158, 152, 236, 152), t(256, 152, "Br", "Br"),
+            ra(292, 404, 152, "浓 NaOH / EtOH", "Δ"),
+            b(448, 152, 524, 152, 2), nt(486, 198, "CH₂=CH₂"),
+            t(486, 244, "+ Br⁻ + H₂O", "muted", 20)
+          ]),
+          overviewCap: "CH₃CH₂Br + OH⁻ → CH₂=CH₂ + Br⁻ + H₂O。一步三支箭头，是考试最爱考的协同机理。",
+          steps: [
+            {
+              title: "夺 β-H、成 π 键、Br 离去——同时",
+              ask: "OH⁻ 这次当碱不当亲核试剂。选出这一步全部正确的箭头（一共三支）。",
+              scene: sc(300, [
+                t(116, 92, "HO", "O"), ch(134, 56, "−"), lp(158, 88, 70),
+                b(270, 198, 382, 150), b(382, 150, 482, 198), t(504, 204, "Br", "Br"),
+                b(270, 198, 242, 128), t(238, 116, "H", "H"),
+                nt(262, 248, "β-碳", "amber"), nt(388, 112, "α-碳", "amber")
+              ]),
+              options: [
+                { s: "OH⁻ 氧的孤对电子 → β-H", a: [164, 88, 222, 108, -20], ok: 1,
+                  why: "碱夺的是 β-碳上的氢。箭头指向 H，不是碳。" },
+                { s: "Cβ–H 键电子 → Cβ–Cα 键，形成 π 键", a: [256, 162, 322, 176, -30], ok: 1,
+                  why: "键电子不跟 H 走，而是下去成 C=C 的 π 键。箭头落到两碳之间——这支最容易漏，也最容易画错终点。" },
+                { s: "Cα–Br 键电子 → Br", a: [436, 176, 478, 194, -22], ok: 1,
+                  why: "Br⁻ 同时离去。三件事一步完成，没有碳正离子，也没有碳负离子。" },
+                { s: "OH⁻ 氧的孤对电子 → α-碳", a: [164, 102, 366, 152, 52],
+                  why: "那是 SN2 进攻，得乙醇。水溶液稀碱走那条；浓碱醇溶剂加热，消除占上风。条件决定箭头。" }
+              ],
+              explain: "<b>协同消除。</b>被夺的 β-H 与 Br 要反式共平面（anti-periplanar），C–H 键电子才能顺畅进 C–Br 的 σ*。手写时把 H 和 Br 画在相对位置。"
+            }
+          ],
+          tips: [
+            "三支箭头一条链：碱→H，C–H→C–C，C–Br→Br。检查每支的起点是电子对。",
+            "中间那支箭头落到 C–C 键上，不是落到某个碳上。",
+            "β-H 与离去基团反式共平面；有多个 β-H 时主产物是取代基多的烯（Zaitsev）。",
+            "答题先点条件：浓碱、醇溶剂、加热 → 消除；稀水溶液 → 取代。"
+          ]
+        },
+        {
+          id: "addition", tag: "亲电加成 · Markovnikov", title: "亲电加成（丙烯 + HBr）",
+          en: "Draw the mechanism for the reaction of propene with hydrogen bromide, and explain the major product.",
+          zh: "画出丙烯与 HBr 反应的机理，并说明主产物为什么是 2-溴丙烷。",
+          cond: "HBr(g) 或 HBr / 乙酸 · 室温（无过氧化物）",
+          overview: sc(292, [
+            b(72, 108, 132, 158, 2), b(132, 158, 194, 108),
+            pl(232, 140), t(276, 140, "H", "H"), b(292, 140, 330, 140), t(350, 140, "Br", "Br"),
+            ra(382, 442, 140),
+            b(478, 108, 534, 160), b(534, 160, 592, 108),
+            b(534, 160, 534, 226), t(534, 244, "Br", "Br"),
+            nt(534, 278, "2-溴丙烷（主）", "amber")
+          ]),
+          overviewCap: "CH₃CH=CH₂ + HBr → CH₃CHBrCH₃。Br 上取代基多的碳，原因在第一步的碳正离子稳定性。",
+          steps: [
+            {
+              title: "π 电子进攻 H，碳正离子形成（慢）",
+              ask: "HBr 的 H 已经靠近端碳（C1）。哪两支箭头给出更稳定的碳正离子？",
+              scene: sc(292, [
+                b(212, 132, 302, 188, 2), b(302, 188, 394, 132),
+                t(178, 66, "H", "H"), b(162, 60, 112, 46), t(92, 42, "Br", "Br"),
+                nt(172, 178, "C1 端碳"), nt(302, 232, "C2", "amber"), nt(420, 108, "CH₃")
+              ]),
+              options: [
+                { s: "C=C 的 π 电子 → H", a: [252, 158, 188, 82, 30], ok: 1,
+                  why: "π 电子是亲核试剂，攻 HBr 的 δ+ 氢。H 加到端碳 C1，正电荷落在 C2——仲碳正离子。" },
+                { s: "H–Br 键电子 → Br", a: [136, 53, 110, 46, -18], ok: 1,
+                  why: "键电子整对给 Br，得到 Br⁻。漏这支，Br 的电荷就没交代。" },
+                { s: "C=C 的 π 电子 → Br", a: [252, 158, 108, 56, 44],
+                  why: "Br 是 δ− 端，不缺电子。亲电试剂是 H，π 电子只能攻 H。" },
+                { s: "H–Br 键电子 → H", a: [136, 60, 162, 64, 16],
+                  why: "那样得到 H⁻ 和 Br⁺，和电负性完全相反。HBr 异裂永远是 H⁺ + Br⁻ 方向。" }
+              ],
+              explain: "<b>Markovnikov 的来源。</b>H 加 C1 得仲碳正离子（两个甲基供电子），H 加 C2 只得伯碳正离子。慢步走低活化能那条，主产物就此决定。"
+            },
+            {
+              title: "Br⁻ 进攻碳正离子（快）",
+              ask: "仲碳正离子已经形成，Br⁻ 在下方。选出往产物的箭头。",
+              scene: sc(332, [
+                b(212, 132, 302, 188), b(302, 188, 394, 132),
+                ch(340, 192, "+"), nt(196, 96, "CH₃"), nt(420, 108, "CH₃"),
+                t(302, 298, "Br", "Br"), ch(342, 272, "−"), lp(302, 268, 0)
+              ]),
+              options: [
+                { s: "Br⁻ 的孤对电子 → 碳正离子（C2）", a: [302, 262, 302, 204, 28], ok: 1,
+                  why: "Br⁻ 填空 p 轨道，得到 2-溴丙烷。平面碳正离子两面可攻——底物不对称时得外消旋。" },
+                { s: "Br⁻ 的孤对电子 → C1（端碳）", a: [288, 268, 220, 150, 36],
+                  why: "C1 已经是饱和 CH₃，没有空轨道。亲核试剂只能去带正电荷的碳。" },
+                { s: "C–C 键电子 → 碳正离子（甲基迁移重排）", a: [348, 160, 318, 180, -18],
+                  why: "甲基迁移后还是仲（甚至伯）碳正离子，没有变稳，不重排。重排要能升到叔才画。" },
+                { s: "碳正离子 → Br⁻（箭头从 C⁺ 出发）", a: [314, 204, 318, 262, 24],
+                  why: "C⁺ 没有电子对。箭头从 Br⁻ 的孤对电子出发。" }
+              ],
+              explain: "<b>完成。</b>无过氧化物时是离子型 Markovnikov 加成；有过氧化物走自由基链，产物反过来（1-溴丙烷）——条件一定要看清。"
+            }
+          ],
+          tips: [
+            "第一步箭头从 π 键中间出发，不要从某个碳出发。",
+            "把两个可能的碳正离子都想一遍，画稳定的那个，并写一句理由——解释分就在这。",
+            "H–Br 键电子去 Br 这支别漏，电荷要守恒。",
+            "看到 peroxide / 过氧化物立刻换自由基机理，产物反 Markovnikov。"
+          ]
+        }
+      );
+      QUESTIONS.push(
+        {
+          id: "nitration", tag: "芳香亲电取代", title: "苯的硝化（NO₂⁺）",
+          en: "Draw the mechanism for the nitration of benzene. The electrophile NO₂⁺ has already been generated.",
+          zh: "画出苯硝化的机理。亲电试剂 NO₂⁺ 已由混酸生成（HNO₃ + 2H₂SO₄ → NO₂⁺ + H₃O⁺ + 2HSO₄⁻），从苯进攻画起。",
+          cond: "浓 HNO₃ / 浓 H₂SO₄ · 50℃ 以下",
+          overview: sc(292, [
+            benzene(122, 158, 58, [1, 3, 5]),
+            pl(208, 158),
+            t(252, 158, "O", "O"), b(268, 158, 292, 158, 2), t(308, 158, "N", "N"),
+            b(324, 158, 348, 158, 2), t(364, 158, "O", "O"), ch(308, 122, "+"),
+            ra(392, 448, 158, "混酸"),
+            benzene(536, 176, 56, [1, 3, 5]),
+            b(536, 120, 536, 84), t(536, 68, "NO₂", "N", 23),
+            t(536, 268, "+ H⁺", "muted", 20)
+          ]),
+          overviewCap: "苯 + NO₂⁺ → 硝基苯 + H⁺。取代不是加成——最后一步把芳香性找回来，是整题的灵魂。",
+          steps: [
+            {
+              title: "苯环 π 电子进攻 NO₂⁺（慢）",
+              ask: "NO₂⁺ 是 O=N⁺=O，氮已经四根键。苯攻进去的同时，氮那边必须发生什么？选出两支箭头。",
+              scene: sc(332, [
+                benzene(285, 208, 82, [1, 3, 5]),
+                t(192, 50, "O", "O"), b(210, 50, 264, 50, 2), t(285, 50, "N", "N"),
+                b(306, 50, 360, 50, 2), t(380, 50, "O", "O"), ch(322, 22, "+"),
+                lp(380, 78, 0)
+              ]),
+              options: [
+                { s: "苯环 C=C 的 π 电子 → 氮", a: [248, 148, 278, 72, -28], ok: 1,
+                  why: "环的 π 电子成 C–N 键，芳香性暂时破坏，得到 σ-络合物（arenium 离子），正电荷在环上离域。" },
+                { s: "N=O 的 π 电子 → 氧", a: [334, 42, 362, 44, -18], ok: 1,
+                  why: "氮不能五根键：一根 N=O 的 π 电子退到氧，硝基变成 –N⁺(=O)O⁻。这支最容易漏，漏了氮就超价。" },
+                { s: "苯环 π 电子 → 氧", a: [248, 148, 364, 68, 42],
+                  why: "缺电子的是带正电荷的氮，不是氧。C–N 键才是产物要的。" },
+                { s: "NO₂⁺ 氧的孤对电子 → 苯环碳", a: [372, 82, 302, 120, 26],
+                  why: "NO₂⁺ 是亲电试剂，不给电子。给电子的是苯环的 π 体系。" }
+              ],
+              explain: "<b>σ-络合物。</b>被攻的碳变 sp³（同时连 H 和 NO₂），正电荷在剩余四个碳上离域。手写画一个共振式即可，最好注 delocalised。"
+            },
+            {
+              title: "脱质子，恢复芳香性（快）",
+              ask: "HSO₄⁻ 作碱。哪两支箭头把芳香环找回来？",
+              scene: sc(356, [
+                benzene(302, 238, 82, [1, 3]),
+                ch(204, 182, "+"),
+                b(302, 156, 302, 98), t(302, 80, "NO₂", "N", 23),
+                b(302, 156, 240, 122), t(230, 114, "H", "H"),
+                t(104, 94, "HSO₄⁻", "cyan", 22), lp(156, 94, 70)
+              ]),
+              options: [
+                { s: "HSO₄⁻ 的氧孤对电子 → sp³ 碳上的 H", a: [162, 94, 214, 108, -18], ok: 1,
+                  why: "碱夺走被取代位置的质子，H⁺ 最后回到硫酸里——硫酸是催化剂。" },
+                { s: "C–H 键电子 → 环内，形成 C=C", a: [268, 140, 266, 178, 28], ok: 1,
+                  why: "键电子下去补回 π 键，中和环上正电荷，芳香性恢复。驱动力就是那约 150 kJ/mol 的芳香稳定化能。" },
+                { s: "HSO₄⁻ 的氧孤对电子 → 环上碳正离子", a: [162, 106, 216, 186, 30],
+                  why: "那样得到加成产物，芳香性永久丢失。苯难加成、易取代，原因就在这一步的选择。" },
+                { s: "C–N 键电子 → 氮，NO₂ 离去", a: [302, 128, 302, 104, 20],
+                  why: "退回原料。脱质子恢复芳香性快得多，硝基就此留下。" }
+              ],
+              explain: "<b>取代完成。</b>净结果 H 被 NO₂ 换掉。温度控制在 50℃ 以下，热了会二硝化；硝基是间位定位基，第二步更慢。"
+            }
+          ],
+          tips: [
+            "先写 NO₂⁺ 的生成方程式，再画环的进攻——很多题单独给分。",
+            "σ-络合物：sp³ 碳上 H 和 NO₂ 都要画，正电荷标在环上并注离域。",
+            "第二步箭头从 C–H 键进环内，不要画成碱攻碳正离子。",
+            "一句话点题：恢复芳香性是驱动力，所以取代而非加成。"
+          ]
+        },
+        {
+          id: "cyanohydrin", tag: "羰基亲核加成", title: "羰基加成（丙酮 + HCN）",
+          en: "Draw the mechanism for the reaction of propanone with HCN in the presence of KCN.",
+          zh: "画出丙酮与 HCN（KCN 催化）反应的机理。想清楚真正的亲核试剂是谁——HCN 本身还是 CN⁻。",
+          cond: "HCN / KCN（或 NaCN + 稀酸）· 室温",
+          overview: sc(292, [
+            b(98, 158, 98, 92, 2), t(98, 82, "O", "O"),
+            b(98, 158, 40, 202), b(98, 158, 156, 202),
+            pl(192, 158),
+            t(228, 158, "H", "H"), b(244, 158, 268, 158), t(284, 158, "C", "ink"),
+            b(300, 158, 330, 158, 3), t(348, 158, "N", "N"),
+            ra(372, 428, 158, "KCN"),
+            b(478, 178, 438, 112), t(430, 100, "OH", "O"),
+            b(478, 178, 420, 232), b(478, 178, 536, 238),
+            b(478, 178, 544, 140), t(558, 132, "C", "ink"),
+            b(574, 126, 600, 114, 3), t(616, 108, "N", "N"),
+            nt(478, 278, "2-羟基-2-甲基丙腈")
+          ]),
+          overviewCap: "丙酮 + HCN → 氰醇。碳链多一个碳——这是增长碳链的经典方法，腈之后水解得羧酸。",
+          steps: [
+            {
+              title: "CN⁻ 进攻羰基碳（慢）",
+              ask: "KCN 提供 CN⁻，碳上有一对孤对电子。选出这一步的两支箭头。",
+              scene: sc(300, [
+                t(92, 142, "N", "N"), b(110, 142, 158, 142, 3), t(178, 142, "C", "ink"),
+                ch(178, 104, "−"), lp(208, 142, 80),
+                b(342, 178, 342, 102, 2), t(342, 92, "O", "O"),
+                b(342, 178, 258, 230), b(342, 178, 428, 230),
+                nt(342, 262, "δ+ 羰基碳", "amber")
+              ]),
+              options: [
+                { s: "CN⁻ 碳的孤对电子 → 羰基碳", a: [214, 142, 324, 170, -32], ok: 1,
+                  why: "用碳的孤对电子进攻（不是氮），新 C–C 键形成，碳链增长。HCN 本身太弱，所以要 KCN 提供 CN⁻。" },
+                { s: "C=O 的 π 电子 → 氧", a: [334, 140, 336, 112, -20], ok: 1,
+                  why: "π 电子退到氧，得到烷氧负离子。平面羰基两面可攻——不对称酮得外消旋氰醇。" },
+                { s: "CN⁻ 碳的孤对电子 → 羰基氧", a: [214, 134, 322, 100, -30],
+                  why: "氧是 δ−，不缺电子。亲核试剂永远攻 δ+ 碳。" },
+                { s: "C=O 的 π 电子 → 羰基碳", a: [350, 138, 350, 166, 20],
+                  why: "方向反了。π 电子去电负性更大的氧，负电荷落在氧上才稳定。" }
+              ],
+              explain: "<b>烷氧负离子。</b>碳由平面 sp² 变四面体。负电荷在氧上，下一步从 HCN 拿质子——顺便把 CN⁻ 再生出来。"
+            },
+            {
+              title: "质子化，CN⁻ 再生",
+              ask: "烷氧负离子从 HCN 夺质子。选出两支箭头。",
+              scene: sc(312, [
+                b(332, 188, 332, 122), t(332, 110, "O", "O"), ch(368, 92, "−"), lp(362, 106, 40),
+                b(332, 188, 252, 240), b(332, 188, 414, 240),
+                b(332, 188, 252, 150), t(238, 144, "C", "ink"),
+                b(222, 138, 178, 118, 3), t(160, 110, "N", "N"),
+                t(452, 84, "H", "H"), b(468, 84, 498, 84), t(516, 84, "C", "ink"),
+                b(532, 84, 568, 84, 3), t(588, 84, "N", "N")
+              ]),
+              options: [
+                { s: "烷氧负离子氧的孤对电子 → HCN 的 H", a: [368, 102, 436, 86, -20], ok: 1,
+                  why: "氧负离子是强碱，从 HCN 夺质子得 OH。箭头从氧的电子对出发。" },
+                { s: "H–C 键电子 → 碳，再生 CN⁻", a: [484, 78, 504, 80, -16], ok: 1,
+                  why: "键电子留给碳，CN⁻ 回来继续催化。所以 KCN 只需催化量，HCN 才是反应物。" },
+                { s: "烷氧负离子氧的孤对电子 → HCN 的碳", a: [368, 112, 500, 92, 30],
+                  why: "氧负离子这一步当碱碰质子，不攻碳。酸碱反应比再加成快得多。" },
+                { s: "C–CN 键电子 → 氰基碳，CN⁻ 离去", a: [290, 168, 256, 152, -18],
+                  why: "逆反应确实存在（氰醇形成可逆），但质子化把产物锁定。机理图画往产物的方向。" }
+              ],
+              explain: "<b>氰醇完成。</b>醛比酮快：羰基碳位阻小、δ+ 更大。产物腈酸水解得 α-羟基酸，是合成题的常用跳板。"
+            }
+          ],
+          tips: [
+            "亲核试剂写 CN⁻ 并把碳上的孤对电子点出来，不要画 HCN 直接进攻。",
+            "箭头从 CN⁻ 的碳出发，不是从氮——产物是腈不是异腈。",
+            "第二步把 CN⁻ 再生画出来，证明 KCN 是催化剂。",
+            "不对称醛/酮提一句：平面羰基两面进攻，得外消旋。"
+          ]
+        }
+      );
+
+      /* --- 练习状态与渲染 --- */
+      var LETTERS = "ABCD";
+      var results = {};   /* id -> {best, done}，只记本次页面 */
+      var cur = null;     /* {q, step, selected:[], checked, scores:[]} */
+      function marksOf(q) {
+        return q.steps.reduce(function (n, s) {
+          return n + s.options.filter(function (o) { return o.ok; }).length;
+        }, 0);
+      }
+      function totalMarks() {
+        return QUESTIONS.reduce(function (n, q) { return n + marksOf(q); }, 0);
+      }
+      function renderProgress() {
+        var done = QUESTIONS.filter(function (q) { return results[q.id] && results[q.id].done; }).length;
+        var score = QUESTIONS.reduce(function (n, q) {
+          return n + ((results[q.id] && results[q.id].best) || 0);
+        }, 0);
+        $("#practiceProgress").innerHTML =
+          "<span>已完成 <b>" + done + " / " + QUESTIONS.length + "</b> 题</span>" +
+          '<span class="practice-bar"><i style="width:' + Math.round(done / QUESTIONS.length * 100) + '%"></i></span>' +
+          "<span>总分 <b>" + score + " / " + totalMarks() + "</b></span>";
+        $$("#practiceList .chip").forEach(function (c, i) {
+          var q = QUESTIONS[i], r = results[q.id];
+          var small = c.querySelector("small");
+          if (r && r.done) {
+            small.textContent = "✓ 已完成 · " + r.best + " / " + marksOf(q) + " 分";
+            small.className = "done";
+          } else {
+            small.textContent = q.steps.length + " 步 · " + marksOf(q) + " 支箭头";
+            small.className = "";
+          }
+        });
+      }
+      function stepDots() {
+        return '<div class="step-dots" aria-hidden="true">' + cur.q.steps.map(function (s, i) {
+          var cls = "";
+          if (i < cur.scores.length) {
+            cls = cur.scores[i] === s.options.filter(function (o) { return o.ok; }).length ? "done" : "part";
+          } else if (i === cur.step) cls = "now";
+          return '<i class="' + cls + '"></i>';
+        }).join("") + "</div>";
+      }
+      function arrowsFor(step) {
+        var out = [];
+        step.options.forEach(function (o, i) {
+          var picked = cur.selected.indexOf(i) >= 0;
+          if (!cur.checked) {
+            if (picked) out.push({ a: o.a, color: COL.cyan, letter: LETTERS[i] });
+          } else if (o.ok && picked) out.push({ a: o.a, color: COL.good, letter: LETTERS[i] });
+          else if (o.ok) out.push({ a: o.a, color: COL.amber, letter: LETTERS[i], dashed: true });
+          else if (picked) out.push({ a: o.a, color: COL.bad, letter: LETTERS[i] });
+        });
+        return out;
+      }
+      function renderStep(scroll) {
+        var q = cur.q, step = q.steps[cur.step], host = $("#practiceStep");
+        var got = cur.scores.reduce(function (a, n) { return a + n; }, 0);
+        host.innerHTML =
+          '<div class="step-head"><span class="step-no">STEP ' + (cur.step + 1) + " / " + q.steps.length +
+          "</span><h3>" + esc(step.title) + '</h3><span class="step-score">本题已得 <b>' + got +
+          " / " + marksOf(q) + "</b> 分</span></div>" + stepDots() +
+          '<p class="step-ask">' + esc(step.ask) + "</p>" +
+          '<div class="practice-step"><div><div class="diagram" id="stepDiagram"></div>' +
+          '<p class="diagram-cap">黄点是孤对电子。点选项，箭头会先画到图上；选全再检查。</p></div>' +
+          '<div><div class="option-list" id="optionList"></div><div id="stepFeedback"></div>' +
+          '<div class="practice-actions" id="stepActions"></div></div></div>';
+        function paint() {
+          $("#stepDiagram").innerHTML = sceneSVG(step.scene, arrowsFor(step),
+            q.title + " 第 " + (cur.step + 1) + " 步平面结构式");
+        }
+        paint();
+        var list = $("#optionList");
+        step.options.forEach(function (o, i) {
+          var btn = el("button", "option");
+          btn.type = "button";
+          btn.setAttribute("aria-pressed", "false");
+          btn.innerHTML = '<span class="letter">' + LETTERS[i] + "</span><span>" + esc(o.s) + "</span>";
+          btn.addEventListener("click", function () {
+            if (cur.checked) return;
+            var at = cur.selected.indexOf(i);
+            if (at >= 0) cur.selected.splice(at, 1); else cur.selected.push(i);
+            btn.setAttribute("aria-pressed", at >= 0 ? "false" : "true");
+            paint();
+            var check = $("#checkStepBtn");
+            if (check) check.disabled = !cur.selected.length;
+          });
+          list.appendChild(btn);
+        });
+        var actions = $("#stepActions");
+        var checkBtn = el("button", "btn primary", "检查这一步");
+        checkBtn.type = "button"; checkBtn.id = "checkStepBtn"; checkBtn.disabled = true;
+        checkBtn.addEventListener("click", function () {
+          cur.checked = true;
+          var right = 0, wrong = 0;
+          step.options.forEach(function (o, i) {
+            var picked = cur.selected.indexOf(i) >= 0;
+            if (o.ok && picked) right++;
+            if (!o.ok && picked) wrong++;
+            var btn = list.children[i];
+            btn.disabled = true;
+            btn.classList.add(o.ok && picked ? "is-correct" : o.ok ? "is-missed" :
+              picked ? "is-wrong" : "is-neutral");
+            var verdict = o.ok && picked ? "✓ 画对了。" : o.ok ? "漏了这支（图里黄虚线）。" :
+              picked ? "✗ 常见错误。" : "✓ 没选是对的。";
+            btn.innerHTML = '<span class="letter">' + LETTERS[i] + "</span><span>" + esc(o.s) +
+              '<span class="why"><span class="verdict">' + verdict + "</span>" + esc(o.why) + "</span></span>";
+          });
+          var score = Math.max(0, right - wrong);
+          cur.scores[cur.step] = score;
+          paint();
+          var full = step.options.filter(function (o) { return o.ok; }).length;
+          $("#stepFeedback").innerHTML = '<div class="step-explain">' + step.explain +
+            '<p style="margin:8px 0 0" class="muted">这一步 ' + score + " / " + full + " 分" +
+            (wrong ? "（错选 " + wrong + " 支，每支扣 1 分）" : "") + "。</p></div>";
+          actions.innerHTML = "";
+          var last = cur.step === q.steps.length - 1;
+          var next = el("button", "btn primary", last ? "看完整标准机理" : "下一步");
+          next.type = "button";
+          next.addEventListener("click", function () {
+            if (last) renderFinal();
+            else { cur.step++; cur.selected = []; cur.checked = false; renderStep(true); }
+          });
+          actions.appendChild(next);
+          var dots = host.querySelector(".step-dots");
+          if (dots) dots.outerHTML = stepDots();
+          var scoreEl = host.querySelector(".step-score");
+          if (scoreEl) scoreEl.innerHTML = "本题已得 <b>" +
+            cur.scores.reduce(function (a, n) { return a + n; }, 0) + " / " + marksOf(q) + "</b> 分";
+        });
+        actions.appendChild(checkBtn);
+        if (scroll) host.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      }
+      function renderFinal() {
+        var q = cur.q, host = $("#practiceStep");
+        var got = cur.scores.reduce(function (a, n) { return a + n; }, 0);
+        var full = marksOf(q);
+        var prev = results[q.id] || { best: 0, done: false };
+        results[q.id] = { best: Math.max(prev.best, got), done: true };
+        renderProgress();
+        var comment = got === full ? "满分。这题的箭头你已经能自己画了，照下面手写一遍巩固。"
+          : got >= full * 0.7 ? "大方向对了。对照下面把漏掉和错选的那几支看清楚，再手写一遍。"
+          : "这题先别急着重做：照下面标准机理一步步抄一遍，想清每支箭头的起点，再回来重做。";
+        host.innerHTML =
+          '<div class="step-head"><span class="step-no">ANSWER</span><h3>完整标准机理</h3></div>' +
+          '<div class="score-banner"><span class="big-score">' + got + "<small> / " + full + ' 分</small></span>' +
+          "<p>" + esc(comment) + "</p></div>" +
+          '<div class="final-mech">' + q.steps.map(function (s, i) {
+            return (i ? '<div class="final-down" aria-hidden="true">↓</div>' : "") +
+              '<div class="final-step"><h4>第 ' + (i + 1) + " 步 · " + esc(s.title) + "</h4>" +
+              '<div class="diagram">' + sceneSVG(s.scene,
+                s.options.filter(function (o) { return o.ok; }).map(function (o) {
+                  return { a: o.a, color: COL.amber };
+                }), q.title + " 标准机理第 " + (i + 1) + " 步") + "</div>" +
+              '<p class="cap">' + s.explain + "</p></div>";
+          }).join("") +
+          "<h4 style=\"margin-top:26px\">手写对照要点</h4><ul class=\"points\">" +
+          q.tips.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+          '<div class="practice-actions" id="finalActions"></div></div>';
+        var actions = $("#finalActions");
+        var again = el("button", "btn", "重做本题");
+        again.type = "button";
+        again.addEventListener("click", function () { startQuestion(QUESTIONS.indexOf(q), true); });
+        actions.appendChild(again);
+        var idx = QUESTIONS.indexOf(q);
+        if (idx < QUESTIONS.length - 1) {
+          var next = el("button", "btn primary", "下一题：" + QUESTIONS[idx + 1].title);
+          next.type = "button";
+          next.addEventListener("click", function () { startQuestion(idx + 1, true); });
+          actions.appendChild(next);
+        } else {
+          var first = el("button", "btn primary", "回到第一题");
+          first.type = "button";
+          first.addEventListener("click", function () { startQuestion(0, true); });
+          actions.appendChild(first);
+        }
+        host.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      }
+      function startQuestion(i, scroll) {
+        var q = QUESTIONS[i];
+        cur = { q: q, step: 0, selected: [], checked: false, scores: [] };
+        $$("#practiceList .chip").forEach(function (c, j) {
+          c.setAttribute("aria-pressed", j === i ? "true" : "false");
+        });
+        $("#practiceDetail").innerHTML =
+          '<span class="tag">' + esc(q.tag) + "</span>" +
+          '<h3 style="font-size:20px;margin-top:8px">' + esc(q.title) + "</h3>" +
+          '<div class="exam-prompt"><div class="en">' + esc(q.en) + '</div><div class="zh">' +
+          esc(q.zh) + "</div></div>" +
+          "<p><b>条件：</b>" + esc(q.cond) + '　<span class="muted">' + q.steps.length +
+          " 步 · " + marksOf(q) + " 支箭头 · 每支 1 分，错选扣 1 分</span></p>" +
+          '<div class="diagram">' + sceneSVG(q.overview, [], q.title + " 总反应平面结构式") + "</div>" +
+          '<p class="diagram-cap">' + esc(q.overviewCap) + "</p>" +
+          '<div id="practiceStep"></div>';
+        renderStep(false);
+        if (scroll) $("#practiceDetail").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      }
+      QUESTIONS.forEach(function (q, i) {
+        var btn = el("button", "chip", esc(q.title) + "<small></small>");
+        btn.type = "button";
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", function () { startQuestion(i, true); });
+        $("#practiceList").appendChild(btn);
+      });
+      renderProgress();
+      startQuestion(0, false);
+    })();
+
 
     /* ============ 结构搭建：化学核心 ============
        结构 = { atoms:[{el,x,y,charge,ar,h}], bonds:[{a,b,order}] }
@@ -3567,6 +4790,231 @@
       var q = $("#aiQuestion").value.trim();
       if (!q) { renderNotice(host, "先输入问题，或点上面一个免费示例。"); return; }
       askAI(host, btn, "问 AI", QA_SYSTEM, q, "qa");
+    });
+
+    /* --- 拍照解题：图片压缩后交 Worker 识别 + 解题，结果只用平面形式 ---
+       前端把图片压到最长边 1280px 的 JPEG data URL，连同 deviceId 和
+       unlockCode 一起 POST（和 AI 问答共用试用/解锁，后端是最终裁判）。
+       Worker 先用视觉模型转述题目，再生成和问答同结构的答案 JSON。
+       结果不画球棍模型：结构是 SmilesDrawer 按已校验 SMILES 画的 2D 结构式，
+       机理是分步弯箭头文字，命中预设机理时再播机理库的预设动画。 */
+    var PHOTO_SYSTEM =
+      "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
+      "用户拍了一道化学题（多半是画机理）。先忠实转述你识别到的题目，再解题。" +
+      "你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
+      "{\"recognized_question\":\"识别到的题目原文转述，包括结构、条件和所问内容；结构用名称或 SMILES 写清\"," +
+      "\"recognition_confidence\":\"高/中/低\",\"recognition_note\":\"看不清或拿不准的地方；完全清楚就填空字符串\"," +
+      "\"direct_answer\":\"先给结论，2到3句\",\"equation\":\"配平方程式或空字符串\",\"conditions\":\"反应条件\"," +
+      "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
+      "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
+      "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}]," +
+      "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
+      "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"这一步发生什么、中间体是什么\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}]}}。" +
+      "识别规则：图片模糊、结构看不清、有多道题分不清问哪道、或手写字迹拿不准时，recognition_confidence 必须填中或低，" +
+      "并在 recognition_note 里写明哪一处不确定；绝对不要编造看不清的结构、条件或数字。用户补充说明指定了题号就只解那一道。" +
+      "分步规则：stages 按机理实际步数给 1 到 6 步（SN2、E2 就是一步，不要硬拆；酯化、内酯化给全五步），" +
+      "每步 electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，箭头永远从电子对出发；" +
+      "中间体、过渡态、电荷位置和立体化学在 description 里讲清。visualization 只写标题和分步文字，绝对不要给原子坐标。" +
+      STRUCTURE_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
+
+    var photoDataUrl = "";
+    function compressPhoto(file) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          var scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          var ctx = cv.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+          resolve(cv.toDataURL("image/jpeg", 0.86));
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          reject(new Error("这张图片读不出来（可能是 HEIC 等格式）。换成 JPG 或 PNG 再试，或直接拍照。"));
+        };
+        img.src = url;
+      });
+    }
+    function setPhoto(file) {
+      var status = $("#photoStatus");
+      if (!file) return;
+      if (!/^image\//.test(file.type || "")) {
+        status.textContent = "请选择图片文件（JPG、PNG 等）。";
+        return;
+      }
+      status.textContent = "正在压缩图片…";
+      compressPhoto(file).then(function (dataUrl) {
+        photoDataUrl = dataUrl;
+        var img = $("#photoPreview");
+        img.src = dataUrl;
+        img.hidden = false;
+        $("#photoSolveBtn").disabled = false;
+        $("#photoClearBtn").hidden = false;
+        status.textContent = "图片已准备好（已压缩到最长边 1280px）。题目占满画面、字迹清楚，识别最准。";
+      }).catch(function (err) {
+        photoDataUrl = "";
+        $("#photoSolveBtn").disabled = true;
+        status.textContent = err.message;
+      });
+    }
+    ["photoCamera", "photoUpload"].forEach(function (id) {
+      $("#" + id).addEventListener("change", function (e) {
+        setPhoto(e.target.files && e.target.files[0]);
+        e.target.value = "";
+      });
+    });
+    $("#photoCameraBtn").addEventListener("click", function () { $("#photoCamera").click(); });
+    $("#photoUploadBtn").addEventListener("click", function () { $("#photoUpload").click(); });
+    $("#photoClearBtn").addEventListener("click", function () {
+      photoDataUrl = "";
+      $("#photoPreview").hidden = true;
+      $("#photoPreview").removeAttribute("src");
+      $("#photoSolveBtn").disabled = true;
+      $("#photoClearBtn").hidden = true;
+      $("#photoStatus").textContent = "";
+    });
+
+    function renderPhotoResult(host, data) {
+      host.innerHTML = "";
+      var card = el("article", "card result-card");
+      host.appendChild(card);
+      var structure = buildStructureScenes(data, "qa", {});
+      var check = validateResult(data, "qa", { ai: true, structure: structure });
+      var confidence = String(data.recognition_confidence || "");
+      var uncertain = /低|中|low|medium/i.test(confidence) || !!data.recognition_uncertain;
+      var html = "";
+      if (check.state === "pass") html += '<div><span class="badge good">✓ ' + esc(check.scope) + "校验通过</span></div>";
+      if (check.state === "fail") {
+        html += '<div><span class="badge bad">未通过校验，请核对</span></div>' +
+          '<div class="notice" style="margin:8px 0">前端校验发现问题：' +
+          esc(check.issues.join("；")) + "。下面的 AI 内容仅供参考，请对课本核对后再用。</div>";
+      }
+      if (data.recognized_question) {
+        html += '<div class="exam-prompt"><div class="zh" style="margin-top:0">AI 识别到的题目' +
+          (confidence ? "（置信度：" + esc(confidence) + "）" : "") + '</div><p style="margin:6px 0 0">' +
+          esc(data.recognized_question) + "</p></div>";
+      }
+      if (uncertain || data.recognition_note) {
+        html += '<div class="notice" style="margin:10px 0"><b>先核对题目转述。</b>' +
+          esc(data.recognition_note || "AI 对图片的识别不完全确定。") +
+          " 转述和原题对不上时，重新拍清楚一点，或在补充说明里写明题号和条件，再解一次。</div>";
+      }
+      html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
+      if (data.equation) html += '<div class="eq">' + esc(data.equation) + "</div>";
+      if (data.conditions) html += "<p><b>条件：</b>" + esc(data.conditions) + "</p>";
+      html += '<div class="photo-structures"></div><div class="photo-stages"></div><div class="photo-preset"></div>';
+      if (Array.isArray(data.key_points) && data.key_points.length) {
+        html += "<h4>要点</h4><ul class=\"points\">" +
+          data.key_points.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+      }
+      if (data.common_mistake) {
+        html += '<div class="notice" style="margin-top:12px"><b>易错点：</b>' + esc(data.common_mistake) + "</div>";
+      }
+      if (data.self_test && data.self_test.question) {
+        html += quizHTML([data.self_test.question, data.self_test.answer || ""]);
+      }
+      card.innerHTML = html;
+
+      /* 平面 2D 结构式：只画已校验的 SMILES，不画球棍模型 */
+      var structHost = $(".photo-structures", card);
+      if (structure && structure.scenes) {
+        structure.scenes.forEach(function (scene) {
+          structHost.appendChild(el("h4", null, esc(scene.title) + " · 平面结构式"));
+          var row = el("div", "scene-captions");
+          row.innerHTML = scene.groups.map(function (grp) {
+            return '<div class="scene-caption">' + grp.caption + "</div>";
+          }).join("");
+          structHost.appendChild(row);
+          drawSmiles2D(row, scene.groups);
+        });
+        if (!window.SmilesDrawer) {
+          structHost.appendChild(el("p", "muted small", "2D 结构式组件没加载到，上面保留名称、分子式和 SMILES；联网刷新后会画出结构式。"));
+        }
+      } else if (structure && structure.errors && structure.errors.length) {
+        structHost.innerHTML = '<div class="notice viz-hidden"><b>不画结构图。</b>' +
+          esc(structure.errors.join("；")) + "。下面只保留分步文字——宁可没图，也不能错图。</div>";
+      }
+
+      var viz = data.visualization || {};
+      var stages = Array.isArray(viz.stages) ? viz.stages.filter(Boolean) : [];
+      if (stages.length) {
+        $(".photo-stages", card).innerHTML = "<h4>分步弯箭头</h4><ol class=\"steps\">" +
+          stages.map(function (s) {
+            return "<li><b>" + esc(s.label || "步骤") + "。</b>" + esc(s.description || "") +
+              (s.electron_flow ? '<span class="stage-flow">弯箭头：' + esc(s.electron_flow) + "</span>" : "") + "</li>";
+          }).join("") + "</ol>" +
+          '<p class="muted small">照着每一步的箭头起点和终点在纸上画：箭头从电子对出发，碳不超过四根键，电荷每一步守恒。</p>';
+      }
+      var preset = presetMechanismOf(data);
+      if (preset) mountPresetMechanism($(".photo-preset", card), preset, false);
+      wireQuiz(card);
+      card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+    }
+
+    $("#photoSolveBtn").addEventListener("click", function () {
+      var host = $("#photoResult"), btn = $("#photoSolveBtn");
+      if (!photoDataUrl) { renderNotice(host, "先拍照或上传一道题的图片。"); return; }
+      var note = $("#photoNote").value.trim();
+      btn.disabled = true;
+      btn.textContent = "AI 识别并解题中，通常十几秒…";
+      host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在识别题目、生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
+        '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+      fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageDataUrl: photoDataUrl,
+          deviceId: deviceId,
+          unlockCode: savedCode,
+          system: PHOTO_SYSTEM,
+          user: note ? "用户补充说明：" + note : "识别图片里的化学题并解题。",
+          note: note
+        })
+      }).then(function (resp) {
+        return resp.json().catch(function () { return null; }).then(function (data) {
+          if (!resp.ok || !data || data.error) {
+            var err = new Error((data && data.error) ||
+              (data && ACCESS_ERRORS[data.code]) ||
+              ("后端返回了 " + resp.status + "，稍后再试"));
+            err.code = data && data.code;
+            throw err;
+          }
+          if (typeof data.trialLeft === "number") {
+            trialLeft = data.trialLeft;
+            store.set("chemTrialLeft", String(trialLeft));
+          }
+          if (data.paid) setUnlockMsg("", "");
+          updateAccess();
+          /* 兼容后端三种回法：{text:"JSON"}、{result:{...}}、直接给答案对象 */
+          var answer = null;
+          if (typeof data.text === "string") answer = parseAIJSON(data.text);
+          if (!answer && data.result && typeof data.result === "object") answer = data.result;
+          if (!answer && data.answer && typeof data.answer === "object") answer = data.answer;
+          if (!answer && (data.direct_answer || data.recognized_question)) answer = data;
+          if (!answer) {
+            if (typeof data.text === "string" && data.text) { renderPlain(host, data.text); return; }
+            throw new Error("AI 返回了空内容，再试一次");
+          }
+          ["recognized_question", "recognition_confidence", "recognition_note"].forEach(function (k) {
+            if (!answer[k] && data[k]) answer[k] = data[k];
+          });
+          renderPhotoResult(host, answer);
+        });
+      }, function () {
+        throw new Error("连不上后端（chemistry-ai.yliming911.workers.dev）。检查网络后再试。");
+      }).catch(function (err) {
+        renderError(host, err.message || "请求失败，稍后再试");
+        handleAccessError(err);
+      }).then(function () {
+        btn.disabled = !photoDataUrl;
+        btn.textContent = "开始解题";
+      });
     });
 
     /* 初始：A 放乙烯、B 放 HBr，打开搭建页就有东西可试 */
