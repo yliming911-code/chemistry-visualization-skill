@@ -572,6 +572,50 @@
       #photoStatus:empty { display: none; }
       .photo-structures .scene-caption { flex-basis: 230px; }
       .photo-structures .smiles-2d { height: 192px; }
+      /* 平面机理图：照课本的样子——白纸、黑色骨架式、红色弯箭头，
+         每一步横向摆「结构 + 弯箭头 → 中间体/产物」，窄屏改竖排不横滚 */
+      .mech-paper {
+        background: #ffffff; color: #141414; border-radius: 16px;
+        padding: 6px 18px 10px; margin: 10px 0 14px;
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+      }
+      .mech-paper svg text {
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      }
+      .mech-flag {
+        margin: 14px 0 2px; padding: 10px 13px; border-radius: 11px;
+        background: #fff7e0; border: 1px solid #e3b505; color: #6b5200;
+        font-size: 13.5px; line-height: 1.6;
+      }
+      .mech-flag b { color: #b91c1c; }
+      .mech-step { padding: 16px 0 14px; }
+      .mech-step + .mech-step { border-top: 1px solid #e7e7e2; }
+      .mech-step-head {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px;
+      }
+      .mech-step-no { color: #d81e1e; font-family: var(--mono); font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; }
+      .mech-step-title { font-size: 16px; font-weight: 800; line-height: 1.45; }
+      .mech-kind {
+        margin-left: auto; padding: 2px 11px; border-radius: 999px;
+        border: 1px solid #c9c9c2; color: #444; font-size: 12.5px; font-weight: 720;
+      }
+      .mech-row { display: grid; align-items: center; gap: 4px 8px; }
+      .mech-side { min-width: 0; }
+      .mech-side svg { display: block; margin: 0 auto; height: auto; max-width: 100%; }
+      .mech-rxn { text-align: center; min-width: 0; }
+      .mech-cond {
+        display: block; font-size: 12.5px; font-weight: 680; color: #222;
+        line-height: 1.4; overflow-wrap: anywhere; margin-bottom: 2px;
+      }
+      .mech-rxn svg { display: block; width: 100%; height: 18px; }
+      .mech-note { color: #444; font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
+      .mech-errors { color: #b91c1c; font-size: 12.5px; line-height: 1.6; margin: 6px 0 0; overflow-wrap: anywhere; }
+      @media (max-width: 720px) {
+        .mech-paper { padding: 4px 12px 8px; }
+        .mech-row { grid-template-columns: 1fr !important; }
+        .mech-rxn { padding: 2px 0; }
+        .mech-rxn svg { width: 58px; margin: 14px auto; transform: rotate(90deg); }
+      }
       /* 拍照两步：识别转述的核对卡 */
       .photo-review { border-color: rgba(103, 232, 249, 0.42); scroll-margin-top: 98px; }
       .photo-review.uncertain { border-color: rgba(252, 211, 77, 0.7); box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.38), var(--shadow); }
@@ -707,7 +751,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 只识别转述题目，你核对修改起始物、试剂、条件和要求；点确认后才生成平面 2D 结构式和分步弯箭头。拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 只识别转述题目，你核对修改起始物、试剂、条件和要求；点确认后才生成课本式平面机理图：结构、红色弯箭头和中间体横向摆，文字讲解在图后面。拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -830,7 +874,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按已校验的 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题的平面机理图由本页程序按 AI 给的 SMILES 和原子编号绘制，校验失败时图上会标注；其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
 
     <script>
     "use strict";
@@ -3250,8 +3294,9 @@
       if (!s) throw new Error("SMILES 是空的");
       var atoms = [], bonds = [], stack = [], rings = {};
       var cur = -1, pending = null, i = 0;
-      function addAtom(elName, charge, ar, h) {
-        atoms.push({ el: elName, x: 0, y: 0, charge: charge || 0, ar: !!ar, h: h == null ? null : h });
+      function addAtom(elName, charge, ar, h, map) {
+        atoms.push({ el: elName, x: 0, y: 0, charge: charge || 0, ar: !!ar, h: h == null ? null : h,
+          map: map == null ? null : map });
         var idx = atoms.length - 1;
         if (cur >= 0) {
           var o = pending != null ? pending : (atoms[cur].ar && ar ? 1.5 : 1);
@@ -3300,7 +3345,13 @@
             var sign = t[0] === "+" ? 1 : -1;
             charge += sign * (t[1] ? +t[1] : 1);
           });
-          addAtom(name, charge, ar2, h);
+          /* 原子映射编号 [O-:1]、[C:2]：机理图的弯箭头靠它定位到具体原子；
+             [Cl•:1] 的点表示自由基，不再按价态补氢 */
+          var mm = rest.match(/:(\d+)/);
+          var radical = /[•·]/.test(rest);
+          if (radical && !hm) h = 0;
+          var added = addAtom(name, charge, ar2, h, mm ? +mm[1] : null);
+          if (radical) atoms[added].radical = true;
           i = end + 1; continue;
         }
         var two = s.substr(i, 2);
@@ -3923,7 +3974,7 @@
     /* ============ 程序按 SMILES 生成结构图（AI 不再编坐标） ============
        AI 只负责判断、讲解和给出每个反应物/产物的 SMILES；前端用已有的
        SMILES 解析器得到原子和键，补齐氢，再用键长 + 键角约束自动布局。
-       SMILES 解析失败、与分子式对不上或价态不合理时整张图不画，只留文字。 */
+       SMILES 解析失败、与分子式对不上或价态不合理时不画这张球棍图，改走平面机理图并标注问题。 */
     function structCounts(s) {
       var count = {};
       s.atoms.forEach(function (a, i) {
@@ -4185,6 +4236,669 @@
       return { scenes: scenes, errors: [], sides: sides };
     }
 
+    /* ============ 平面机理图（课本式：骨架式 + 红色弯箭头 + 中间体） ============
+       AI 只给每一步左/右结构的 SMILES，弯箭头涉及的原子在 SMILES 里标
+       原子映射编号（[O-:1]、[C:2]），箭头用编号说明从哪对电子到哪里；
+       坐标、环、弯箭头曲线全由这里的程序画，AI 不编坐标。
+       公式/守恒校验失败也照画能解析的结构，图上明确标注校验未通过，
+       只有 SMILES 本身解析不了的那个分子画占位框并写明原因。 */
+    function findRings(st, adj) {
+      var parent = {}, parentEdge = {}, depth = {}, treeEdges = {}, rings = [];
+      function dfs(u, d) {
+        depth[u] = d;
+        adj[u].forEach(function (e) {
+          if (e.bi === parentEdge[u] || depth[e.to] != null) return;
+          parent[e.to] = u; parentEdge[e.to] = e.bi; treeEdges[e.bi] = 1;
+          dfs(e.to, d + 1);
+        });
+      }
+      st.atoms.forEach(function (_, i) { if (depth[i] == null) { parent[i] = -1; dfs(i, 0); } });
+      st.bonds.forEach(function (b, bi) {
+        if (treeEdges[bi]) return;
+        var a = b.a, c = b.b, pa = [a], pc = [c];
+        while (depth[a] > depth[c]) { a = parent[a]; pa.push(a); }
+        while (depth[c] > depth[a]) { c = parent[c]; pc.push(c); }
+        while (a !== c && a >= 0 && c >= 0) {
+          a = parent[a]; c = parent[c]; pa.push(a); pc.push(c);
+        }
+        if (a < 0) return;
+        var ring = pa.concat(pc.slice(0, -1).reverse());
+        if (ring.length >= 3) rings.push(ring);
+      });
+      return rings;
+    }
+    /* 平面排版：环先摆成正多边形（稠环共用边），侧链逐原子按理想键角
+       向外扩展（链自然成锯齿），最后轻松弛修键长键角和重叠。确定性，
+       同一个 SMILES 每次画得一样。 */
+    function layoutDepiction(st) {
+      var BL = 48;
+      var adj = st.atoms.map(function () { return []; });
+      st.bonds.forEach(function (b, bi) {
+        adj[b.a].push({ to: b.b, order: b.order, bi: bi });
+        adj[b.b].push({ to: b.a, order: b.order, bi: bi });
+      });
+      var rings = findRings(st, adj);
+      var ringsOf = st.atoms.map(function () { return []; });
+      rings.forEach(function (r, ri) { r.forEach(function (a) { ringsOf[a].push(ri); }); });
+      var P = st.atoms.map(function () { return null; });
+      function centroid(list) {
+        var x = 0, y = 0, k = 0;
+        list.forEach(function (i) { if (P[i]) { x += P[i].x; y += P[i].y; k++; } });
+        return k ? { x: x / k, y: y / k } : { x: 0, y: 0 };
+      }
+      function placedList() {
+        return st.atoms.map(function (_, i) { return i; }).filter(function (i) { return P[i]; });
+      }
+      function idealAngle(c, a, b) {
+        var shared = ringsOf[c].filter(function (ri) {
+          return rings[ri].indexOf(a) >= 0 && rings[ri].indexOf(b) >= 0;
+        })[0];
+        if (shared != null) { var m = rings[shared].length; return (m - 2) * 180 / m; }
+        var deg = adj[c].length;
+        var orders = adj[c].map(function (e) { return e.order; });
+        if (deg === 2 && (orders.some(function (o) { return o >= 3; }) ||
+            orders.filter(function (o) { return o >= 2; }).length >= 2)) return 180;
+        if (deg <= 2) return (st.atoms[c].ar || orders.some(function (o) { return o > 1; })) ? 122 : 112;
+        if (deg === 3) return 120;
+        return 90;
+      }
+      function angleDiff(a, b) {
+        var d = Math.abs(a - b) % (2 * Math.PI);
+        return d > Math.PI ? 2 * Math.PI - d : d;
+      }
+      function placeNeighbor(p, a) {
+        if (P[a]) return;
+        var len = (st.atoms[p].el === "H" || st.atoms[a].el === "H") ? 34 : BL;
+        var existing = adj[p].filter(function (e) { return P[e.to]; });
+        var best = null;
+        for (var k = 0; k < 72; k++) {
+          var t = k * Math.PI / 36;
+          var x = P[p].x + Math.cos(t) * len, y = P[p].y + Math.sin(t) * len;
+          var score = 0;
+          if (!existing.length) score += Math.pow(angleDiff(t, -Math.PI / 6) * 180 / Math.PI / 20, 2);
+          existing.forEach(function (e) {
+            var d0 = Math.atan2(P[e.to].y - P[p].y, P[e.to].x - P[p].x);
+            var got = angleDiff(t, d0) * 180 / Math.PI;
+            score += Math.pow((got - idealAngle(p, e.to, a)) / 16, 2);
+          });
+          P.forEach(function (q, i) {
+            if (!q || i === p) return;
+            var d = Math.hypot(q.x - x, q.y - y);
+            if (d < 72) score += Math.pow((72 - d) / 9, 2);
+          });
+          score -= Math.cos(t) * 0.55;
+          if (!best || score < best.score) best = { x: x, y: y, score: score };
+        }
+        P[a] = { x: best.x, y: best.y };
+      }
+      function placeRing(ring) {
+        var m = ring.length, R = BL / (2 * Math.sin(Math.PI / m));
+        var done = ring.filter(function (a) { return P[a]; });
+        if (done.length === m) return;
+        var center, startAngle, dir = 1, anchorIdx = 0;
+        var i0 = done.length ? ring.indexOf(done[0]) : 0;
+        var adjacent = done.length === 2 &&
+          ((i0 + 1) % m === ring.indexOf(done[1]) || (ring.indexOf(done[1]) + 1) % m === i0);
+        if (!done.length) {
+          center = { x: 0, y: 0 };
+          startAngle = -Math.PI / 2 + (m % 2 ? 0 : Math.PI / m);
+        } else if (done.length === 1) {
+          anchorIdx = i0;
+          var p = P[done[0]];
+          var others = placedList().filter(function (i) { return i !== done[0]; });
+          var c0 = others.length ? centroid(others) : { x: p.x - 1, y: p.y };
+          var dx = p.x - c0.x, dy = p.y - c0.y, d = Math.hypot(dx, dy) || 1;
+          center = { x: p.x + dx / d * R, y: p.y + dy / d * R };
+          startAngle = Math.atan2(p.y - center.y, p.x - center.x);
+        } else if (adjacent) {
+          if ((i0 + 1) % m !== ring.indexOf(done[1])) {
+            done = [done[1], done[0]]; i0 = ring.indexOf(done[0]);
+          }
+          anchorIdx = i0;
+          var p1 = P[done[0]], p2 = P[done[1]];
+          var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+          var ex = p2.x - p1.x, ey = p2.y - p1.y, el = Math.hypot(ex, ey) || 1;
+          var ap = (el / 2) / Math.tan(Math.PI / m);
+          var outside = placedList().filter(function (i) { return ring.indexOf(i) < 0; });
+          var placedC = centroid(outside.length ? outside : placedList());
+          center = [{ x: mx - ey / el * ap, y: my + ex / el * ap },
+            { x: mx + ey / el * ap, y: my - ex / el * ap }].sort(function (a, b) {
+            return Math.hypot(b.x - placedC.x, b.y - placedC.y) -
+              Math.hypot(a.x - placedC.x, a.y - placedC.y);
+          })[0];
+          R = Math.hypot(p1.x - center.x, p1.y - center.y);
+          startAngle = Math.atan2(p1.y - center.y, p1.x - center.x);
+          var diff = Math.atan2(p2.y - center.y, p2.x - center.x) - startAngle;
+          while (diff > Math.PI) diff -= 2 * Math.PI;
+          while (diff < -Math.PI) diff += 2 * Math.PI;
+          dir = diff >= 0 ? 1 : -1;
+        } else {
+          ring.forEach(function (a) {
+            if (P[a]) return;
+            var near = adj[a].filter(function (e) { return P[e.to]; })[0];
+            if (near) placeNeighbor(near.to, a);
+          });
+          return;
+        }
+        ring.forEach(function (a, i) {
+          if (P[a]) return;
+          var k = ((i - anchorIdx) % m + m) % m;
+          var t = startAngle + dir * k * 2 * Math.PI / m;
+          P[a] = { x: center.x + Math.cos(t) * R, y: center.y + Math.sin(t) * R };
+        });
+      }
+      var seen = {}, comps = [];
+      st.atoms.forEach(function (_, root) {
+        if (seen[root]) return;
+        var comp = [], q = [root]; seen[root] = 1;
+        while (q.length) {
+          var u = q.pop(); comp.push(u);
+          adj[u].forEach(function (e) { if (!seen[e.to]) { seen[e.to] = 1; q.push(e.to); } });
+        }
+        comps.push(comp);
+      });
+      comps.forEach(function (comp) {
+        var compRings = rings.filter(function (r) { return comp.indexOf(r[0]) >= 0; })
+          .sort(function (a, b) { return b.length - a.length; });
+        var queue = [];
+        if (compRings.length) {
+          placeRing(compRings[0]);
+          queue = compRings[0].slice();
+        } else {
+          var start = comp.filter(function (i) { return adj[i].length <= 1; })[0];
+          if (start == null) start = comp[0];
+          P[start] = { x: 0, y: 0 };
+          queue = [start];
+        }
+        while (queue.length) {
+          var p = queue.shift();
+          adj[p].filter(function (e) { return !P[e.to]; })
+            .sort(function (a, b) { return adj[b.to].length - adj[a.to].length; })
+            .forEach(function (e) {
+              if (P[e.to]) return;
+              var ri = ringsOf[e.to].filter(function (r) {
+                return rings[r].some(function (a) { return !P[a]; });
+              })[0];
+              if (ri == null) { placeNeighbor(p, e.to); queue.push(e.to); return; }
+              if (!rings[ri].some(function (a) { return P[a]; })) placeNeighbor(p, e.to);
+              placeRing(rings[ri]);
+              rings[ri].forEach(function (a) { if (queue.indexOf(a) < 0) queue.push(a); });
+            });
+        }
+        comp.forEach(function (i) { if (!P[i]) P[i] = { x: 0, y: 0 }; });
+      });
+      var bonded = {};
+      st.bonds.forEach(function (b) { bonded[Math.min(b.a, b.b) + "-" + Math.max(b.a, b.b)] = 1; });
+      var cons = [];
+      st.bonds.forEach(function (b) {
+        cons.push([b.a, b.b, (st.atoms[b.a].el === "H" || st.atoms[b.b].el === "H") ? 34 : BL, 0.5]);
+      });
+      st.atoms.forEach(function (_, c) {
+        var ns = adj[c];
+        for (var i = 0; i < ns.length; i++) for (var j = i + 1; j < ns.length; j++) {
+          var a = ns[i].to, b = ns[j].to;
+          if (bonded[Math.min(a, b) + "-" + Math.max(a, b)]) continue;
+          var l1 = st.atoms[a].el === "H" ? 34 : BL, l2 = st.atoms[b].el === "H" ? 34 : BL;
+          var cos = Math.cos(idealAngle(c, a, b) * Math.PI / 180);
+          cons.push([a, b, Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * cos), 0.13]);
+        }
+      });
+      function move(a, b, target, k, onlyPush) {
+        var p = P[a], q = P[b], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+        if (d < 0.001) { dx = (a - b) || 1; dy = 1; d = Math.hypot(dx, dy); }
+        if (onlyPush && d >= target) return;
+        var f = (d - target) / d * k / 2;
+        p.x += dx * f; p.y += dy * f; q.x -= dx * f; q.y -= dy * f;
+      }
+      comps.forEach(function (comp) {
+        var inComp = {}; comp.forEach(function (i) { inComp[i] = 1; });
+        var cc = cons.filter(function (c) { return inComp[c[0]] && inComp[c[1]]; });
+        for (var it = 0; it < 380; it++) {
+          cc.forEach(function (c) { move(c[0], c[1], c[2], c[3], false); });
+          for (var i = 0; i < comp.length; i++) for (var j = i + 1; j < comp.length; j++) {
+            var a = comp[i], b = comp[j];
+            if (bonded[Math.min(a, b) + "-" + Math.max(a, b)]) continue;
+            move(a, b, (st.atoms[a].el === "H" || st.atoms[b].el === "H") ? 30 : 40, 0.22, true);
+          }
+        }
+      });
+      if (comps.length > 1) {
+        /* 盐类等不相连片段并排摆（叔丁醇负离子 + K+） */
+        var cursor = 0;
+        comps.forEach(function (comp) {
+          var xs = comp.map(function (i) { return P[i].x; });
+          var ys = comp.map(function (i) { return P[i].y; });
+          var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+          var cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+          comp.forEach(function (i) { P[i].x += cursor - minX; P[i].y -= cy; });
+          cursor += (maxX - minX) + 46;
+        });
+      }
+      return { P: P, rings: rings, adj: adj };
+    }
+    /* 芳香键改 Kekulé 单双键交替：给每个需要双键的芳香原子配一条双键；
+       配不出来（少见）就画环内圆圈，不硬编双键位置。 */
+    function kekuleOrders(st, adj) {
+      var orders = st.bonds.map(function (b) { return b.order === 1.5 ? 1 : b.order; });
+      var needy = {};
+      st.atoms.forEach(function (a, i) {
+        if (!a.ar || a.charge) return;
+        if (a.el === "C") needy[i] = 1;
+        else if (a.el === "N" && !a.h && adj[i].length < 3) needy[i] = 1;
+      });
+      var ids = Object.keys(needy).map(Number);
+      if (!ids.length) return { orders: orders, circles: false };
+      var arBonds = st.bonds.map(function (b, bi) { return bi; }).filter(function (bi) {
+        var b = st.bonds[bi];
+        return b.order === 1.5 && needy[b.a] && needy[b.b];
+      });
+      var chosen = null;
+      (function match(left, picked) {
+        if (chosen) return;
+        if (!left.length) { chosen = picked.slice(); return; }
+        var a = left[0];
+        arBonds.forEach(function (bi) {
+          if (chosen) return;
+          var b = st.bonds[bi];
+          if (b.a !== a && b.b !== a) return;
+          var other = b.a === a ? b.b : b.a;
+          if (left.indexOf(other) < 0) return;
+          match(left.filter(function (x) { return x !== a && x !== other; }), picked.concat(bi));
+        });
+      })(ids, []);
+      if (!chosen) return { orders: orders, circles: true };
+      chosen.forEach(function (bi) { orders[bi] = 2; });
+      return { orders: orders, circles: false };
+    }
+    function mechNum(n) { return Math.round(n * 10) / 10; }
+    function isRadicalAtom(st, i) {
+      var a = st.atoms[i];
+      if (a.radical) return true;
+      if (a.ar || a.charge || a.h == null) return false;
+      var v = { C: 4, N: 3, O: 2, S: 2 }[a.el];
+      return v != null && bondSum(st, i) + a.h === v - 1;
+    }
+    /* 骨架式标注：碳是顶点不写，杂原子写元素 + 氢数（OH、NH、NH2）；
+       带电碳只标红色电荷，和课本一样。 */
+    function atomLabelText(st, i) {
+      var a = st.atoms[i], h = implicitH(st, i);
+      if (a.el === "C" && st.atoms.length > 1) return null;
+      if (a.el === "H") return "H";
+      if (st.atoms.length === 1 && a.el === "O" && h === 2) return "H2O";
+      if (st.atoms.length === 1 && a.el === "O" && h === 3) return "H3O";
+      if (h === 1 && ["F", "Cl", "Br", "I"].indexOf(a.el) >= 0 && st.atoms.length === 1) return "H" + a.el;
+      return a.el + (h ? "H" + (h > 1 ? h : "") : "");
+    }
+    function labelSVGText(x, y, text, charge) {
+      var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="#141414" font-size="19" ' +
+        'font-weight="650" text-anchor="middle" dominant-baseline="central" ' +
+        'style="paint-order:stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">';
+      var shift = 0;
+      String(text).split("").forEach(function (ch) {
+        var target = /\d/.test(ch) ? 4 : 0;
+        out += '<tspan dy="' + (target - shift) + '"' +
+          (target ? ' font-size="13.5"' : "") + ">" + esc(ch) + "</tspan>";
+        shift = target;
+      });
+      if (charge) {
+        out += '<tspan dy="' + (-9 - shift) + '" font-size="15" font-weight="800" fill="#d81e1e">' +
+          (Math.abs(charge) > 1 ? Math.abs(charge) : "") + (charge > 0 ? "+" : "−") + "</tspan>";
+      }
+      return out + "</text>";
+    }
+    function prepareSpecies(raw) {
+      if (typeof raw === "string") raw = { smiles: raw };
+      raw = raw || {};
+      var label = String(raw.label || raw.name || "").trim();
+      var coef = +raw.coefficient || 1;
+      if (coef > 1) label = coef + " × " + label;
+      var smiles = String(raw.smiles || raw.SMILES || raw.smi || "").trim();
+      var sp = { label: label, smiles: smiles, error: "", w: 150, h: 92 };
+      if (!smiles) { sp.error = (label || "这个分子") + " 没有给出 SMILES"; return sp; }
+      try { sp.st = parseSMILES(smiles); }
+      catch (err) {
+        sp.error = (label || smiles) + " 的 SMILES「" + smiles + "」解析失败（" + err.message + "）";
+        return sp;
+      }
+      var laid = layoutDepiction(sp.st);
+      sp.P = laid.P; sp.rings = laid.rings; sp.adj = laid.adj;
+      var kek = kekuleOrders(sp.st, sp.adj);
+      sp.orders = kek.orders; sp.circles = kek.circles;
+      sp.labels = sp.st.atoms.map(function (_, i) { return atomLabelText(sp.st, i); });
+      sp.dashed = {};
+      (Array.isArray(raw.dashed_bonds) ? raw.dashed_bonds : []).forEach(function (pair) {
+        if (!Array.isArray(pair) || pair.length < 2) return;
+        var idx = pair.map(function (n) {
+          return sp.st.atoms.map(function (a, i) { return a.map === +n ? i : -1; })
+            .filter(function (i) { return i >= 0; })[0];
+        });
+        sp.st.bonds.forEach(function (b, bi) {
+          if ((b.a === idx[0] && b.b === idx[1]) || (b.a === idx[1] && b.b === idx[0])) sp.dashed[bi] = 1;
+        });
+      });
+      var xs = sp.P.map(function (p) { return p.x; }), ys = sp.P.map(function (p) { return p.y; });
+      sp.minX = Math.min.apply(null, xs); sp.minY = Math.min.apply(null, ys);
+      sp.w = Math.max(66, Math.max.apply(null, xs) - sp.minX + 56);
+      sp.h = Math.max(66, Math.max.apply(null, ys) - sp.minY + 56);
+      return sp;
+    }
+    function speciesSVG(sp, ox, oy) {
+      if (!sp.st) {
+        return '<rect x="' + mechNum(ox + 6) + '" y="' + mechNum(oy + 10) + '" width="' + (sp.w - 12) +
+          '" height="' + (sp.h - 20) + '" rx="10" fill="none" stroke="#d81e1e" stroke-width="1.6" stroke-dasharray="6 5"/>' +
+          '<text x="' + mechNum(ox + sp.w / 2) + '" y="' + mechNum(oy + sp.h / 2) +
+          '" fill="#b91c1c" font-size="13.5" font-weight="700" text-anchor="middle" dominant-baseline="central">结构画不出</text>';
+      }
+      var dx = ox + (sp.w - (Math.max.apply(null, sp.P.map(function (p) { return p.x; })) - sp.minX)) / 2 - sp.minX;
+      var dy = oy + (sp.h - (Math.max.apply(null, sp.P.map(function (p) { return p.y; })) - sp.minY)) / 2 - sp.minY;
+      sp.global = sp.P.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
+      function trim(i) {
+        var t = sp.labels[i];
+        return t ? (t.length <= 1 ? 11 : t.length === 2 ? 16 : 20) : 0;
+      }
+      function line(x1, y1, x2, y2, w, dash) {
+        return '<line x1="' + mechNum(x1) + '" y1="' + mechNum(y1) + '" x2="' + mechNum(x2) +
+          '" y2="' + mechNum(y2) + '" stroke="#141414" stroke-width="' + w + '" stroke-linecap="round"' +
+          (dash ? ' stroke-dasharray="6 5"' : "") + "/>";
+      }
+      var out = "";
+      if (sp.circles) {
+        sp.rings.filter(function (r) {
+          return r.every(function (i) { return sp.st.atoms[i].ar; });
+        }).forEach(function (r) {
+          var cx = 0, cy = 0;
+          r.forEach(function (i) { cx += sp.global[i].x; cy += sp.global[i].y; });
+          cx /= r.length; cy /= r.length;
+          var rad = Math.hypot(sp.global[r[0]].x - cx, sp.global[r[0]].y - cy) * 0.62;
+          out += '<circle cx="' + mechNum(cx) + '" cy="' + mechNum(cy) + '" r="' + mechNum(rad) +
+            '" fill="none" stroke="#141414" stroke-width="2.2"/>';
+        });
+      }
+      sp.st.bonds.forEach(function (b, bi) {
+        var p = sp.global[b.a], q = sp.global[b.b];
+        var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
+        vx /= len; vy /= len;
+        var x1 = p.x + vx * trim(b.a), y1 = p.y + vy * trim(b.a);
+        var x2 = q.x - vx * trim(b.b), y2 = q.y - vy * trim(b.b);
+        var px = -vy, py = vx, order = sp.orders[bi], dash = !!sp.dashed[bi];
+        var ring = sp.rings.filter(function (r) {
+          return r.indexOf(b.a) >= 0 && r.indexOf(b.b) >= 0;
+        })[0];
+        if (dash || order <= 1) { out += line(x1, y1, x2, y2, 2.4, dash); return; }
+        if (order === 2 && ring) {
+          out += line(x1, y1, x2, y2, 2.4, false);
+          var cx = 0, cy = 0;
+          ring.forEach(function (i) { cx += sp.global[i].x; cy += sp.global[i].y; });
+          cx /= ring.length; cy /= ring.length;
+          var s = ((cx - (x1 + x2) / 2) * px + (cy - (y1 + y2) / 2) * py) >= 0 ? 1 : -1;
+          out += line(x1 + (x2 - x1) * 0.16 + px * 7.5 * s, y1 + (y2 - y1) * 0.16 + py * 7.5 * s,
+            x1 + (x2 - x1) * 0.84 + px * 7.5 * s, y1 + (y2 - y1) * 0.84 + py * 7.5 * s, 2.4, false);
+          return;
+        }
+        (order >= 3 ? [-6.5, 0, 6.5] : [-4.2, 4.2]).forEach(function (o) {
+          out += line(x1 + px * o, y1 + py * o, x2 + px * o, y2 + py * o, 2.4, false);
+        });
+      });
+      sp.st.atoms.forEach(function (a, i) {
+        var p = sp.global[i];
+        if (sp.labels[i]) out += labelSVGText(p.x, p.y, sp.labels[i], a.charge);
+        else if (a.charge) {
+          out += '<text x="' + mechNum(p.x + 12) + '" y="' + mechNum(p.y - 11) +
+            '" fill="#d81e1e" font-size="19" font-weight="850" text-anchor="middle" dominant-baseline="central" ' +
+            'style="paint-order:stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">' +
+            (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : "") + (a.charge > 0 ? "+" : "−") + "</text>";
+        }
+        if (isRadicalAtom(sp.st, i)) {
+          out += '<circle cx="' + mechNum(p.x + (sp.labels[i] ? 19 : 11)) + '" cy="' + mechNum(p.y - 11) +
+            '" r="3.2" fill="#d81e1e"/>';
+        }
+      });
+      return out;
+    }
+    /* 一侧（可含多个分子 + 号）画成一张 SVG，弯箭头才能跨分子；
+       分子太多就换行，不横向滚动。 */
+    function mechSideSVG(rawList, arrows, opts) {
+      opts = opts || {};
+      var species = (rawList || []).slice(0, 4).map(prepareSpecies);
+      var errors = species.filter(function (s) { return s.error; })
+        .map(function (s) { return s.error; });
+      species.forEach(function (sp) {
+        sp.lines = [];
+        for (var i = 0; i < sp.label.length; i += 13) sp.lines.push(sp.label.slice(i, i + 13));
+        var labelW = sp.lines.reduce(function (m, l) { return Math.max(m, l.length * 12.5 + 10); }, 0);
+        sp.boxW = Math.max(sp.w, Math.min(labelW, 180));
+        sp.capH = sp.lines.length ? sp.lines.length * 17 + 4 : 0;
+      });
+      var rows = [[]], rowW = 0;
+      species.forEach(function (sp) {
+        var add = (rows[rows.length - 1].length ? 28 : 0) + sp.boxW;
+        if (rows[rows.length - 1].length && rowW + add > 560) { rows.push([]); rowW = 0; add = sp.boxW; }
+        rows[rows.length - 1].push(sp); rowW += add;
+      });
+      var pad = opts.bracket ? 26 : 4;
+      var width = Math.max.apply(null, rows.map(function (r) {
+        return r.reduce(function (t, s) { return t + s.boxW; }, 0) + Math.max(0, r.length - 1) * 28;
+      }).concat(70)) + pad * 2;
+      var body = "", y = pad, maps = {}, atomPts = [];
+      rows.forEach(function (row) {
+        var structH = Math.max.apply(null, row.map(function (s) { return s.h; }).concat(0));
+        var capH = Math.max.apply(null, row.map(function (s) { return s.capH; }).concat(0));
+        var rowWidth = row.reduce(function (t, s) { return t + s.boxW; }, 0) +
+          Math.max(0, row.length - 1) * 28;
+        var x = (width - rowWidth) / 2;
+        row.forEach(function (sp, i) {
+          if (i) {
+            body += '<text x="' + mechNum(x - 14) + '" y="' + mechNum(y + structH / 2) +
+              '" fill="#141414" font-size="22" font-weight="600" text-anchor="middle" dominant-baseline="central">+</text>';
+          }
+          body += speciesSVG(sp, x + (sp.boxW - sp.w) / 2, y + (structH - sp.h) / 2);
+          if (sp.st) {
+            sp.st.atoms.forEach(function (a, ai) {
+              atomPts.push(sp.global[ai]);
+              if (a.map != null && !maps[a.map]) {
+                maps[a.map] = { x: sp.global[ai].x, y: sp.global[ai].y,
+                  labeled: !!sp.labels[ai] };
+              }
+            });
+          }
+          sp.lines.forEach(function (l, li) {
+            body += '<text x="' + mechNum(x + sp.boxW / 2) + '" y="' +
+              mechNum(y + structH + 12 + li * 17) +
+              '" fill="#444444" font-size="13" font-weight="650" text-anchor="middle">' + esc(l) + "</text>";
+          });
+          x += sp.boxW + 28;
+        });
+        y += structH + capH + 8;
+      });
+      var height = y - 8 + pad;
+      var arrowOut = "", badArrows = 0;
+      (arrows || []).forEach(function (a) {
+        var drawn = curvedArrowSVG(a, maps, atomPts);
+        if (drawn) arrowOut += drawn; else badArrows++;
+      });
+      if (badArrows) {
+        errors.push(badArrows + " 支弯箭头的原子编号对不上结构，没有画出来（文字说明见下面分步讲解）");
+      }
+      var frame = "";
+      if (opts.bracket) {
+        var bx = 7, by = 6, bw = width - 32, bh = height - 12, tick = 11;
+        frame = '<path d="M' + (bx + tick) + " " + by + " H" + bx + " V" + (by + tick) +
+          " M" + bx + " " + (by + bh - tick) + " V" + (by + bh) + " H" + (bx + tick) +
+          " M" + (bx + bw - tick) + " " + by + " H" + (bx + bw) + " V" + (by + tick) +
+          " M" + (bx + bw) + " " + (by + bh - tick) + " V" + (by + bh) + " H" + (bx + bw - tick) +
+          '" fill="none" stroke="#141414" stroke-width="2.2"/>' +
+          '<path d="M' + bx + " " + (by + tick) + " V" + (by + bh - tick) +
+          " M" + (bx + bw) + " " + (by + tick) + " V" + (by + bh - tick) +
+          '" stroke="#141414" stroke-width="2.2"/>' +
+          '<text x="' + (bx + bw + 2) + '" y="' + (by + 2) +
+          '" fill="#141414" font-size="17" font-weight="800">‡</text>';
+      }
+      return {
+        width: width, height: height, errors: errors,
+        svg: '<svg viewBox="0 0 ' + mechNum(width) + " " + mechNum(height) + '" role="img" aria-label="' +
+          esc(opts.aria || "平面结构式") + '" style="width:min(100%,' + Math.round(width) + 'px)">' +
+          frame + body + arrowOut + "</svg>"
+      };
+    }
+    /* 红色弯箭头：起点是孤对电子（画红点）、键中点或自由基单电子，
+       终点是原子或正在形成的键；弯曲方向选不压住其他原子的一侧。
+       双电子全箭头，单电子半箭头。 */
+    function curvedArrowSVG(a, maps, atomPts) {
+      if (!a || typeof a !== "object") return "";
+      function pt(n) { return n == null ? null : maps[+n] || null; }
+      function mid(pair) {
+        if (!Array.isArray(pair) || pair.length < 2) return null;
+        var p = pt(pair[0]), q = pt(pair[1]);
+        return p && q ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, atoms: [p, q] } : null;
+      }
+      var lp = pt(a.from_lone_pair != null ? a.from_lone_pair : a.lone_pair);
+      var fromAtom = pt(a.from_atom != null ? a.from_atom : (typeof a.from === "number" ? a.from : null));
+      var fromBond = mid(a.from_bond);
+      var toAtom = pt(a.to_atom != null ? a.to_atom : (typeof a.to === "number" ? a.to : null));
+      var toBond = mid(a.to_bond);
+      var start0 = lp || fromBond || fromAtom, end0 = toAtom || toBond;
+      if (!start0 || !end0) return "";
+      var vx = end0.x - start0.x, vy = end0.y - start0.y, len = Math.hypot(vx, vy);
+      if (len < 12) return "";
+      vx /= len; vy /= len;
+      var start = { x: start0.x, y: start0.y }, end = { x: end0.x, y: end0.y };
+      if (lp || fromAtom) {
+        var off = Math.min(lp ? 21 : 15, len * 0.32);
+        start = { x: start0.x + vx * off, y: start0.y + vy * off };
+      }
+      if (toAtom) {
+        /* 键中点到离去原子的箭头很短，退让不能把箭头吃光 */
+        var back = Math.min(toAtom.labeled ? 18 : 10, len * 0.36);
+        end = { x: end0.x - vx * back, y: end0.y - vy * back };
+      }
+      var dx = end.x - start.x, dy = end.y - start.y, d = Math.hypot(dx, dy) || 1;
+      var px = -dy / d, py = dx / d;
+      var involved = [start0, end0].concat(start0.atoms || [], end0.atoms || []);
+      var base = Math.max(24, Math.min(82, d * 0.30 + 12));
+      var best = null;
+      [base, -base, base * 1.55, -base * 1.55, base * 0.62, -base * 0.62].forEach(function (bend, ci) {
+        var cx = (start.x + end.x) / 2 + px * bend;
+        var cy = (start.y + end.y) / 2 + py * bend;
+        var score = ci * 3 + (cy - (start.y + end.y) / 2) * 0.05;
+        for (var k = 1; k < 10; k++) {
+          var t = k / 10, u = 1 - t;
+          var x = u * u * start.x + 2 * u * t * cx + t * t * end.x;
+          var y = u * u * start.y + 2 * u * t * cy + t * t * end.y;
+          atomPts.forEach(function (p) {
+            if (involved.some(function (v) { return Math.hypot(v.x - p.x, v.y - p.y) < 2; })) return;
+            var dist = Math.hypot(p.x - x, p.y - y);
+            if (dist < 30) score += Math.pow((30 - dist) / 6, 2);
+          });
+        }
+        if (!best || score < best.score) best = { cx: cx, cy: cy, score: score };
+      });
+      var tx = end.x - best.cx, ty = end.y - best.cy, tl = Math.hypot(tx, ty) || 1;
+      tx /= tl; ty /= tl;
+      var half = +a.electrons === 1 || !!a.half;
+      var out = "";
+      if (lp) {
+        [-5.5, 5.5].forEach(function (o) {
+          out += '<circle cx="' + mechNum(start.x - vy * o) + '" cy="' + mechNum(start.y + vx * o) +
+            '" r="2.8" fill="#d81e1e"/>';
+        });
+      } else if (fromAtom && half) {
+        out += '<circle cx="' + mechNum(start.x) + '" cy="' + mechNum(start.y) +
+          '" r="3" fill="#d81e1e"/>';
+      }
+      out += '<path d="M' + mechNum(start.x) + " " + mechNum(start.y) + " Q" + mechNum(best.cx) +
+        " " + mechNum(best.cy) + " " + mechNum(end.x - tx * 5) + " " + mechNum(end.y - ty * 5) +
+        '" fill="none" stroke="#d81e1e" stroke-width="2.7" stroke-linecap="round"/>';
+      var head = Math.max(9, Math.min(14, d * 0.5));
+      var hx = end.x - tx * head, hy = end.y - ty * head;
+      if (half) {
+        out += '<path d="M' + mechNum(end.x) + " " + mechNum(end.y) + " L" +
+          mechNum(hx - ty * 7) + " " + mechNum(hy + tx * 7) +
+          '" stroke="#d81e1e" stroke-width="2.7" stroke-linecap="round" fill="none"/>';
+      } else {
+        out += '<path d="M' + mechNum(end.x) + " " + mechNum(end.y) +
+          " L" + mechNum(hx - ty * 7) + " " + mechNum(hy + tx * 7) +
+          " L" + mechNum(hx + tx * 3.5) + " " + mechNum(hy + ty * 3.5) +
+          " L" + mechNum(hx + ty * 7) + " " + mechNum(hy - tx * 7) + ' Z" fill="#d81e1e"/>';
+      }
+      return out;
+    }
+    function mechSpeciesList(step, keys) {
+      for (var i = 0; i < keys.length; i++) {
+        if (Array.isArray(step[keys[i]]) && step[keys[i]].length) return step[keys[i]];
+      }
+      return [];
+    }
+    /* 拍照解题结果的平面机理图：优先用 AI 的 mechanism_diagram（分步、
+       带中间体和弯箭头编号）；AI 没给时退回反应物 → 产物结构图，
+       不编弯箭头，并明说箭头看文字。校验失败照画、图上标注。 */
+    function mechanismDiagramHTML(data, check) {
+      var raw = data.mechanism_diagram;
+      var steps = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.steps) ? raw.steps : []);
+      steps = steps.filter(function (s) {
+        return s && typeof s === "object" &&
+          (mechSpeciesList(s, ["left", "reactants", "before"]).length ||
+           mechSpeciesList(s, ["right", "products", "after"]).length);
+      }).slice(0, 8);
+      var fallback = false;
+      if (!steps.length) {
+        var left = structureList(data, "reactants"), right = structureList(data, "products");
+        if (!left.concat(right).some(function (x) { return x.smiles || x.SMILES || x.smi; })) return "";
+        fallback = true;
+        steps = [{ label: "反应物与产物", left: left, right: right, arrows: [],
+          right_label: right.length ? "产物" : "",
+          note: "AI 这次没有给出可定位到原子上的弯箭头编号，所以只画结构、不编箭头；每支弯箭头的起点和终点见下面分步讲解。" }];
+      }
+      var html = "<h4>" + (fallback ? "平面结构图" : "平面机理图 · 红色弯箭头") +
+        "</h4><div class=\"mech-paper\">";
+      if (check && check.state === "fail") {
+        html += '<div class="mech-flag"><b>校验未通过，图仅供核对。</b>' +
+          "下面按 AI 给的 SMILES 尝试画出结构和弯箭头，但前端校验发现：" +
+          esc(check.issues.join("；")) + "。对课本改对后再抄到纸上。</div>";
+      }
+      steps.forEach(function (step, si) {
+        var title = String(step.label || step.title || ("第 " + (si + 1) + " 步")).trim();
+        var leftList = mechSpeciesList(step, ["left", "reactants", "before"]);
+        var tsList = mechSpeciesList(step, ["transition_state", "ts"]);
+        var rightList = mechSpeciesList(step, ["right", "products", "after"]);
+        var panels = [], errors = [];
+        if (leftList.length) {
+          panels.push(mechSideSVG(leftList, Array.isArray(step.arrows) ? step.arrows : [],
+            { aria: title + "：起始结构与红色弯箭头" }));
+        }
+        if (tsList.length) {
+          panels.push(mechSideSVG(tsList, [], { bracket: true, aria: title + "：过渡态" }));
+        }
+        if (rightList.length) {
+          panels.push(mechSideSVG(rightList, [], { aria: title + "：中间体或产物" }));
+        }
+        panels.forEach(function (p) { errors = errors.concat(p.errors); });
+        var cond = String(step.conditions || "").trim();
+        var note = String(step.note || step.description || "").trim();
+        if (cond.length > 18) { note = "条件：" + cond + (note ? "。" + note : ""); cond = ""; }
+        var kind = String(step.right_label || "").trim() ||
+          (rightList.length && !fallback ? (si === steps.length - 1 ? "产物" : "中间体") : "");
+        var cols = panels.map(function (p) {
+          return "minmax(0," + Math.max(90, Math.round(p.width)) + "fr)";
+        }).join(" 78px ");
+        var rxn = '<div class="mech-rxn">' +
+          (cond ? '<span class="mech-cond">' + esc(cond) + "</span>" : "") +
+          '<svg viewBox="0 0 78 18" aria-hidden="true"><line x1="4" y1="9" x2="64" y2="9" ' +
+          'stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<path d="M76 9 L62 2.5 L65.5 9 L62 15.5 Z" fill="#141414"/></svg></div>';
+        html += '<div class="mech-step"><div class="mech-step-head">' +
+          '<span class="mech-step-no">STEP ' + (si + 1) + "</span>" +
+          '<span class="mech-step-title">' + esc(title) + "</span>" +
+          (kind ? '<span class="mech-kind">→ ' + esc(kind) + "</span>" : "") + "</div>" +
+          '<div class="mech-row" style="grid-template-columns:' + cols + '">' +
+          panels.map(function (p) { return '<div class="mech-side">' + p.svg + "</div>"; }).join(rxn) +
+          "</div>" +
+          (note ? '<p class="mech-note">' + esc(note) + "</p>" : "") +
+          (errors.length ? '<p class="mech-errors">' + esc(errors.join("；")) + "。</p>" : "") +
+          "</div>";
+      });
+      return html + "</div>";
+    }
+
     function validateResult(data, kind, opts) {
       opts = opts || {};
       var issues = [], checked = false;
@@ -4352,7 +5066,12 @@
           var reason = structure && structure.errors && structure.errors.length
             ? structure.errors.join("；")
             : "AI 这次没有给出可核对的 SMILES 结构";
-          if (!preset && check.vizCheck && check.vizCheck.state === "mismatch") {
+          /* 公式/守恒校验失败也先尝试平面图：能解析的结构照画，图上标注校验问题 */
+          var flat = "";
+          try { flat = mechanismDiagramHTML(data, check); } catch (err) { flat = ""; }
+          if (flat) {
+            slot.insertAdjacentHTML("beforeend", flat + stageTextHTML(viz));
+          } else if (!preset && check.vizCheck && check.vizCheck.state === "mismatch") {
             slot.insertAdjacentHTML("beforeend", hiddenVisualizationHTML(check.vizCheck) + stageTextHTML(viz));
           } else if (preset || (Array.isArray(viz.stages) && viz.stages.length) ||
               (structure && structure.errors.length)) {
@@ -4564,11 +5283,11 @@
     /* ============ AI 调用（Cloudflare Worker 后端） ============ */
     var WORKER_URL = "https://chemistry-ai.yliming911.workers.dev/";
     var STRUCTURE_RULE =
-      "结构规则（最重要）：结构图由前端程序按 SMILES 自动生成，你绝对不要给原子坐标、atoms 或 bonds，visualization 只写标题和分步文字。" +
+      "结构规则（最重要）：结构图由前端程序按 SMILES 自动生成，你绝对不要给原子坐标、atoms 或 bonds（平面机理图规则要求的原子编号和 dashed_bonds 除外），visualization 只写标题和分步文字。" +
       "reactants 和 products 的每一项都必须是 {\"name\":\"乙酸乙酯\",\"formula\":\"C4H8O2\",\"smiles\":\"CCOC(C)=O\",\"coefficient\":1,\"charge\":0}，" +
       "列全所有反应物、产物、副产物（包括水）和系数，催化剂和溶剂不列入（除非被净消耗）。" +
       "SMILES 必须写出完整重原子骨架和正确键级，氢可以省略、由程序按价态补齐；常用例子：乙醇 CCO、乙酸 CC(=O)O、乙酸乙酯 CCOC(C)=O、水 O、乙烯 C=C、溴化氢 Br、溴乙烷 CCBr、苯 c1ccccc1、丙酮 CC(C)=O、氢氧根 [OH-]、溴离子 [Br-]、水合氢离子 [OH3+]、铵离子 [NH4+]、钠离子 [Na+]、二氧化碳 O=C=O。" +
-      "SMILES 本身不要写 R、X、Ph、Et 等缩写（题目中的 R 按下面硬规则（5）用甲基代替，绝不留空），不要漏甲基、亚甲基或副产物；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），而且必须和 SMILES 推出的分子式完全一致，前端会逐项解析核对，对不上整张图就不画。" +
+      "SMILES 本身不要写 R、X、Ph、Et 等缩写（题目中的 R 按下面硬规则（5）用甲基代替，绝不留空），不要漏甲基、亚甲基或副产物；formula 用纯文本分子式不带下标和电荷（电荷单独填 charge），而且必须和 SMILES 推出的分子式完全一致，前端会逐项解析核对，对不上会在图上标出校验问题，所以输出前必须自己数对。" +
       "方程式必须配平、原子和电荷都守恒。有多种条件或产物时，reactants/products 只写一条明确路径（并在 conditions 里说明是哪条），其他可能只在文字里列出。" +
       "不反应时 products 填 []、reactants 写原来的结构；只讲单个分子时 reactants 写那个分子、products 填 []；没有具体分子时两者都填 []。" +
       "硬规则（输出前逐条自查）：（1）SMILES 禁止占位符 X、R 以及 Ar、Me 等缩写，必须写具体原子：格氏试剂不许写 MgX，卤素未指明时写 Br（如环己基溴化镁 C1CCCCC1[Mg]Br），题目已指明时写给定的 Cl、Br 或 I；甲基写 C。每个 SMILES 按价态补氢后推出的分子式必须与该项标注的 formula 完全一致，对不上就先改正再输出。" +
@@ -4827,8 +5546,21 @@
        四个字段都可编辑，用户核对修改、点「确认题目，开始解题」后，
        第二步才发纯文本请求生成和问答同结构的答案 JSON（和 AI 问答共用
        试用/解锁，后端是最终裁判）。
-       结果不画球棍模型：结构是 SmilesDrawer 按已校验 SMILES 画的 2D 结构式，
-       机理是分步弯箭头文字，命中预设机理时再播机理库的预设动画。 */
+       结果不画球棍模型：先给课本式平面机理图（骨架式 + 红色弯箭头 +
+       中间体横向摆，AI 给 SMILES 和原子编号、程序画坐标），文字讲解在后；
+       校验失败也照画能解析的结构并在图上标注，命中预设机理时再播预设动画。 */
+    var MECHANISM_DIAGRAM_RULE =
+      "平面机理图规则（结果的主要形式，有机理就必须给，不许只给文字）：mechanism_diagram.steps 按机理基元步给 1 到 6 步，与 stages 步数一致。" +
+      "每步 left 是这一步开始时画在纸上的结构（底物 + 这一步进攻或夺质子的试剂，1 到 3 个分子），arrows 是这一步全部弯箭头，right 是这一步结束的中间体或产物（包括离去基团和副产物），right_label 填中间体或产物；下一步 left 必须和上一步 right 的结构一致（可再加新试剂）。" +
+      "有中间体必须单独画出来，不许把多步合并成一步；SN2、E2 就是一步。分子 label 用不超过 10 个字的短名，note 不超过 30 字，conditions 只写反应箭头上方的短条件（如 AlCl3、Δ）或空字符串。" +
+      "弯箭头定位：left 的 SMILES 里只给弯箭头涉及的原子标映射编号，写法 [OH-:1]、[C:2]、[Cl:3]、[O:4]、[n:5]；同一步 left 内编号唯一、跨分子也不能重复，从 1 开始，right 不用标编号。" +
+      "arrows 每支三选一起点、二选一终点：{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2} 是孤对电子进攻；{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2} 是成键电子对断键、跟离去原子走；{\"from_bond\":[1,2],\"to_bond\":[2,3],\"electrons\":2} 是电子对移去形成新键或双键；自由基单电子用 from_atom 且 electrons 填 1。" +
+      "箭头永远从电子对出发，不许从正电荷或空轨道出发；这一步所有箭头列全，进攻和断键通常同时有两支，质子转移也有两支。" +
+      "涉及氢的箭头必须把那个氢写成显式 [H:编号] 连在结构上（如碱夺吡咯 N-H：结构写 [H:4][n:1]1cccc1 后接侧链，碱孤对 to_atom 4，N-H 键 from_bond [1,4]、to_atom 1），不许指向没画出来的氢。" +
+      "电荷写进 SMILES（[n-]、[OH-]、[C+]、[OH+]、[Cl-]），中间体的电荷位置必须正确；自由基写 [CH3]、[OH]，卤素自由基写 [Cl•:1]。题目中的 R 仍以甲基代替。图里结构必须和文字机理是同一个反应，不许为了好画换底物或简化掉侧链。" +
+      "transition_state 可选：只有协同一步（SN2、E2、周环）且你确定部分键时才给一个结构，正在形成和断裂的键照常连上、并在 dashed_bonds 里用原子编号列出，如 {\"label\":\"过渡态\",\"smiles\":\"C[C:2]([OH:1])[Cl:3]\",\"dashed_bonds\":[[1,2],[2,3]]}；拿不准就填 []，多步机理以中间体为主，不许硬编过渡态。" +
+      "完整例子（氯乙烷 SN2）：steps=[{\"label\":\"背面进攻，Cl 离去\",\"left\":[{\"label\":\"氢氧根\",\"smiles\":\"[OH-:1]\"},{\"label\":\"氯乙烷\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_lone_pair\":1,\"to_atom\":2,\"electrons\":2},{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"乙醇\",\"smiles\":\"CCO\"},{\"label\":\"氯离子\",\"smiles\":\"[Cl-]\"}],\"right_label\":\"产物\",\"conditions\":\"\",\"note\":\"背面进攻，构型翻转\"}]。" +
+      "只问概念或计算、没有机理可画时 mechanism_diagram 填 {\"steps\":[]}，不要编反应。mechanism_diagram 只给 SMILES 和编号，绝对不要给坐标。";
     var PHOTO_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文回答，术语可附英文。" +
       "用户拍了一道化学题（多半是画机理），视觉模型转述后用户已经核对修改。用户消息里就是确认后的题目（转述全文、起始物/试剂/条件/要求字段和补充说明），" +
@@ -4841,13 +5573,14 @@
       "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
       "\"reactants\":[{\"name\":\"名称\",\"formula\":\"C2H4\",\"smiles\":\"C=C\",\"coefficient\":1,\"charge\":0}]," +
       "\"products\":[{\"name\":\"产物名称\",\"formula\":\"C2H5Br\",\"smiles\":\"CCBr\",\"coefficient\":1,\"charge\":0}]," +
+      "\"mechanism_diagram\":{\"steps\":[{\"label\":\"步骤名\",\"left\":[{\"label\":\"短名\",\"smiles\":\"C[C:2][Cl:3]\"}],\"arrows\":[{\"from_bond\":[2,3],\"to_atom\":3,\"electrons\":2}],\"transition_state\":[],\"right\":[{\"label\":\"短名\",\"smiles\":\"CCO\"}],\"right_label\":\"中间体或产物\",\"conditions\":\"\",\"note\":\"一句话\"}]}," +
       "\"visualization\":{\"type\":\"mechanism\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"这一步发生什么、中间体是什么\",\"electron_flow\":\"逐支列出弯箭头：哪对电子到哪里\"}]}}。" +
       "确认内容规则：recognized_question 原样复述用户确认的题目要点；确认内容里没有的官能团、结构、条件和数字绝对不要编造或当成存在（R 以甲基代替除外，见结构规则硬规则（5）），" +
       "结构仍不确定时 recognition_confidence 填中或低、在 recognition_note 里写明哪一处不确定；但含 R、R2、NR2、CONR2 不算不确定，必须按结构规则硬规则（5）以甲基代替并给出 SMILES，不得留空。补充说明指定了题号就只解那一道。" +
       "分步规则：stages 按机理实际步数给 1 到 6 步（SN2、E2 就是一步，不要硬拆；酯化、内酯化给全五步），" +
       "每步 electron_flow 必须逐支说清弯箭头：起点是那对孤对电子或哪根键，终点是哪个原子或哪根键，箭头永远从电子对出发；" +
       "中间体、过渡态、电荷位置和立体化学在 description 里讲清。visualization 只写标题和分步文字，绝对不要给原子坐标。" +
-      STRUCTURE_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
+      MECHANISM_DIAGRAM_RULE + STRUCTURE_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
 
     var photoDataUrl = "";
     function compressPhoto(file) {
@@ -4951,9 +5684,11 @@
           " 转述和原题对不上时，重新拍清楚一点，或在补充说明里写明题号和条件，再解一次。</div>";
       }
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
+      /* 结果先给课本式平面机理图，方程式和文字讲解排在图后面 */
+      html += '<div class="photo-structures"></div>';
       if (data.equation) html += '<div class="eq">' + esc(data.equation) + "</div>";
       if (data.conditions) html += "<p><b>条件：</b>" + esc(data.conditions) + "</p>";
-      html += '<div class="photo-structures"></div><div class="photo-stages"></div><div class="photo-preset"></div>';
+      html += '<div class="photo-stages"></div><div class="photo-preset"></div>';
       if (Array.isArray(data.key_points) && data.key_points.length) {
         html += "<h4>要点</h4><ul class=\"points\">" +
           data.key_points.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
@@ -4966,30 +5701,27 @@
       }
       card.innerHTML = html;
 
-      /* 平面 2D 结构式：只画已校验的 SMILES，不画球棍模型 */
+      /* 平面机理图优先：结构 + 红色弯箭头 + 中间体横向摆。
+         公式/守恒校验失败也照画能解析的结构，图上标注校验未通过；
+         只有 AI 一个 SMILES 都没给时才退回纯文字。 */
       var structHost = $(".photo-structures", card);
-      if (structure && structure.scenes) {
-        structure.scenes.forEach(function (scene) {
-          structHost.appendChild(el("h4", null, esc(scene.title) + " · 平面结构式"));
-          var row = el("div", "scene-captions");
-          row.innerHTML = scene.groups.map(function (grp) {
-            return '<div class="scene-caption">' + grp.caption + "</div>";
-          }).join("");
-          structHost.appendChild(row);
-          drawSmiles2D(row, scene.groups);
-        });
-        if (!window.SmilesDrawer) {
-          structHost.appendChild(el("p", "muted small", "2D 结构式组件没加载到，上面保留名称、分子式和 SMILES；联网刷新后会画出结构式。"));
-        }
-      } else if (structure && structure.errors && structure.errors.length) {
-        structHost.innerHTML = '<div class="notice viz-hidden"><b>不画结构图。</b>' +
-          esc(structure.errors.join("；")) + "。下面只保留分步文字——宁可没图，也不能错图。</div>";
+      var diagram = "";
+      try { diagram = mechanismDiagramHTML(data, check); }
+      catch (err) { diagram = ""; }
+      if (diagram) {
+        structHost.innerHTML = diagram;
+      } else {
+        structHost.innerHTML = '<div class="notice viz-hidden"><b>这次画不出机理图。</b>' +
+          (structure && structure.errors && structure.errors.length
+            ? esc(structure.errors.join("；")) + "。"
+            : "AI 没有给出可画的结构 SMILES。") +
+          "下面保留分步文字讲解；再确认一次通常能拿到带图的答案。</div>";
       }
 
       var viz = data.visualization || {};
       var stages = Array.isArray(viz.stages) ? viz.stages.filter(Boolean) : [];
       if (stages.length) {
-        $(".photo-stages", card).innerHTML = "<h4>分步弯箭头</h4><ol class=\"steps\">" +
+        $(".photo-stages", card).innerHTML = "<h4>分步讲解 · 对着图看</h4><ol class=\"steps\">" +
           stages.map(function (s) {
             return "<li><b>" + esc(s.label || "步骤") + "。</b>" + esc(s.description || "") +
               (s.electron_flow ? '<span class="stage-flow">弯箭头：' + esc(s.electron_flow) + "</span>" : "") + "</li>";
