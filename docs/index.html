@@ -791,7 +791,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，最终产物对不上给定产物时程序会自动换候选位点重试，中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，生成物对不上图上给定中间体或产物时程序会自动换候选位点重试（比对按结构同构算，芳香与 Kekulé 等写法差异不算对不上），中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -7131,6 +7131,123 @@
     function smilesIdentity(smiles) {
     try { return identityFingerprint(parseSMILES(smiles));} catch (e) { return "";}
     }
+    /* 给定中间体/产物的比对比上面的指纹再放宽一层，做真的图同构：
+       DECIMER/RDKit 回的串和程序一步步改键生成的结构，同一个分子
+       可以有好几种写法——芳香小写对 Kekulé 单双键、双键位置换一种
+       交替、显式氢对隐含氢、烯醇负离子电荷写在碳上还是氧上、酰胺/
+       羧酸根的共振式。指纹把每个原子的电荷写进标签，这些写法差异
+       会被判成「对不上给定 S4」，图明明是对的还挂一条不确定提示。
+       所以这里只认化学上定死的东西：重原子元素、每个原子身上的氢
+       数、谁连谁、总电荷，和芳香键定成 Kekulé 之后的总键级；电荷
+       落在哪个原子、双键画在哪一根上都不算差异。总键级这一项不能
+       省：去质子步若只把氢夺走、没把 C–H 电子对送回环内，生成的
+       是环上 C+/C-、少一根双键的式子，连接和氢数和 S4 一模一样，
+       只有总键级少 1——那是真错误，必须继续报警并触发换位点重试。
+       区域异构（酰基连 α 位还是 β 位）连接不同、酮式对烯醇式各原
+       子氢数不同，照样对不上。
+       先用元素/氢数/连接数签名快速筛掉绝大多数候选，再用 WL 颜色
+       缩小对应范围做回溯同构，池里几十个原子的结构也跑得动。 */
+    function relaxedGraphOf(st) {
+      if (!st || !st.atoms.length) return null;
+      var heavy = st.atoms.map(function (a, i) { return i; })
+        .filter(function (i) { return st.atoms[i].el !== "H"; });
+      var keep = heavy.length ? heavy : st.atoms.map(function (a, i) { return i; });
+      var index = {};
+      keep.forEach(function (i, n) { index[i] = n; });
+      var atoms = keep.map(function (i) {
+        var a = st.atoms[i], nbrs = [];
+        stNbrs(st, i).forEach(function (e) {
+          if (index[e.i] != null && nbrs.indexOf(index[e.i]) < 0) nbrs.push(index[e.i]);
+        });
+        var h = implicitH(st, i) + stNbrs(st, i).filter(function (e) {
+          return st.atoms[e.i].el === "H" && index[e.i] == null;
+        }).length;
+        /* 芳香碳的氢按连接数定，不按键级和算：稠环芳香碳三根芳香键
+           键级和 4.5、Kekulé 写法 4，同一个碳不能算出两个氢数 */
+        if (a.ar && a.el === "C" && !a.charge) h = Math.max(0, 3 - nbrs.length);
+        return { el: a.el, h: h, nbrs: nbrs };
+      });
+      var charge = st.atoms.reduce(function (t, a) { return t + (a.charge || 0); }, 0);
+      /* 芳香键先定成 Kekulé 单双键再数总键级：苯环六根 1.5 和三单
+         三双都是 9，吡咯五根 1.5 定完是 7、和 Kekulé 写法一致。
+         显式氢的键不算，免得显式/隐含氢写法差出键级来 */
+      var adj = st.atoms.map(function () { return []; });
+      st.bonds.forEach(function (b, bi) {
+        adj[b.a].push({ to: b.b, order: b.order, bi: bi });
+        adj[b.b].push({ to: b.a, order: b.order, bi: bi });
+      });
+      var orders = kekuleOrders(st, adj).orders;
+      var bondTotal = 0;
+      st.bonds.forEach(function (b, bi) {
+        if (index[b.a] != null && index[b.b] != null) bondTotal += orders[bi];
+      });
+      function hash(s) {
+        var x = 5381;
+        for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) >>> 0;
+        return x.toString(36);
+      }
+      var colors = atoms.map(function (a) {
+        return a.el + "|" + a.h + "|" + a.nbrs.length;
+      });
+      for (var round = 0; round < 6; round++) {
+        colors = atoms.map(function (a, i) {
+          return hash(colors[i] + ">" + a.nbrs.map(function (n) {
+            return colors[n];
+          }).sort().join(","));
+        });
+      }
+      atoms.forEach(function (a, i) { a.color = colors[i]; });
+      return { atoms: atoms, charge: charge, bondTotal: bondTotal,
+        signature: charge + ";" + bondTotal + ";" + atoms.map(function (a) {
+          return a.el + "|" + a.h + "|" + a.nbrs.length;
+        }).sort().join(".") };
+    }
+    function relaxedGraphsMatch(a, b) {
+      if (!a || !b || a.signature !== b.signature ||
+          a.atoms.length !== b.atoms.length) return false;
+      var candidates = a.atoms.map(function (x) {
+        return b.atoms.map(function (y, i) { return i; }).filter(function (i) {
+          var y = b.atoms[i];
+          return y.el === x.el && y.h === x.h &&
+            y.nbrs.length === x.nbrs.length && y.color === x.color;
+        });
+      });
+      if (candidates.some(function (c) { return !c.length; })) return false;
+      var mapping = a.atoms.map(function () { return -1; });
+      var used = b.atoms.map(function () { return false; });
+      function search(done) {
+        if (done === a.atoms.length) return true;
+        /* 先定和已对应原子相连最多的那个，错的对应最快暴露 */
+        var pick = -1, pickScore = -Infinity;
+        a.atoms.forEach(function (x, i) {
+          if (mapping[i] >= 0) return;
+          var linked = x.nbrs.filter(function (n) { return mapping[n] >= 0; }).length;
+          var score = linked * 100 - candidates[i].length;
+          if (score > pickScore) { pickScore = score; pick = i; }
+        });
+        return candidates[pick].some(function (j) {
+          if (used[j]) return false;
+          var fits = a.atoms[pick].nbrs.every(function (n) {
+            return mapping[n] < 0 || b.atoms[j].nbrs.indexOf(mapping[n]) >= 0;
+          });
+          if (!fits) return false;
+          mapping[pick] = j; used[j] = true;
+          if (search(done + 1)) return true;
+          mapping[pick] = -1; used[j] = false;
+          return false;
+        });
+      }
+      return search(0);
+    }
+    /* 给定结构清单里每一项存严格指纹和放宽图：严格对上直接算，
+       对不上再走同构，候选打分和最后核对共用这一份口径 */
+    function matchesGivenStructure(list, st) {
+      if (!list || !list.length || !st) return false;
+      var fp = identityFingerprint(st);
+      if (fp && list.some(function (g) { return g.fp === fp; })) return true;
+      var relaxed = relaxedGraphOf(st);
+      return list.some(function (g) { return relaxedGraphsMatch(relaxed, g.relaxed); });
+    }
     /* 程序自备的常用试剂（确切 SMILES 写死在这里，AI 只能按编号点名，
     不能自己写试剂结构）。图上画了的试剂用 DECIMER 的那串，不用这里的。 */
     var LOCKED_REAGENTS = [
@@ -8055,7 +8172,7 @@
                       var back = simulateLockedArrows(sim.right,
                         [bondArrowToBond(siteId, h, siteId, otherId)]);
                       return !back.issues.length && back.right.some(function (f) {
-                        return env.givenFps[identityFingerprint(graphToStruct(f))];
+                        return matchesGivenStructure(env.givenStructures, graphToStruct(f));
                       }) ? 1200 : 0;
                     });
                 });
@@ -8250,7 +8367,7 @@
         });
         score += Object.keys(usedHints).length * 70;
         if (sim.right.some(function (f) {
-          return env.givenFps[identityFingerprint(graphToStruct(f))];
+          return matchesGivenStructure(env.givenStructures, graphToStruct(f));
         })) score += 650;
         if (c.lookahead) score += c.lookahead(sim) || 0;
         ranked.push({ arrows: c.arrows, sim: sim, score: score, flow: c.flow,
@@ -8333,12 +8450,16 @@
         issue("structure_roles 没有定出起始物（substrate）或图上试剂（reagent），" +
           "给定中间体和产物不能当底物", 8);
       }
-      var givenFps = {};
+      /* 给定中间体和产物各存严格指纹加放宽图，位点反推和最后核对
+         都按同构口径比（芳香/Kekulé、共振式、电荷位置不算差异） */
+      var givenStructures = [];
       ctx.structures.forEach(function (x) {
-        if (roles[x.id] === "product" || roles[x.id] === "given_intermediate") {
-          var fp = smilesIdentity(x.smiles);
-          if (fp) givenFps[fp] = x.id;
-        }
+        if (roles[x.id] !== "product" && roles[x.id] !== "given_intermediate") return;
+        try {
+          var st = parseSMILES(x.smiles);
+          givenStructures.push({ id: x.id, role: roles[x.id],
+            fp: identityFingerprint(st), relaxed: relaxedGraphOf(st) });
+        } catch (e) { /* 清洗后解析不了的结构进不了锁定表，这里不会有 */ }
       });
       /* 概念/计算题明确填 [] 是正常答案，不打回去重答；整个字段
          没给才是格式问题 */
@@ -8383,8 +8504,8 @@
         [inferLockedStepType(text), declared].forEach(function (t) {
           if (t && types.indexOf(t) < 0) types.push(t);
         });
-        var env = { pool: pool, text: text, hints: hints, givenFps: givenFps,
-          allCandidates: true };
+        var env = { pool: pool, text: text, hints: hints,
+          givenStructures: givenStructures, allCandidates: true };
         /* 候选表按步类型优先序拼接（文字认出的类型在前、AI 填的
            step_type 在后），每类最多留十二个不同结果的位点。正常
            执行用第一名；换位点重试时 choices[si] 指到表里别的位置，
@@ -8476,9 +8597,9 @@
     ctx.structures.forEach(function (x) {
     var role = roles[x.id];
     if (role!== "product" && role!== "given_intermediate") return;
-    var want = smilesIdentity(x.smiles);
+    var want = givenStructures.filter(function (g) { return g.id === x.id;});
     var hit = (role === "product"? pool: generated).some(function (g) {
-    return identityFingerprint(graphToStruct(g)) === want;
+    return matchesGivenStructure(want, graphToStruct(g));
     });
     givenChecks.push({ id: x.id, role: role, matched: hit});
     if (!hit && steps.length) {
@@ -8525,6 +8646,7 @@
     stages: stages};
     data._locked = true;
     data._lockedWarnings = issues.slice();
+    data._lockedGiven = givenChecks.slice();
     /* 逆合成核验的对照组：题目起始物（清洗后的 DECIMER 结构和进池
     试剂）为主，机理每步前体为辅（单步逆合成多半只倒推到中间体） */
     var main = products.slice().sort(function (a, b) {
@@ -8539,13 +8661,17 @@
     candidateCounts: candidateCounts, stepTypes: chosenTypes,
     executedSteps: steps.length};
     }
-    /* 最终产物对不上图上给定产物（S4 这类）时，不把问题直接甩回 AI
-       改计划：模板每步都留了候选位点表，这里程序自己换位点重跑整条
-       计划——先逐个单步换（芳香进攻的环上位点最先试，其余定区域
-       选择性的步按重要性排），还对不上再试两步同时换的组合。骨架、
-       步序和参与结构全程不变，变的只是模板选哪个原子；找到对上给定
-       产物的组合就用那一稿，试完仍对不上才带问题让 AI 改角色或步序。
-       次数和时间都有上限，免得候选多的题把页面卡住。 */
+    /* 生成物对不上图上给定结构时，不把问题直接甩回 AI 改计划：模板
+       每步都留了候选位点表，这里程序自己换位点重跑整条计划——先逐
+       个单步换（芳香进攻的环上位点最先试，其余定区域选择性的步按
+       重要性排），还对不上再试两步同时换的组合。骨架、步序和参与
+       结构全程不变，变的只是模板选哪个原子；找到对上给定结构的组
+       合就用那一稿，试完仍对不上才带问题让 AI 改角色或步序。次数
+       和时间都有上限，免得候选多的题把页面卡住。
+       给定中间体和最终产物一样算数：这题 S4 是 Step 2 的产物、后面
+       还有 Ketorolac，AI 把它定成 given_intermediate 且所问范围里
+       没有 product，旧版只看最终产物就一次重试都不跑，候选表里明
+       明有对得上 S4 的位点也直接挂不确定提示。 */
     function executeLockedAnswer(ai, ctx) {
       function cloneAI() { return JSON.parse(JSON.stringify(ai)); }
       function stateOf(r) {
@@ -8558,7 +8684,8 @@
       }
       var first = executeLockedAnswerOnce(cloneAI(), ctx, []);
       var firstState = stateOf(first);
-      if (!firstState.total || firstState.matched === firstState.total ||
+      if (!firstState.givenTotal ||
+          firstState.givenMatched === firstState.givenTotal ||
           !first.executedSteps) return first;
       var best = first, bestState = firstState, perfect = null;
       var runs = 1, tried = { "": 1 }, deadline = Date.now() + 3000;
@@ -8577,9 +8704,7 @@
                 (s.givenMatched === bestState.givenMatched && r.score < best.score)))) {
           best = r; bestState = s;
         }
-        if (s.total && s.matched === s.total && s.givenMatched === s.givenTotal) {
-          perfect = r;
-        }
+        if (s.givenTotal && s.givenMatched === s.givenTotal) perfect = r;
       }
       var priority = { aromatic_attack: 0, electrophilic_addition: 1, sn2: 2,
         carbonyl_addition: 3, e2: 4, rearrangement: 5, diels_alder: 6,
@@ -8602,7 +8727,7 @@
         }
       });
       /* 两步同时选错时单换一步对不上，再试最要紧的几步两两组合 */
-      if (!perfect && bestState.matched < bestState.total) {
+      if (!perfect && bestState.givenMatched < bestState.givenTotal) {
         var main = stepIndexes.slice(0, 4);
         main.forEach(function (a, ai2) {
           main.slice(ai2 + 1).forEach(function (b) {
@@ -8621,7 +8746,7 @@
       }
       var out = perfect || best;
       out.data._lockedSiteRuns = runs;
-      if (stateOf(out).matched < stateOf(out).total) {
+      if (stateOf(out).givenMatched < stateOf(out).givenTotal) {
         /* 重试过还对不上，提示要说实话：不是没试，是候选位点都试了 */
         function retriedText(s) {
           return s.replace("位点已由程序按给定产物反推，仍对不上",
@@ -9888,7 +10013,7 @@
     "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，分子内关环也算）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子）、carbonyl_addition（亲核试剂或烯醇负离子进攻羰基/亚胺/腈）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C）、coordination（孤对配位到路易斯酸）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
     "species 规则：只列这一步键在变的结构 id，通常 1 到 2 个。中间体用它来历的 id 指代：S1 关环生成的并合双环还是写 S1，酰氯 S3 活化成的酰基正离子还是写 S3，ALCL3 活化后变成的 AlCl4- 还是写 ALCL3，H3O 捐出质子后变成的水还是写 H3O。旁观物、反离子、上一步副产物不要列（去质子生成的叔丁醇不进关环步，等着反应的底物不进活化步）。图上没画的试剂只能从程序试剂表按 id 点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O，硝化的亲电体直接用 NO2PLUS、不要另拆混酸生成硝酰正离子那一步，磺化用 SO3），需要第二分子同一试剂写如 H2O_2；试剂表和结构表里都没有的底物不许凭空编。" +
     "拆步规则：arrow_steps 按基元步给 1 到 8 步，有中间体就单独一步，质子转移单独一步，SN2、E2 就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；酯化/酰基取代按质子化、羰基加成、质子转移、四面体塌陷、去质子拆。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
-    "输出前自检：每个结构都定了角色；给定中间体和产物没进任何一步的 species；每步 step_type 在表里、species 是这一步真正参与的来历 id；步序能一步步生成图上给定的中间体和产物（进攻位点程序会按给定产物反推，你只要把步序和类型给对）。确认内容里没有的官能团、条件和数字不要编造；结构仍不确定时 recognition_confidence 填中或低并在 recognition_note 写明，但骨架以锁定结构表为准、不要自己改。" +
+    "输出前自检：每个结构都定了角色；给定中间体和产物没进任何一步的 species；每步 step_type 在表里、species 是这一步真正参与的来历 id；步序能一步步生成图上给定的中间体和产物（进攻位点程序会按给定产物反推，你只要把步序和类型给对）。确认内容里没有的官能团、条件和数字不要编造；转述里结构连接、取代位置或双键位置有两种说法、但锁定结构表已经定死的，不算不确定，不要写进 recognition_note、也不要因此降低 recognition_confidence（以锁定表为准就是答案，R 以甲基代替同样不算）；只有试剂、条件、题号这类锁定表定不了的看不清，才在 recognition_note 写明，骨架不要自己改。" +
     PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     function solvePhotoLocked(host, question, ctx) {
     var maxAttempts = savedCode? 3: 1;
@@ -10151,15 +10276,29 @@
           '</div><p class="plain-text" style="margin:6px 0 0">' +
           esc(questionText) + "</p></div>";
       }
+      /* 程序生成的中间体/产物已经同构对上图上给定结构（S2、S4
+         这类）时，转述里「桥头碳还是邻氮的碳、5 位还是 4 位」这类
+         结构位置的两种说法就被锁定结构定死了，不再当不确定挂出来
+         吓人；试剂、条件、题号看不清的句子照常留着 */
+      var recognitionNote = String(data.recognition_note || "");
+      if (data._locked && Array.isArray(data._lockedGiven) &&
+          data._lockedGiven.length &&
+          data._lockedGiven.every(function (g) { return g.matched; })) {
+        recognitionNote = recognitionNote.split("。").filter(function (s) {
+          return s.trim() &&
+            !/锁定结构|结构表|骨架以|以\s*S\d|S\d\s*为准|R\s*基[^。]*甲基|甲基代替|(?:取代|酰基化|连接|双键)位置|桥头碳/.test(s);
+        }).join("。");
+        if (recognitionNote) recognitionNote += "。";
+      }
       if (data.confirmed_question) {
-        if (data.recognition_note) {
+        if (recognitionNote) {
           html += '<div class="notice" style="margin:10px 0"><b>仍有不确定处。</b>' +
-            esc(data.recognition_note) +
+            esc(recognitionNote) +
             " 回到上面的核对卡把这一处改清，再确认一次。</div>";
         }
-      } else if (uncertain || data.recognition_note) {
+      } else if (uncertain || recognitionNote) {
         html += '<div class="notice" style="margin:10px 0"><b>先核对题目转述。</b>' +
-          esc(data.recognition_note || "AI 对图片的识别不完全确定。") +
+          esc(recognitionNote || "AI 对图片的识别不完全确定。") +
           " 转述和原题对不上时，重新拍清楚一点，或在补充说明里写明题号和条件，再解一次。</div>";
       }
       html += formulaCorrectionHTML(data);
