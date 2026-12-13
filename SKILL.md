@@ -62,3 +62,8 @@ description: Create clear, interactive chemistry visualizations for learning and
 
 - See `references/mechanisms.md` for the core mechanism library and what each entry must show.
 - See `references/compounds.md` for the starter organic compound set and the data fields for each compound.
+
+## Rendering components
+- 2D structures: SmilesDrawer (github.com/reymond-group/smilesDrawer, MIT) renders SMILES to skeletal formulas. Cite DOI 10.1021/acs.jcim.7b00425.
+- Curved arrows: self-implemented following olomol (github.com/jan-salomon/olomol, MIT) arrow-routing ideas: arrows start at lone pairs/bonds, point to forming bond or leaving atom, avoid labels.
+- Mechanism practice: preset questions with arrow-choice steps, instant feedback, common-mistake notes, standard mechanism reveal for handwriting practice.

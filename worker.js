@@ -44,8 +44,8 @@ export default {
     } catch {
       return json({ error: "请求格式不对" }, 400, origin);
     }
-    const { system, user, deviceId, unlockCode } = body || {};
-    if (!user || !deviceId)
+    const { system, user, deviceId, unlockCode, imageDataUrl } = body || {};
+    if ((!user && !imageDataUrl) || !deviceId)
       return json({ error: "缺少问题或设备标识" }, 400, origin);
     if (String(user).length > 8000)
       return json({ error: "内容太长" }, 400, origin);
@@ -98,6 +98,45 @@ export default {
       }
     }
 
+    let userText = user || "";
+    if (imageDataUrl) {
+      if (String(imageDataUrl).length > 4000000)
+        return json({ error: "图片太大，请压缩后重试" }, 400, origin);
+      const vresp = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID)}/ai/v1/chat/completions`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${env.CF_API_TOKEN}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "@cf/meta/llama-3.2-11b-vision-instruct",
+            messages: [
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: "Transcribe this chemistry mechanism question exactly: all structures (describe each functional group and stereochemistry), reagents, conditions, and what is asked. If handwriting is present, note it separately. Be precise, do not solve.",
+                  },
+                  { type: "image_url", image_url: { url: imageDataUrl } },
+                ],
+              },
+            ],
+            max_tokens: 1500,
+          }),
+        }
+      );
+      if (!vresp.ok)
+        return json({ error: "图片识别失败，请拍清楚一点重试" }, 502, origin);
+      const vdata = await vresp.json();
+      const transcription = vdata?.choices?.[0]?.message?.content ?? "";
+      if (!transcription.trim())
+        return json({ error: "没识别出题目，请拍清楚一点重试" }, 502, origin);
+      userText = `学生拍照上传的机理题，识别转述如下：\n${transcription}\n\n请按系统要求生成平面机理答案。${userText}`;
+    }
+
     let lastStatus = 0;
     for (const model of MODELS) {
       const resp = await fetch(
@@ -112,7 +151,7 @@ export default {
             model,
             messages: [
               { role: "system", content: system || "" },
-              { role: "user", content: user },
+              { role: "user", content: userText },
             ],
             max_tokens: 4000,
             temperature: 0.3,
