@@ -588,6 +588,12 @@
       .photo-fields { display: grid; gap: 0 14px; }
       @media (min-width: 700px) { .photo-fields { grid-template-columns: 1fr 1fr; } }
       .photo-fields textarea { min-height: 72px; }
+      #photoDirectBtn { margin-top: 14px; }
+      .photo-correct-hint { color: var(--muted); font-size: 13.5px; margin: 18px 0 0; }
+      .photo-correct-hint b { color: var(--ink); }
+      .photo-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+      .photo-chips .chip { min-height: 44px; padding: 7px 12px; font-size: 13.5px; }
+      .photo-chips .chip[aria-pressed="true"]::before { content: "✓ "; color: var(--accent-text); font-weight: 800; }
       .photo-review-msg { color: var(--bad); font-size: 13.5px; font-weight: 650; margin: 10px 0 0; }
       .photo-review-msg:empty { display: none; }
       #practiceStep { scroll-margin-top: 92px; }
@@ -5095,6 +5101,31 @@
       ["conditions", "photoFieldConditions", "条件", "溶剂、温度、催化剂、后处理，例如 THF；之后 H3O+ 处理"],
       ["requirement", "photoFieldRequirement", "要求", "题目要什么，例如画完整机理弯箭头，标中间体和立体化学"]
     ];
+    /* 拍照的人多半打不出化学式：常用选项点一下填入、再点取消，字段仍可直接改。
+       以「；」分隔的整段为单位增删，不动 AI 已填或用户手写的其他内容。 */
+    var PHOTO_CHIPS = {
+      start: ["吡咯环", "苯环", "酮", "醛", "羧酸", "酯", "烯烃", "卤代烷", "醇", "胺", "酰氯", "含氯侧链"],
+      reagents: ["叔丁醇钾 (CH3)3COK", "NaOH", "KOH", "浓硫酸", "稀硫酸", "HCl", "HBr", "AlCl3", "苯甲酰氯",
+        "格氏试剂 RMgBr", "LiAlH4", "NaBH4", "KMnO4", "Br2/CCl4", "H2/Pt", "乙醇", "乙酸"],
+      conditions: ["加热回流", "室温", "THF", "乙醇溶剂", "水溶液", "酸催化", "碱性", "光照", "之后 H3O+ 处理"]
+    };
+    function photoFieldSegments(value) {
+      return String(value || "").split(/[；;\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+    function syncPhotoChips(card, fieldId) {
+      var segments = photoFieldSegments($("#" + fieldId, card).value);
+      $$('.photo-chip[data-field="' + fieldId + '"]', card).forEach(function (chip) {
+        chip.setAttribute("aria-pressed", segments.indexOf(chip.dataset.value) >= 0 ? "true" : "false");
+      });
+    }
+    function togglePhotoChip(card, chip) {
+      var input = $("#" + chip.dataset.field, card);
+      var segments = photoFieldSegments(input.value);
+      var i = segments.indexOf(chip.dataset.value);
+      if (i >= 0) segments.splice(i, 1); else segments.push(chip.dataset.value);
+      input.value = segments.join("；");
+      syncPhotoChips(card, chip.dataset.field);
+    }
     function renderPhotoReview(rec) {
       var host = $("#photoReview");
       host.innerHTML = "";
@@ -5117,24 +5148,46 @@
       }
       html += '<label class="field" for="photoTranscript">AI 转述全文（可直接改）</label>' +
       '<textarea id="photoTranscript">' + esc(rec.transcript) + "</textarea>" +
+      '<button class="btn primary big" type="button" id="photoDirectBtn">识别基本正确，直接解题</button>' +
+      '<p class="photo-correct-hint"><b>有错再补（可选）</b>　点常用选项自动填入，再点一次取消，不用手打化学式；框里也能直接改。下面的字段都不是必填。</p>' +
       '<div class="photo-fields">' +
       PHOTO_FIELDS.map(function (f) {
+          var chips = PHOTO_CHIPS[f[0]] || [];
           return "<div><label class=\"field\" for=\"" + f[1] + "\">" + f[2] + "</label>" +
           '<textarea id="' + f[1] + '" placeholder="' + esc(f[3]) + '">' +
-          esc(rec.fields[f[0]] || "") + "</textarea></div>";
+          esc(rec.fields[f[0]] || "") + "</textarea>" +
+          (chips.length ?
+            '<div class="photo-chips" role="group" aria-label="' + f[2] + '常用选项">' +
+            chips.map(function (value) {
+              return '<button class="chip photo-chip" type="button" data-field="' + f[1] +
+              '" data-value="' + esc(value) + '" aria-pressed="false">' + esc(value) + "</button>";
+            }).join("") + "</div>" : "") +
+          "</div>";
         }).join("") + "</div>";
       var note = $("#photoNote").value.trim();
       if (note) html += '<p class="muted small" style="margin-top:10px">你的补充说明：' + esc(note) + "（解题时一并发送，可在上面改）</p>";
       html += '<p class="photo-review-msg" role="status"></p><div style="height:12px"></div>' +
       '<button class="btn primary big" type="button" id="photoConfirmBtn">确认题目，开始解题</button>';
       card.innerHTML = html;
-      $("#photoConfirmBtn", card).addEventListener("click", function () { solveConfirmedPhoto(card);});
+      $$(".photo-chip", card).forEach(function (chip) {
+        chip.addEventListener("click", function () { togglePhotoChip(card, chip); });
+      });
+      PHOTO_FIELDS.forEach(function (f) {
+        if (!PHOTO_CHIPS[f[0]]) return;
+        syncPhotoChips(card, f[1]);
+        $("#" + f[1], card).addEventListener("input", function () { syncPhotoChips(card, f[1]); });
+      });
+      $("#photoDirectBtn", card).addEventListener("click", function (e) { solveConfirmedPhoto(card, e.currentTarget);});
+      $("#photoConfirmBtn", card).addEventListener("click", function (e) { solveConfirmedPhoto(card, e.currentTarget);});
       card.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "start"});
     }
 
     /* 第二步：用户确认后才发纯文本请求解题，确认内容就是题目的全部依据 */
-    function solveConfirmedPhoto(card) {
-      var host = $("#photoResult"), btn = $("#photoConfirmBtn", card);
+    function solveConfirmedPhoto(card, trigger) {
+      var host = $("#photoResult");
+      var buttons = [$("#photoDirectBtn", card), $("#photoConfirmBtn", card)].filter(Boolean);
+      var btn = trigger || buttons[buttons.length - 1];
+      var buttonLabels = buttons.map(function (b) { return b.textContent; });
       var transcript = $("#photoTranscript", card).value.trim();
       var values = PHOTO_FIELDS.map(function (f) {
           return { label: f[2], value: $("#" + f[1], card).value.trim()};
@@ -5143,6 +5196,7 @@
       var msg = $(".photo-review-msg", card);
       if (!transcript &&!values.some(function (v) { return v.value;})) {
         msg.textContent = "转述和四个字段都是空的。先按原题补上起始物、试剂、条件和要求，再确认。";
+        msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
         return;
       }
       msg.textContent = "";
@@ -5158,7 +5212,7 @@
       var summary = values.filter(function (v) { return v.value;})
       .map(function (v) { return v.label + "：" + v.value;}).join("\n") || transcript;
       if (note) summary += "\n补充说明：" + note;
-      btn.disabled = true;
+      buttons.forEach(function (b) { b.disabled = true; });
       btn.textContent = "AI 解题中，通常十几秒…";
       host.innerHTML = '<div class="card" role="status"><p class="loading-text">正在按你确认的题目生成分步弯箭头，并准备做原子守恒、电荷守恒和价态校验…</p>' +
       '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>';
@@ -5175,8 +5229,7 @@
           renderError(host, err.message || "请求失败，稍后再试");
           handleAccessError(err);
         }).then(function () {
-          btn.disabled = false;
-          btn.textContent = "确认题目，开始解题";
+          buttons.forEach(function (b, i) { b.disabled = false; b.textContent = buttonLabels[i]; });
         });
     }
 
