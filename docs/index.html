@@ -4515,9 +4515,12 @@
       });
       return rings;
     }
-    /* 平面排版：环先摆成正多边形（稠环共用边），侧链逐原子按理想键角
-       向外扩展（链自然成锯齿），最后轻松弛修键长键角和重叠。确定性，
-       同一个 SMILES 每次画得一样。 */
+    /* 平面排版按 RDKit 二维坐标的规则：键定长，环先摆成正多边形
+       （稠环共用边），侧链逐原子按理想键角向外扩展（链成锯齿），
+       最后轻松弛修键长键角和重叠；坐标点就是原子本身的位置，
+       标签的元素符号钉在这个点上（见 orientedAtomLabel 和
+       labelSVGText），氢和电荷从符号往外排。确定性，同一个
+       SMILES 每次画得一样。 */
     function layoutDepiction(st) {
       var BL = 52;
       /* 显式氢的键适度加长：水合氢画成 OH2 加一个 H，两端都是文字
@@ -4785,7 +4788,47 @@
       }
       return tag + a.el + star + (h ? "H" + (h > 1 ? h : "") : "");
     }
-    function labelSVGText(x, y, text, charge) {
+    /* 标签的真实范围，以原子坐标为原点：元素符号的中心就是原子
+       坐标（RDKit 的画法），氢、同位素、星号和电荷从符号往两边
+       伸。画标签、裁键、算边框、弯箭头避让共用这一份，永远对得上；
+       旧版把整串标签居中在原子上，H2O 的 O 其实在坐标右边十几个
+       单位，孤对电子和箭头落点就全偏到 H 或电荷上。 */
+    function atomLabelMetrics(text, el, charge) {
+      if (!text) return null;
+      var chars = String(text).split("");
+      var width = chars.reduce(function (sum, ch) {
+        return sum + arrowLabelCharWidth(ch);
+      }, charge ? (Math.abs(charge) > 1 ? 16 : 9.5) : 0);
+      var at = el ? String(text).indexOf(el) : -1;
+      var elW = el ? String(el).split("").reduce(function (sum, ch) {
+        return sum + arrowLabelCharWidth(ch);
+      }, 0) : 13;
+      var before = at > 0 ? chars.slice(0, at).reduce(function (sum, ch) {
+        return sum + arrowLabelCharWidth(ch);
+      }, 0) : 0;
+      var left = at < 0 ? width / 2 : before + elW / 2;
+      return { width: width, elW: elW, left: left, right: width - left };
+    }
+    /* 氢写在哪边也照 RDKit：键主要朝右，氢就翻到左边（HO–、H2N–、
+       水合氢的 H2O+–H），键朝左或竖着就写 –OH、–NH2，环上两边都有
+       键的不翻。这样贴着键的永远是元素符号本身，氢不挡键，弯箭头
+       指 O、N 时也不会先撞上氢。单独的水还是 H2O，O 在原子坐标上。 */
+    function orientedAtomLabel(st, i, P, adj) {
+      var text = atomLabelText(st, i), a = st.atoms[i], h = implicitH(st, i);
+      if (!text || !h || a.el === "H" || a.el === "C" || st.atoms.length === 1 ||
+          !adj[i].length) return text;
+      var avgX = adj[i].reduce(function (sum, e) {
+        var dx = P[e.to].x - P[i].x, dy = P[e.to].y - P[i].y;
+        return sum + dx / (Math.hypot(dx, dy) || 1);
+      }, 0) / adj[i].length;
+      if (avgX <= 0.3) return text;
+      return "H" + (h > 1 ? h : "") + isotopePrefix(a) + a.el + (a.mark ? "*" : "");
+    }
+    function labelSVGText(x, y, text, charge, el) {
+      /* x 是原子坐标：整串字平移多少，由元素符号在串里的位置定，
+         符号中心正好落在坐标上 */
+      var m = atomLabelMetrics(text, el, charge);
+      if (m) x += (m.right - m.left) / 2;
       var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="#141414" font-size="19" ' +
         'font-weight="650" text-anchor="middle" dominant-baseline="central" ' +
         'style="paint-order:stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">';
@@ -5070,7 +5113,7 @@
       sp.P = laid.P; sp.rings = laid.rings; sp.adj = laid.adj;
       var kek = kekuleOrders(sp.st, sp.adj);
       sp.orders = kek.orders; sp.circles = kek.circles;
-      sp.labels = sp.st.atoms.map(function (_, i) { return atomLabelText(sp.st, i); });
+      sp.labels = sp.st.atoms.map(function (_, i) { return orientedAtomLabel(sp.st, i, sp.P, sp.adj); });
       sp.dashed = {};
       (Array.isArray(raw.dashed_bonds) ? raw.dashed_bonds : []).forEach(function (pair) {
         if (!Array.isArray(pair) || pair.length < 2) return;
@@ -5083,23 +5126,32 @@
         });
       });
       sp.stereo = stereoBondsOf(sp);
-      var xs = sp.P.map(function (p) { return p.x; }), ys = sp.P.map(function (p) { return p.y; });
-      sp.minX = Math.min.apply(null, xs); sp.minY = Math.min.apply(null, ys);
-      sp.w = Math.max(66, Math.max.apply(null, xs) - sp.minX + 56);
-      sp.h = Math.max(66, Math.max.apply(null, ys) - sp.minY + 56);
+      /* 边框按标签的真实范围算：元素符号在原子坐标上以后，H2O 的
+         氢伸到坐标左边、OH2+ 的氢和电荷伸到右边，按原子点算边框
+         会把字裁掉 */
+      sp.minX = Infinity; sp.minY = Infinity; sp.maxX = -Infinity; sp.maxY = -Infinity;
+      sp.P.forEach(function (pt, i) {
+        var m = atomLabelMetrics(sp.labels[i], sp.st.atoms[i].el, sp.st.atoms[i].charge);
+        sp.minX = Math.min(sp.minX, pt.x - Math.max(28, m ? m.left + 7 : 0));
+        sp.maxX = Math.max(sp.maxX, pt.x + Math.max(28, m ? m.right + 7 : 0));
+        sp.minY = Math.min(sp.minY, pt.y - 28);
+        sp.maxY = Math.max(sp.maxY, pt.y + 28);
+      });
+      sp.w = Math.max(66, sp.maxX - sp.minX);
+      sp.h = Math.max(66, sp.maxY - sp.minY);
       return sp;
     }
     /* 标签是横着的矩形，裁剪要看键的方向：竖键只让出字高、横键
        让出字宽。旧版一律按字数裁 11/16/20，水合氢 OH2–H 两端裁
        掉 31、键只剩 3，图上就像少了一根键。 */
-    function labelBondTrim(text, charge, vx, vy) {
-      if (!text) return 0;
-      var w = String(text).split("").reduce(function (sum, ch) {
-        return sum + (/[⁰¹²³⁴⁵⁶⁷⁸⁹*]/.test(ch) ? 7 : /\d/.test(ch) ? 8 : 13);
-      }, charge ? 9 : 0);
-      var halfW = w / 2 + 3, halfH = 11.5;
-      var tx = Math.abs(vx) > 0.01 ? halfW / Math.abs(vx) : Infinity;
-      var ty = Math.abs(vy) > 0.01 ? halfH / Math.abs(vy) : Infinity;
+    function labelBondTrim(text, charge, vx, vy, el) {
+      var m = atomLabelMetrics(text, el, charge);
+      if (!m) return 0;
+      /* 标签矩形不对称：元素符号在原子坐标上，氢和电荷只伸向一侧，
+         键朝哪边走就只让出哪边的字（HO– 的键贴着 O，不必让出氢） */
+      var tx = vx > 0.01 ? (m.right + 3) / vx
+        : vx < -0.01 ? (-m.left - 3) / vx : Infinity;
+      var ty = Math.abs(vy) > 0.01 ? 11.5 / Math.abs(vy) : Infinity;
       return Math.min(tx, ty);
     }
     /* 一根键真正画出来的那段（两端让出标签之后剩下的黑线）。
@@ -5107,8 +5159,8 @@
     function visibleBondSegment(p, q) {
       var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
       vx /= len; vy /= len;
-      var t1 = labelBondTrim(p.label, p.charge, vx, vy);
-      var t2 = labelBondTrim(q.label, q.charge, vx, vy);
+      var t1 = labelBondTrim(p.label, p.charge, vx, vy, p.el);
+      var t2 = labelBondTrim(q.label, q.charge, -vx, -vy, q.el);
       /* 再兜一层：每根键至少露出 23，标签宁可贴近一点也不能把
          键吃没（OH2–H 这种两端都是字、还压着箭头的最容易消失） */
       if (t1 + t2 > len - 23 && t1 + t2 > 0) {
@@ -5137,8 +5189,8 @@
           '<text x="' + mechNum(ox + sp.w / 2) + '" y="' + mechNum(oy + sp.h / 2) +
           '" fill="#b91c1c" font-size="13.5" font-weight="700" text-anchor="middle" dominant-baseline="central">结构画不出</text>';
       }
-      var dx = ox + (sp.w - (Math.max.apply(null, sp.P.map(function (p) { return p.x; })) - sp.minX)) / 2 - sp.minX;
-      var dy = oy + (sp.h - (Math.max.apply(null, sp.P.map(function (p) { return p.y; })) - sp.minY)) / 2 - sp.minY;
+      var dx = ox + (sp.w - (sp.maxX - sp.minX)) / 2 - sp.minX;
+      var dy = oy + (sp.h - (sp.maxY - sp.minY)) / 2 - sp.minY;
       sp.global = sp.P.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
       function line(x1, y1, x2, y2, w, dash) {
         return '<line x1="' + mechNum(x1) + '" y1="' + mechNum(y1) + '" x2="' + mechNum(x2) +
@@ -5163,8 +5215,8 @@
         var vx = q.x - p.x, vy = q.y - p.y, len = Math.hypot(vx, vy) || 1;
         vx /= len; vy /= len;
         var seg = visibleBondSegment(
-          { x: p.x, y: p.y, label: sp.labels[b.a], charge: sp.st.atoms[b.a].charge },
-          { x: q.x, y: q.y, label: sp.labels[b.b], charge: sp.st.atoms[b.b].charge });
+          { x: p.x, y: p.y, label: sp.labels[b.a], charge: sp.st.atoms[b.a].charge, el: sp.st.atoms[b.a].el },
+          { x: q.x, y: q.y, label: sp.labels[b.b], charge: sp.st.atoms[b.b].charge, el: sp.st.atoms[b.b].el });
         var x1 = seg.x1, y1 = seg.y1, x2 = seg.x2, y2 = seg.y2;
         var px = -vy, py = vx, order = sp.orders[bi], dash = !!sp.dashed[bi];
         var stereo = !dash && order <= 1 && sp.stereo && sp.stereo[bi];
@@ -5207,7 +5259,7 @@
       });
       sp.st.atoms.forEach(function (a, i) {
         var p = sp.global[i];
-        if (sp.labels[i]) out += labelSVGText(p.x, p.y, sp.labels[i], a.charge);
+        if (sp.labels[i]) out += labelSVGText(p.x, p.y, sp.labels[i], a.charge, a.el);
         else if (a.charge) {
           out += '<text x="' + mechNum(p.x + 12) + '" y="' + mechNum(p.y - 11) +
             '" fill="#d81e1e" font-size="19" font-weight="850" text-anchor="middle" dominant-baseline="central" ' +
@@ -5278,6 +5330,9 @@
         return r.reduce(function (t, s) { return t + s.boxW; }, 0) + Math.max(0, r.length - 1) * 28;
       }).concat(70)) + pad * 2;
       var body = "", y = pad, maps = {}, atomPts = [], arrowAtoms = [], arrowBonds = [], arrowRings = [];
+      /* 加号和结构名也登记成障碍：弯箭头选弯曲方向时绕开它们，
+         不然箭头压在「+」或名字上，一样看不清谁指谁 */
+      var arrowObstacles = [];
       rows.forEach(function (row) {
         var structH = Math.max.apply(null, row.map(function (s) { return s.h; }).concat(0));
         var capH = Math.max.apply(null, row.map(function (s) { return s.capH; }).concat(0));
@@ -5288,6 +5343,7 @@
           if (i) {
             body += '<text x="' + mechNum(x - 14) + '" y="' + mechNum(y + structH / 2) +
               '" fill="#141414" font-size="22" font-weight="600" text-anchor="middle" dominant-baseline="central">+</text>';
+            arrowObstacles.push({ x: x - 14, y: y + structH / 2, hw: 9, hh: 11 });
           }
           body += speciesSVG(sp, x + (sp.boxW - sp.w) / 2, y + (structH - sp.h) / 2);
           if (sp.st) {
@@ -5332,6 +5388,8 @@
             body += '<text x="' + mechNum(x + sp.boxW / 2) + '" y="' +
               mechNum(y + structH + 12 + li * 17) +
               '" fill="#444444" font-size="13" font-weight="650" text-anchor="middle">' + esc(l) + "</text>";
+            arrowObstacles.push({ x: x + sp.boxW / 2, y: y + structH + 7 + li * 17,
+              hw: Math.max(10, String(l).length * 6.5), hh: 8 });
           });
           x += sp.boxW + 28;
         });
@@ -5342,7 +5400,8 @@
       /* 同一步的箭头共用一个上下文：前一支碰过的原子、断过的键会
          影响后一支的自动匹配（进攻的碳就是随后断键的那根键的一端） */
       var arrowCtx = { maps: maps, atomPts: atomPts, atoms: arrowAtoms, bonds: arrowBonds,
-        rings: arrowRings, stepText: arrowStepText,
+        rings: arrowRings, stepText: arrowStepText, obstacles: arrowObstacles,
+        curves: [], geometry: [], bounds: null,
         involved: {}, usedBonds: {}, usedSources: {}, exact: !!opts.exactArrows,
         proton: protonIntent, protonTarget: null, protonArrowUsed: false, protonBondUsed: false };
       /* 芳香亲电进攻、去质子恢复芳香性这类基元步的箭头由程序按
@@ -5399,10 +5458,20 @@
           '<text x="' + (bx + bw + 2) + '" y="' + (by + 2) +
           '" fill="#141414" font-size="17" font-weight="800">‡</text>';
       }
+      /* 短箭头放大后弓可能伸出结构原来的边框：viewBox 跟着箭头
+         扩，宁可图大一点也不能把箭头裁掉一截 */
+      var minX = 0, minY = 0, maxX = width, maxY = height;
+      if (arrowCtx.bounds) {
+        minX = Math.min(0, arrowCtx.bounds.x1); minY = Math.min(0, arrowCtx.bounds.y1);
+        maxX = Math.max(width, arrowCtx.bounds.x2); maxY = Math.max(height, arrowCtx.bounds.y2);
+      }
       return {
-        width: width, height: height, errors: errors, notes: notes,
-        svg: '<svg viewBox="0 0 ' + mechNum(width) + " " + mechNum(height) + '" role="img" aria-label="' +
-          esc(opts.aria || "平面结构式") + '" style="width:min(100%,' + Math.round(width) + 'px)">' +
+        width: maxX - minX, height: maxY - minY, errors: errors, notes: notes,
+        /* 每支箭头的起点、落点和弓高，留着做几何校验（页面不显示） */
+        arrowGeometry: arrowCtx.geometry,
+        svg: '<svg viewBox="' + mechNum(minX) + " " + mechNum(minY) + " " +
+          mechNum(maxX - minX) + " " + mechNum(maxY - minY) + '" role="img" aria-label="' +
+          esc(opts.aria || "平面结构式") + '" style="width:min(100%,' + Math.round(maxX - minX) + 'px)">' +
           frame + body + arrowOut + "</svg>"
       };
     }
@@ -6524,82 +6593,264 @@
         atoms: [lp, fromAtom, toAtom].filter(Boolean)
           .concat(fromBond ? fromBond.atoms : [], toBond ? toBond.atoms : []) };
     }
-    /* 红色弯箭头：起点是孤对电子（画红点）、键中点或自由基单电子，
-       终点是原子或正在形成的键；弯曲方向选不压住其他原子的一侧。
+    /* 标签里一个字大概多宽（19px 字体）：弯箭头要认出元素字母
+       本身在哪，不能按整串标签的中心算——H2O 的 O 在最右边、
+       OH2+ 的 O 在最左边，按中心算孤对电子就会跑到 H 上、
+       断键箭头就会指到电荷或空处。 */
+    function arrowLabelCharWidth(ch) {
+      if (/\d/.test(ch)) return 7.5;
+      if (/[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(ch)) return 6.5;
+      if (ch === "*") return 7;
+      if (/[Il i]/.test(ch)) return 5.5;
+      if (/[rtf]/.test(ch)) return 7;
+      if (/[OQ]/.test(ch)) return 14.5;
+      if (/[HN]/.test(ch)) return 13.5;
+      if (/[MW]/.test(ch)) return 16;
+      if (/[a-z]/.test(ch)) return 10;
+      return 12.5;
+    }
+    /* 原子在图上真正的位置就是它的坐标：标签按 RDKit 规则排，
+       元素符号中心钉在坐标上（见 atomLabelMetrics），没标签的碳
+       是顶点。所有弯箭头的起点和落点都对这个点，H2O、H2O+–H、
+       OH-、HO-、HBr、H2N- 一律同理，不逐个打补丁。 */
+    function arrowAtomGlyph(atom) {
+      var m = atomLabelMetrics(atom.label, atom.el, atom.charge);
+      return { x: atom.x, y: atom.y, w: m ? m.elW : 8, labelW: m ? m.width : 8 };
+    }
+    function arrowLabelBox(atom) {
+      var m = atomLabelMetrics(atom.label, atom.el, atom.charge);
+      if (!m) return { x: atom.x, y: atom.y, hw: 4, hh: 4 };
+      return { x: atom.x + (m.right - m.left) / 2, y: atom.y, hw: m.width / 2, hh: 9.5 };
+    }
+    /* 红色弯箭头，照课本手画的样子，起点和终点由化学定死、只选
+       弯法：
+       · 断键/π 键箭头从看得见的那段键的正中间起笔（bondArrowMid），
+         不从键端、不从原子出发；
+       · 孤对电子是元素字母旁边的两个红点，在字母周围找不压标签、
+         不压键的空位（水向左进攻时红点在 O 上方，不会跑到 H 上）；
+       · 落点是目标元素字母本身（箭头尖停在字母边上、方向正对字母
+         中心，OH2+ 指的是 O 不是「+」）、碳顶点，或正在形成的键的
+         正中间；
+       · 弓高有下限：键中间到离去原子只有二十来个单位，旧版按弦长
+         算弯曲，短箭头全被压成贴着键的小钩子。现在不管弦多短，
+         弓至少拱起 23（键长 52 的小半，单电子半箭头 17），箭头头固定大小、不随弦长
+         缩小，所以 C=OH+ 的 π 箭头、O–H 和 C–OH2+ 的断键箭头、
+         孤对成 C=O 的箭头都和长箭头一样清楚；
+       · 弯曲方向、弓高和峰的位置一起试，挑不压原子标签、键、加号、
+         结构名和同一步已画箭头、又偏向分子外侧的那种，塌陷步两支
+         短箭头、均裂两支半箭头因此自动分开，不叠在一起。
        双电子全箭头，单电子半箭头。编号先经 resolveCurvedArrow 容错。 */
     function curvedArrowSVG(a, ctx) {
       var r = resolveCurvedArrow(a, ctx);
       if (!r) return null;
       var lp = r.lp, fromAtom = r.fromAtom, toAtom = r.toAtom;
-      var start0 = lp || r.fromBond || fromAtom, end0 = toAtom || r.toBond || r.toPoint;
-      var vx = end0.x - start0.x, vy = end0.y - start0.y, len = Math.hypot(vx, vy);
-      if (len < 12) return null;
-      vx /= len; vy /= len;
-      var start = { x: start0.x, y: start0.y }, end = { x: end0.x, y: end0.y };
-      if (lp || fromAtom) {
-        var off = Math.min(lp ? 21 : 15, len * 0.32);
-        start = { x: start0.x + vx * off, y: start0.y + vy * off };
+      var sourceAtom = lp || fromAtom;
+      var startAnchor = r.fromBond ? { x: r.fromBond.x, y: r.fromBond.y }
+        : arrowAtomGlyph(sourceAtom);
+      var targetGlyph = toAtom ? arrowAtomGlyph(toAtom) : null;
+      var target0 = targetGlyph || r.toBond || r.toPoint;
+      if (!target0) return null;
+      var T = { x: target0.x, y: target0.y };
+      var D0 = Math.hypot(T.x - startAnchor.x, T.y - startAnchor.y);
+      if (D0 < 6) return null;
+      function norm(x, y) {
+        var l = Math.hypot(x, y) || 1;
+        return { x: x / l, y: y / l };
       }
-      if (toAtom) {
-        /* 键中点到离去原子的箭头很短，退让不能把箭头吃光 */
-        var back = Math.min(toAtom.labeled ? 18 : 10, len * 0.36);
-        end = { x: end0.x - vx * back, y: end0.y - vy * back };
+      function boxDist(p, b) {
+        return Math.hypot(Math.max(Math.abs(p.x - b.x) - b.hw, 0),
+          Math.max(Math.abs(p.y - b.y) - b.hh, 0));
       }
-      var dx = end.x - start.x, dy = end.y - start.y, d = Math.hypot(dx, dy) || 1;
-      var px = -dy / d, py = dx / d;
-      var involved = [start0, end0].concat(start0.atoms || [], end0.atoms || []);
-      var base = Math.max(24, Math.min(82, d * 0.30 + 12));
-      var best = null;
-      [base, -base, base * 1.55, -base * 1.55, base * 0.62, -base * 0.62].forEach(function (bend, ci) {
-        var cx = (start.x + end.x) / 2 + px * bend;
-        var cy = (start.y + end.y) / 2 + py * bend;
-        var score = ci * 3 + (cy - (start.y + end.y) / 2) * 0.05;
-        for (var k = 1; k < 10; k++) {
-          var t = k / 10, u = 1 - t;
-          var x = u * u * start.x + 2 * u * t * cx + t * t * end.x;
-          var y = u * u * start.y + 2 * u * t * cy + t * t * end.y;
-          ctx.atomPts.forEach(function (p) {
-            if (involved.some(function (v) { return Math.hypot(v.x - p.x, v.y - p.y) < 2; })) return;
-            var dist = Math.hypot(p.x - x, p.y - y);
-            if (dist < 30) score += Math.pow((30 - dist) / 6, 2);
-          });
-        }
-        if (!best || score < best.score) best = { cx: cx, cy: cy, score: score };
+      function segDist(p, s) {
+        var vx = s.x2 - s.x1, vy = s.y2 - s.y1, l2 = vx * vx + vy * vy || 1;
+        var t = Math.max(0, Math.min(1, ((p.x - s.x1) * vx + (p.y - s.y1) * vy) / l2));
+        return Math.hypot(p.x - (s.x1 + vx * t), p.y - (s.y1 + vy * t));
+      }
+      var u0 = norm(T.x - startAnchor.x, T.y - startAnchor.y);
+      var boxes = ctx.atoms.map(arrowLabelBox);
+      var bondSegs = ctx.bonds.map(function (b) {
+        return { bond: b, seg: visibleBondSegment(b.a, b.b) };
       });
-      var tx = end.x - best.cx, ty = end.y - best.cy, tl = Math.hypot(tx, ty) || 1;
-      tx /= tl; ty /= tl;
-      var half = r.half;
-      var out = "";
-      if (lp) {
-        [-5.5, 5.5].forEach(function (o) {
-          out += '<circle cx="' + mechNum(start.x - vy * o) + '" cy="' + mechNum(start.y + vx * o) +
-            '" r="2.8" fill="#d81e1e"/>';
+      var obstacles = ctx.obstacles || [];
+      /* 同一个分子内的箭头偏向拱到分子外侧，环里和链中间才不挤 */
+      var sourceSpecies = sourceAtom ? sourceAtom.species
+        : (r.fromBond.atoms[0] || {}).species;
+      var targetSpecies = toAtom ? toAtom.species
+        : (r.toBond && r.toBond.atoms[0] ? r.toBond.atoms[0].species : sourceSpecies);
+      var centroid = null;
+      if (sourceSpecies != null && sourceSpecies === targetSpecies) {
+        var own = ctx.atoms.filter(function (x) { return x.species === sourceSpecies; });
+        if (own.length > 2) {
+          centroid = { x: own.reduce(function (s, x) { return s + x.x; }, 0) / own.length,
+            y: own.reduce(function (s, x) { return s + x.y; }, 0) / own.length };
+        }
+      }
+      /* 孤对/单电子红点的位置：贴着元素字母，方向先顺着箭头要去
+         的一侧，压到标签、键或其他原子就沿着字母周围转到空位。
+         进攻自己那根键（孤对成 C=O）或目标很近时红点在键的侧面，
+         不然红点压在键上、箭头只剩一个小钩。 */
+      function startFor(side) {
+        if (r.fromBond) return { x: startAnchor.x, y: startAnchor.y };
+        var n = { x: -u0.y * side, y: u0.x * side };
+        var ownBond = r.toBond && r.toBond.atoms.indexOf(sourceAtom) >= 0;
+        var desired = (ownBond || D0 < 72)
+          ? norm(n.x + u0.x * 0.2, n.y + u0.y * 0.2)
+          : norm(u0.x * 0.72 + n.x * 0.78, u0.y * 0.72 + n.y * 0.78);
+        var radius = lp && sourceAtom.label ? 19 : 16;
+        var base = Math.atan2(desired.y, desired.x), best = null;
+        for (var deg = -180; deg < 180; deg += 15) {
+          var t = base + deg * Math.PI / 180;
+          var p = { x: startAnchor.x + Math.cos(t) * radius,
+            y: startAnchor.y + Math.sin(t) * radius };
+          var score = Math.abs(deg) * 1.15;
+          ctx.atoms.forEach(function (atom, i) {
+            var d = boxDist(p, boxes[i]);
+            if (atom === sourceAtom) score += d <= 0 ? 320 : (d < 5 ? (5 - d) * 22 : 0);
+            else score += d <= 0 ? 240 : (d < 9 ? Math.pow(9 - d, 2) * 3 : 0);
+          });
+          bondSegs.forEach(function (x) {
+            var d = segDist(p, x.seg);
+            if (d < 10) score += Math.pow(10 - d, 2) * 2.6;
+          });
+          obstacles.forEach(function (b) {
+            var d = boxDist(p, b);
+            score += d <= 0 ? 180 : (d < 7 ? Math.pow(7 - d, 2) * 3 : 0);
+          });
+          if (!best || score < best.score) best = { p: p, score: score };
+        }
+        return best.p;
+      }
+      var best = null;
+      [1, -1].forEach(function (side) {
+        var S = startFor(side);
+        var D = Math.hypot(T.x - S.x, T.y - S.y) || 1;
+        var u = norm(T.x - S.x, T.y - S.y);
+        var n = { x: -u.y * side, y: u.x * side };
+        /* 弓高下限是这条修复的核心：短弦照样拱起 23（单电子半
+           箭头课本上画得小些，17，不然均裂两支扭成麻花），长弦才
+           随距离慢慢加高，和旧版长箭头的样子接得上 */
+        var apexBase = r.half ? Math.max(17, Math.min(36, D * 0.15 + 6))
+          : Math.max(23, Math.min(44, D * 0.16 + 7));
+        [[1, 0], [1.28, 34], [0.86, 20]].forEach(function (sc) {
+          [[0.5, 0], [0.38, 26], [0.62, 26]].forEach(function (sh) {
+            var apex = apexBase * sc[0];
+            var C = { x: S.x + (T.x - S.x) * sh[0] + n.x * apex * 2,
+              y: S.y + (T.y - S.y) * sh[0] + n.y * apex * 2 };
+            /* 箭头尖停在目标字母边上，退让方向就是曲线进来的方向，
+               所以箭头头正对字母中心，不会擦边指到旁边的 H 或电荷 */
+            var E = { x: T.x, y: T.y };
+            if (toAtom) {
+              var dir = norm(T.x - C.x, T.y - C.y);
+              var gap = toAtom.label
+                ? Math.max(10, Math.min(12.5, targetGlyph.w / 2 + 3)) : 7;
+              E = { x: T.x - dir.x * gap, y: T.y - dir.y * gap };
+            }
+            var pts = [];
+            for (var i = 0; i <= 20; i++) {
+              var t = i / 20, v = 1 - t;
+              pts.push({ x: v * v * S.x + 2 * v * t * C.x + t * t * E.x,
+                y: v * v * S.y + 2 * v * t * C.y + t * t * E.y });
+            }
+            var score = sc[1] + sh[1] + n.y * 5;
+            if (centroid) {
+              score -= Math.min(30,
+                Math.hypot(pts[10].x - centroid.x, pts[10].y - centroid.y) * 0.1);
+            }
+            boxes.forEach(function (b, i) {
+              if (ctx.atoms[i].label && boxDist(E, b) <= 0) score += 200;
+            });
+            for (var k = 1; k < 20; k++) {
+              var t2 = k / 20, p = pts[k];
+              ctx.atoms.forEach(function (atom, i) {
+                if (atom === toAtom && t2 > 0.8) return;
+                if (atom === sourceAtom && t2 < 0.2) return;
+                var d = boxDist(p, boxes[i]);
+                if (d < 12) score += Math.pow(12 - d, 2) * 1.5 + (d <= 0 ? 170 : 0);
+              });
+              bondSegs.forEach(function (x) {
+                if (r.fromBond && x.bond === r.fromBond.bond && t2 < 0.22) return;
+                if (r.toBond && x.bond === r.toBond.bond && t2 > 0.78) return;
+                var d = segDist(p, x.seg);
+                if (d < 8) score += Math.pow(8 - d, 2) * 1.2 + (d < 1.5 ? 30 : 0);
+              });
+              obstacles.forEach(function (b) {
+                var d = boxDist(p, b);
+                if (d < 8) score += Math.pow(8 - d, 2) * 2 + (d <= 0 ? 140 : 0);
+              });
+              if (t2 >= 0.1 && t2 <= 0.92) {
+                (ctx.curves || []).forEach(function (curve) {
+                  var d = Infinity;
+                  for (var j = 0; j < curve.length; j += 2) {
+                    d = Math.min(d, Math.hypot(p.x - curve[j].x, p.y - curve[j].y));
+                  }
+                  if (d < 14) score += Math.pow(14 - d, 2) * 1.5;
+                });
+              }
+            }
+            if (!best || score < best.score) {
+              best = { S: S, C: C, E: E, pts: pts, apex: apex, score: score };
+            }
+          });
         });
-      } else if (fromAtom && half) {
-        out += '<circle cx="' + mechNum(start.x) + '" cy="' + mechNum(start.y) +
-          '" r="3" fill="#d81e1e"/>';
+      });
+      var S = best.S, E = best.E;
+      var tan = norm(E.x - best.C.x, E.y - best.C.y);
+      var half = r.half, out = "";
+      if (lp || (fromAtom && half)) {
+        var head0 = norm(best.C.x - S.x, best.C.y - S.y);
+        (lp ? [-5.5, 5.5] : [0]).forEach(function (o) {
+          out += '<circle cx="' + mechNum(S.x - head0.y * o) + '" cy="' +
+            mechNum(S.y + head0.x * o) + '" r="3.1" fill="#d81e1e"/>';
+        });
       }
-      out += '<path d="M' + mechNum(start.x) + " " + mechNum(start.y) + " Q" + mechNum(best.cx) +
-        " " + mechNum(best.cy) + " " + mechNum(end.x - tx * 5) + " " + mechNum(end.y - ty * 5) +
-        '" fill="none" stroke="#d81e1e" stroke-width="2.7" stroke-linecap="round"/>';
-      var head = Math.max(9, Math.min(14, d * 0.5));
-      var hx = end.x - tx * head, hy = end.y - ty * head;
+      out += '<path d="M' + mechNum(S.x) + " " + mechNum(S.y) + " Q" + mechNum(best.C.x) +
+        " " + mechNum(best.C.y) + " " + mechNum(E.x - tan.x * 6) + " " + mechNum(E.y - tan.y * 6) +
+        '" fill="none" stroke="#d81e1e" stroke-width="3.1" stroke-linecap="round"/>';
+      /* 箭头头固定大小：短箭头和长箭头一样大，旧版按弦长缩小，
+         断键箭头的头小到像个标点 */
+      var hx = E.x - tan.x * 15.5, hy = E.y - tan.y * 15.5;
       if (half) {
-        out += '<path d="M' + mechNum(end.x) + " " + mechNum(end.y) + " L" +
-          mechNum(hx - ty * 7) + " " + mechNum(hy + tx * 7) +
-          '" stroke="#d81e1e" stroke-width="2.7" stroke-linecap="round" fill="none"/>';
+        out += '<path d="M' + mechNum(E.x) + " " + mechNum(E.y) + " L" +
+          mechNum(E.x - tan.x * 12 - tan.y * 8.5) + " " + mechNum(E.y - tan.y * 12 + tan.x * 8.5) +
+          '" stroke="#d81e1e" stroke-width="3.1" stroke-linecap="round" fill="none"/>';
       } else {
-        out += '<path d="M' + mechNum(end.x) + " " + mechNum(end.y) +
-          " L" + mechNum(hx - ty * 7) + " " + mechNum(hy + tx * 7) +
-          " L" + mechNum(hx + tx * 3.5) + " " + mechNum(hy + ty * 3.5) +
-          " L" + mechNum(hx + ty * 7) + " " + mechNum(hy - tx * 7) + ' Z" fill="#d81e1e"/>';
+        out += '<path d="M' + mechNum(E.x) + " " + mechNum(E.y) +
+          " L" + mechNum(hx - tan.y * 8) + " " + mechNum(hy + tan.x * 8) +
+          " L" + mechNum(hx + tan.x * 4) + " " + mechNum(hy + tan.y * 4) +
+          " L" + mechNum(hx + tan.y * 8) + " " + mechNum(hy - tan.x * 8) + ' Z" fill="#d81e1e"/>';
       }
+      /* 记下这支箭头占的地方和几何：后画的箭头绕开它，viewBox
+         跟着扩，起点/落点/弓高留着校验 */
+      if (ctx.curves) ctx.curves.push(best.pts);
+      if (ctx.geometry) {
+        ctx.geometry.push({
+          kind: (lp ? "lone" : fromAtom ? "atom" : "bond") + "->" +
+            (toAtom ? "atom" : r.toBond ? "bond" : "point"),
+          half: !!half, start: S, startAnchor: { x: startAnchor.x, y: startAnchor.y },
+          tip: E, target: T, tangent: tan, apex: best.apex,
+          sourceEl: sourceAtom ? sourceAtom.el : null,
+          sourceLabel: sourceAtom ? sourceAtom.label : null,
+          targetEl: toAtom ? toAtom.el : null,
+          targetLabel: toAtom ? toAtom.label : null,
+          curveLength: best.pts.reduce(function (sum, p, i) {
+            return i ? sum + Math.hypot(p.x - best.pts[i - 1].x, p.y - best.pts[i - 1].y) : sum;
+          }, 0)
+        });
+      }
+      best.pts.concat([{ x: hx - tan.y * 8, y: hy + tan.x * 8 },
+        { x: hx + tan.y * 8, y: hy - tan.x * 8 }]).forEach(function (p) {
+        if (!ctx.bounds) ctx.bounds = { x1: p.x - 9, y1: p.y - 9, x2: p.x + 9, y2: p.y + 9 };
+        ctx.bounds.x1 = Math.min(ctx.bounds.x1, p.x - 9);
+        ctx.bounds.y1 = Math.min(ctx.bounds.y1, p.y - 9);
+        ctx.bounds.x2 = Math.max(ctx.bounds.x2, p.x + 9);
+        ctx.bounds.y2 = Math.max(ctx.bounds.y2, p.y + 9);
+      });
       /* 记下这一步已碰过的原子和键，后面的箭头自动匹配时用得上 */
       r.atoms.forEach(function (atom) { ctx.involved[atom.idx] = 1; });
       [r.fromBond, r.toBond].forEach(function (m) {
         if (m && m.bond) ctx.usedBonds[m.bond.idx] = 1;
       });
-      if (lp || fromAtom) ctx.usedSources[(lp || fromAtom).idx] = 1;
+      if (sourceAtom) ctx.usedSources[sourceAtom.idx] = 1;
       return { svg: out, auto: r.auto, resolved: r };
     }
     function mechSpeciesList(step, keys) {
