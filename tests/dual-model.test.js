@@ -1,0 +1,160 @@
+"use strict";
+/* 双模型裁决（DECIMER × MolScribe）单测。
+   用法：node tests/dual-model.test.js
+   覆盖一致 / 不一致（无证据、分子式、产物、同组互证）/ 都无效 /
+   molscribe 缺失与失败降级 / 一份无效另一份救回。
+   裁决函数从 docs/index.html 抽取（tests/engine.js），测的是页面
+   里同一份代码。分歧应记 console.warn，这里截获并断言。 */
+const { loadEngine } = require("./engine");
+
+const E = loadEngine();
+const warnings = [];
+const realWarn = console.warn;
+console.warn = function () { warnings.push(Array.from(arguments)); };
+
+let pass = 0, fail = 0;
+function check(name, cond, detail) {
+  if (cond) { pass++; console.log("PASS " + name); }
+  else { fail++; console.log("FAIL " + name + (detail ? "  " + detail : "")); }
+}
+function mol(smiles, canonical, formula) {
+  return { smiles, valid: true, canonical: canonical || smiles, formula: formula || "" };
+}
+
+/* 1. 一致：写法不同、规范化后同一结构（乙酸两种写法、苯酚芳香/Kekulé） */
+let r = E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CC(O)=O", "CC(=O)O", "C2H4O2")]);
+check("一致-乙酸放行且双重校验", r.structures[0] === "CC(=O)O" &&
+  r.dualCheck.allAgree && r.dualCheck.agreed === 1 &&
+  r.dualCheck.items[0].outcome === "agree", JSON.stringify(r.dualCheck));
+
+r = E.adjudicateDualStructures(["c1ccccc1O"],
+  [mol("OC1=CC=CC=C1", "Oc1ccccc1", "C6H6O")]);
+check("一致-苯酚芳香与Kekulé算一致", r.dualCheck.allAgree &&
+  r.structures[0] === "c1ccccc1O", JSON.stringify(r.dualCheck));
+
+/* 2. 不一致、无任何证据：DECIMER 胜，且后台记日志 */
+warnings.length = 0;
+r = E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CC(=O)N", "CC(N)=O", "C2H5NO")]);
+check("不一致-无证据DECIMER胜", r.structures[0] === "CC(=O)O" &&
+  r.dualCheck.disagreed === 1 && !r.dualCheck.allAgree &&
+  r.dualCheck.items[0].outcome === "decimer", JSON.stringify(r.dualCheck));
+check("不一致-分歧记console日志", warnings.length === 1 &&
+  /\[dual-model\]/.test(String(warnings[0][0])),
+  JSON.stringify(warnings));
+
+/* 3. 不一致、与分子式/产物对上者胜 */
+r = E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CC(=O)N", "CC(N)=O", "C2H5NO")], { formulas: ["C2H5NO"] });
+check("不一致-分子式对上MolScribe胜", r.structures[0] === "CC(N)=O" &&
+  r.dualCheck.items[0].outcome === "molscribe", JSON.stringify(r.dualCheck));
+
+r = E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CC(=O)N", "CC(N)=O", "C2H5NO")], { products: ["NC(C)=O"] });
+check("不一致-产物对上MolScribe胜", r.structures[0] === "CC(N)=O" &&
+  /产物/.test(r.dualCheck.items[0].reason), JSON.stringify(r.dualCheck));
+
+/* 4. 不一致、拍照时靠同组结构互证：S1 双模型一致是苯酚，
+      S2 的 MolScribe 与 S1 同为苯酚、DECIMER 认成乙酸 */
+r = E.adjudicateDualStructures(["c1ccccc1O", "CC(=O)O"],
+  [mol("Oc1ccccc1", "Oc1ccccc1", "C6H6O"),
+   mol("OC1=CC=CC=C1", "Oc1ccccc1", "C6H6O")]);
+check("不一致-同组互证MolScribe胜", r.structures[1] === "Oc1ccccc1" &&
+  r.dualCheck.agreed === 1 && r.dualCheck.disagreed === 1 &&
+  !r.dualCheck.allAgree, JSON.stringify(r.dualCheck));
+
+/* 同组分子式互证：S1 乙酸一致，S2 甲酸甲酯与乙酸同分子式 */
+r = E.adjudicateDualStructures(["CC(=O)O", "CCO"],
+  [mol("CC(=O)O", "CC(=O)O", "C2H4O2"),
+   mol("COC=O", "COC=O", "C2H4O2")]);
+check("不一致-同组分子式互证MolScribe胜", r.structures[1] === "COC=O" &&
+  /分子式/.test(r.dualCheck.items[1].reason), JSON.stringify(r.dualCheck));
+
+/* 5. 两份都无效：保留原文进核对卡、bothInvalid 标出待重拍/改对 */
+warnings.length = 0;
+r = E.adjudicateDualStructures(["C(C)(C)(C)(C)C"],
+  [{ smiles: "C(C)(C)(C)(C)C", valid: false, canonical: "", formula: "" }]);
+check("都无效-标bothInvalid并保留原文",
+  r.dualCheck.status === "both-invalid" &&
+  r.dualCheck.bothInvalid.length === 1 && r.dualCheck.bothInvalid[0] === 0 &&
+  r.structures[0] === "C(C)(C)(C)(C)C" && !r.dualCheck.allAgree,
+  JSON.stringify(r.dualCheck));
+check("都无效-记console日志", warnings.length === 1,
+  JSON.stringify(warnings));
+
+/* 6. molscribe 缺失：静默降级，与旧版一致（清洗不了的保留原文） */
+r = E.adjudicateDualStructures(["CC(=O)O", "C1CC"], undefined);
+check("缺失-只用DECIMER不阻塞", r.dualCheck.status === "missing" &&
+  r.structures.length === 2 && r.structures[0] === "CC(=O)O" &&
+  r.structures[1] === "C1CC" && !r.dualCheck.allAgree,
+  JSON.stringify(r));
+
+r = E.adjudicateDualStructures(["CC(=O)O"], null);
+check("缺失-null同样降级", r.dualCheck.status === "missing" &&
+  r.structures[0] === "CC(=O)O", JSON.stringify(r));
+
+/* 7. molscribe 单项失败/超时降级：DECIMER 照常放行、无徽章 */
+r = E.adjudicateDualStructures(["CC(=O)O"], [{ error: "timeout" }]);
+check("失败-error项静默只用DECIMER", r.structures[0] === "CC(=O)O" &&
+  r.dualCheck.checked === 0 && !r.dualCheck.allAgree &&
+  r.dualCheck.items[0].outcome === "decimer-only",
+  JSON.stringify(r.dualCheck));
+
+/* 8. 一份无效另一份合法：合法者胜（双向） */
+r = E.adjudicateDualStructures(["C(C)(C)(C)(C)C"],
+  [mol("CC(=O)O", "CC(=O)O", "C2H4O2")]);
+check("一份无效-DECIMER坏MolScribe救回", r.structures[0] === "CC(=O)O" &&
+  r.dualCheck.rescued === 1 &&
+  r.dualCheck.items[0].outcome === "molscribe", JSON.stringify(r.dualCheck));
+
+r = E.adjudicateDualStructures(["CC(=O)O"],
+  [{ smiles: "CC(=O)N", valid: false, canonical: "CC(N)=O", formula: "C2H5NO" }]);
+check("一份无效-MolScribe被RDKit淘汰DECIMER胜",
+  r.structures[0] === "CC(=O)O" &&
+  r.dualCheck.items[0].outcome === "decimer", JSON.stringify(r.dualCheck));
+
+/* 9. 核对卡文案：一致出徽章、分歧出自动裁决说明、都无效提示重拍、
+      缺失静默（无徽章、仍是 DECIMER 标题） */
+function reviewHTML(result) {
+  return E.decimerReviewHTML({ status: "ok",
+    structures: result.structures, dualCheck: result.dualCheck });
+}
+let html = reviewHTML(E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CC(O)=O", "CC(=O)O", "C2H4O2")]));
+check("核对卡-一致显示结构已双重校验",
+  html.includes("结构已双重校验") && html.includes("双模型认出的结构"), html);
+
+html = reviewHTML(E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CC(=O)N", "CC(N)=O", "C2H5NO")]));
+check("核对卡-分歧显示自动裁决且无双重校验徽章",
+  html.includes("自动裁决") && !html.includes(">结构已双重校验<"), html);
+
+html = reviewHTML(E.adjudicateDualStructures(["C(C)(C)(C)(C)C"],
+  [{ smiles: "C(C)(C)(C)(C)C", valid: false, canonical: "", formula: "" }]));
+check("核对卡-都无效提示重拍",
+  html.includes("两份识别都没通过校验") && html.includes("重新拍"), html);
+
+html = reviewHTML(E.adjudicateDualStructures(["CC(=O)O"], undefined));
+check("核对卡-缺失静默无徽章",
+  !html.includes("双重校验") && html.includes("DECIMER 认出的结构"), html);
+
+/* 10. 噪声拦截（2026-12-14 烯二醇图）：冷门元素/超大碳链判无效，
+   有有效结构时噪声条目直接丢弃；降级路径同样过滤 */
+r = E.adjudicateDualStructures(
+  ["CCC(C(=O)O)[In](CC)CC", "CC(=O)CO",
+   "CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC.CC"],
+  [{ error: "skipped" }, { error: "skipped" }, { error: "skipped" }]);
+check("噪声-冷门元素与超大碳链被丢弃只留有效结构",
+  r.structures.length === 1 && r.structures[0] === "CC(=O)CO",
+  JSON.stringify(r.structures));
+
+r = E.adjudicateDualStructures(
+  ["C=C/C(=C(\\C)/O)/[Y]", "CC(=O)O"], undefined);
+check("噪声-降级路径过滤冷门元素",
+  r.structures.length === 1 && r.structures[0] === "CC(=O)O",
+  JSON.stringify(r.structures));
+
+console.warn = realWarn;
+console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
+process.exit(fail ? 1 : 0);
