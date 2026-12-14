@@ -682,6 +682,7 @@
         font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere;
       }
       .decimer-unparsed { display: block; margin-top: 6px; color: #fcd34d; font-size: 12px; line-height: 1.5; }
+      .decimer-dual { display: block; margin-top: 6px; color: #6ee7a8; font-size: 12px; font-weight: 650; line-height: 1.5; }
       #photoDecimerSmiles { min-height: 84px; font-family: var(--mono); font-size: 13px; line-height: 1.65; }
       .photo-recognize-state { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
       #photoRetryDecimerBtn { margin-top: 14px; }
@@ -7748,6 +7749,217 @@
     if (item[keys[i]]) return String(item[keys[i]]).trim();
     }
     return "";
+    }
+    /* ============ 双模型裁决（DECIMER × MolScribe） ============
+    Space 的 recognize 回包新增 molscribe 字段：与 structures 等长，
+    每项 {smiles, valid, canonical, formula} 或 {error}，旧版/降级时
+    整字段缺失。Neal 定版流程：两份 SMILES 先过同一套校验
+    （cleanedDecimerSmiles 清洗 + parseSMILES 解析 + 价态检查，
+    服务端 valid:false 也淘汰），不合法的先出局；都合法就规范化
+    比对（identityFingerprint 严格指纹或 relaxedGraphsMatch 放宽
+    同构，芳香/Kekulé、共振式、电荷落点不算分歧），一致放行并
+    显示「结构已双重校验」；不一致自动裁决——与已知产物/分子式
+    对上者胜，拍照时产物未知则靠同组已达成一致（或只有一份合法）
+    的结构互证（同结构 > 同骨架 > 同分子式），实在判不了 DECIMER
+    胜；不弹窗、不让用户点选，裁决结果直接进核对卡和骨架锁定。
+    两份都不过校验保留原文进核对卡并提示重拍/改对，改好前不解题。
+    molscribe 缺失、整字段失败或单项 error/超时降级时静默只用
+    DECIMER，与旧版行为逐字一致、不阻塞。分歧与两份都无效记
+    console.warn 后台日志。context 可选 {products:[SMILES],
+    formulas:[分子式]}，拍照流程暂不传（产物未知），留给已知
+    产物/分子式的调用方和单测。 */
+    function dualCandidateInfo(raw, serverValid, reportedFormula) {
+      var info = { raw: String(raw || "").trim(), smiles: "", valid: false,
+        reason: "", formula: "",
+        reportedFormula: String(reportedFormula || "").trim(),
+        counts: null, charge: 0, identity: "", relaxed: null };
+      if (!info.raw) { info.reason = "empty"; return info; }
+      info.smiles = cleanedDecimerSmiles(info.raw);
+      if (serverValid === false) { info.reason = "rdkit-invalid"; return info; }
+      if (!info.smiles) { info.reason = "unparseable"; return info; }
+      var st;
+      try { st = parseSMILES(info.smiles); }
+      catch (e) { info.reason = "unparseable"; return info; }
+      if (!st.atoms.length) { info.reason = "empty"; return info; }
+      if (structureValenceIssue(st)) { info.reason = "valence"; return info; }
+      info.valid = true;
+      info.formula = formulaOf(st).replace(/ \([^)]*\)$/, "");
+      info.counts = structCounts(st);
+      info.charge = totalCharge(st);
+      info.identity = identityFingerprint(st);
+      info.relaxed = relaxedGraphOf(st);
+      return info;
+    }
+    function dualSameStructure(a, b) {
+      if (!a || !b || !a.valid || !b.valid) return false;
+      if (a.identity && a.identity === b.identity) return true;
+      return relaxedGraphsMatch(a.relaxed, b.relaxed);
+    }
+    function dualEvidenceScore(info, context, peers) {
+      var score = 0, reasons = [];
+      var known = (context.products || []).concat(context.knownStructures || []);
+      if (known.some(function (smiles) {
+        return dualSameStructure(info, dualCandidateInfo(smiles));
+      })) { score += 100; reasons.push("与产物/已知结构对上"); }
+      if ((context.formulas || []).some(function (formula) {
+        var counts = parseFormulaCounts(formula);
+        return Object.keys(counts).length && countsMatch(info.counts, counts);
+      })) { score += 60; reasons.push("与分子式对上"); }
+      var peerScore = 0, peerReason = "";
+      (peers || []).forEach(function (peer) {
+        var s = 0, r = "";
+        if (dualSameStructure(info, peer)) { s = 50; r = "与同组结构同为一个结构"; }
+        else if (relaxedSkeletonMatch(info.relaxed, peer.relaxed)) {
+          s = 30; r = "与同组结构骨架对上";
+        } else if (info.charge === peer.charge &&
+            countsMatch(info.counts, peer.counts)) {
+          s = 20; r = "与同组结构分子式对上";
+        }
+        if (s > peerScore) { peerScore = s; peerReason = r; }
+      });
+      if (peerScore) { score += peerScore; reasons.push(peerReason); }
+      return { score: score, reasons: reasons };
+    }
+    function adjudicateDualStructures(structures, molscribe, context) {
+      context = context || {};
+      var list = Array.isArray(structures) ? structures : [];
+      if (!Array.isArray(molscribe) || !molscribe.length) {
+        /* 静默降级：与旧版逐字一致，清洗不了的保留原文进核对卡 */
+        var legacy = list.map(function (item) {
+          var raw = decimerItemSmiles(item);
+          return cleanedDecimerSmiles(raw) || raw;
+        }).filter(Boolean);
+        return { structures: legacy, dualCheck: { status: "missing",
+          checked: 0, agreed: 0, disagreed: 0, rescued: 0,
+          bothInvalid: [], items: [], allAgree: false,
+          snapshot: legacy.slice() } };
+      }
+      var entries = [], n = Math.max(list.length, molscribe.length), i;
+      for (i = 0; i < n; i++) {
+        var decItem = list[i], molItem = molscribe[i];
+        var dec = dualCandidateInfo(decimerItemSmiles(decItem),
+          decItem && typeof decItem === "object" ? decItem.valid : undefined,
+          decItem && typeof decItem === "object" ? decItem.formula : "");
+        var mol;
+        if (molItem && typeof molItem === "object" && molItem.error) {
+          mol = dualCandidateInfo("");
+          mol.reason = "error";
+        } else if (molItem && typeof molItem === "object") {
+          /* canonical 是 RDKit 规范化串，优先拿它比对；它过不了
+             本地校验而原串能过时退回原串，不因字段问题误杀 */
+          mol = dualCandidateInfo(
+            molItem.canonical || molItem.smiles || molItem.SMILES || molItem.smi,
+            molItem.valid, molItem.formula);
+          if (!mol.valid && molItem.canonical && molItem.smiles &&
+              String(molItem.canonical).trim() !== String(molItem.smiles).trim()) {
+            var retry = dualCandidateInfo(molItem.smiles,
+              molItem.valid, molItem.formula);
+            if (retry.valid) mol = retry;
+          }
+        } else {
+          mol = dualCandidateInfo(
+            typeof molItem === "string" ? molItem : "");
+        }
+        entries.push({ index: i, decimer: dec, molscribe: mol,
+          outcome: "", chosen: "", reason: "" });
+      }
+      /* 第一遍定性：一致/只有一份合法的结构是可信同组证据，
+         分歧的留到第二遍拿它们互证，不拿分歧结构互相背书 */
+      var peers = [];
+      entries.forEach(function (e) {
+        var dec = e.decimer, mol = e.molscribe;
+        if (!dec.raw && !mol.raw) {
+          e.outcome = "empty"; return;
+        }
+        if (dec.valid && mol.valid) {
+          if (dualSameStructure(dec, mol)) {
+            e.outcome = "agree"; e.chosen = dec.smiles;
+            e.reason = "规范化比对一致";
+            peers.push({ index: e.index, info: dec });
+          } else e.outcome = "disagree";
+        } else if (dec.valid) {
+          e.outcome = (mol.reason === "error" || mol.reason === "empty")
+            ? "decimer-only" : "decimer";
+          e.chosen = dec.smiles;
+          e.reason = e.outcome === "decimer-only"
+            ? "MolScribe 缺失/失败，静默只用 DECIMER"
+            : "MolScribe 未过校验，DECIMER 通过";
+          peers.push({ index: e.index, info: dec });
+        } else if (mol.valid) {
+          e.outcome = "molscribe"; e.chosen = mol.smiles;
+          e.reason = "DECIMER 未过校验，MolScribe 通过";
+          peers.push({ index: e.index, info: mol });
+        } else {
+          e.outcome = "both-invalid";
+          e.chosen = dec.raw || mol.raw;
+          e.reason = "两份都未过校验";
+        }
+      });
+      entries.forEach(function (e) {
+        if (e.outcome !== "disagree") return;
+        var peerInfos = peers.filter(function (p) {
+          return p.index !== e.index;
+        }).map(function (p) { return p.info; });
+        var decScore = dualEvidenceScore(e.decimer, context, peerInfos);
+        var molScore = dualEvidenceScore(e.molscribe, context, peerInfos);
+        if (molScore.score > decScore.score) {
+          e.outcome = "molscribe"; e.chosen = e.molscribe.smiles;
+          e.reason = "分歧裁决：" + molScore.reasons.join("、") +
+            "（证据分 DECIMER " + decScore.score +
+            " : MolScribe " + molScore.score + "）";
+        } else {
+          e.outcome = "decimer"; e.chosen = e.decimer.smiles;
+          e.reason = decScore.score > molScore.score
+            ? "分歧裁决：" + decScore.reasons.join("、") +
+              "（证据分 DECIMER " + decScore.score +
+              " : MolScribe " + molScore.score + "）"
+            : "分歧无法判，DECIMER 优先";
+        }
+        e.disagreed = true;
+      });
+      var out = [], items = [], bothInvalid = [];
+      var checked = 0, agreed = 0, disagreed = 0, rescued = 0;
+      entries.forEach(function (e) {
+        if (e.outcome === "empty" || !e.chosen) return;
+        var line = out.length;
+        out.push(e.chosen);
+        if (e.decimer.valid && e.molscribe.valid) {
+          checked++;
+          if (e.disagreed) disagreed++; else agreed++;
+        }
+        if (e.outcome === "molscribe" && !e.decimer.valid) rescued++;
+        if (e.outcome === "both-invalid") bothInvalid.push(line);
+        items.push({ index: e.index, line: line, id: "S" + (line + 1),
+          outcome: e.outcome, disagreed: !!e.disagreed,
+          chosen: e.chosen, reason: e.reason,
+          decimer: e.decimer.smiles || e.decimer.raw,
+          molscribe: e.molscribe.smiles || e.molscribe.raw,
+          decimerFormula: e.decimer.formula,
+          molscribeFormula: e.molscribe.formula ||
+            e.molscribe.reportedFormula });
+        if (e.disagreed || e.outcome === "both-invalid" ||
+            (e.outcome === "molscribe" && !e.decimer.valid)) {
+          console.warn("[dual-model] S" + (line + 1) + " " + e.reason, {
+            decimer: e.decimer.smiles || e.decimer.raw,
+            decimerFormula: e.decimer.formula,
+            decimerReason: e.decimer.reason,
+            molscribe: e.molscribe.smiles || e.molscribe.raw,
+            molscribeFormula: e.molscribe.formula ||
+              e.molscribe.reportedFormula,
+            molscribeReason: e.molscribe.reason,
+            chosen: e.chosen, outcome: e.outcome });
+        }
+      });
+      var allAgree = checked > 0 && agreed === checked &&
+        items.every(function (it) { return it.outcome === "agree"; });
+      return { structures: out, dualCheck: {
+        status: bothInvalid.length ? "both-invalid"
+          : disagreed ? "disagreed"
+          : allAgree ? "agree"
+          : (checked || rescued) ? "partial" : "degraded",
+        checked: checked, agreed: agreed, disagreed: disagreed,
+        rescued: rescued, bothInvalid: bothInvalid, items: items,
+        allAgree: allAgree, snapshot: out.slice() } };
     }
     /* 图结构：原子带稳定编号，键用编号相连，合并/拆分分子时编号不变，
     AI 才能在一次回答里用原始编号引用后面中间体上的同一个原子。
@@ -15181,8 +15393,10 @@
        再 POST /call/recognize 拿到 event_id，最后读
        /call/recognize/{event_id} 的事件流等 complete，里面是
        {structures: [SMILES, ...]}（服务端出错时回 {error: ...}）。
+       新版回包另带 molscribe 等长数组做双模型裁决（见
+       adjudicateDualStructures），缺失时静默只用 DECIMER。
        失败或超时由调用方停下来重试、绝不回退 AI 猜结构，
-       这里只管把 SMILES 清单拿回来或抛错。 */
+       这里只管把裁决后的 SMILES 清单拿回来或抛错。 */
     var DECIMER_URL = "https://neal0712-chemistry-decimer.hf.space/gradio_api";
     function photoImageBlob() {
       if (photoDecimerBlob) return photoDecimerBlob;
@@ -15281,12 +15495,11 @@
           var out = Array.isArray(payload) ? payload[0] : payload;
           if (!out || out.error) throw new Error("DECIMER 识别出错");
           var list = Array.isArray(out.structures) ? out.structures : [];
-          /* RDKit 清洗后的字段优先，前端再按同一口径兜一遍（最大片段、
-             R 换甲基、去反离子）；清洗不了的保留原文，让用户在核对卡改 */
-          return list.map(function (item) {
-            var raw = decimerItemSmiles(item);
-            return cleanedDecimerSmiles(raw) || raw;
-          }).filter(Boolean);
+          /* 双模型裁决：molscribe 在场时两份过校验、规范化比对、
+             分歧自动裁决；缺失/失败静默降级，行为与旧版一致
+             （RDKit 清洗字段优先，前端同口径兜一遍，清洗不了的
+             保留原文让用户在核对卡改）。返回 {structures, dualCheck} */
+          return adjudicateDualStructures(list, out.molscribe);
         });
     }
 
@@ -15341,8 +15554,23 @@
       html += formulaCorrectionHTML(data);
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data._locked) {
+        if (data._dualCheck && data._dualCheck.allAgree) {
+          html += '<p class="muted small"><span class="badge good">结构已双重校验</span> ' +
+            "DECIMER 与 MolScribe 两份识别规范化比对一致，骨架按这份结构锁定。</p>";
+        } else if (data._dualCheck && data._dualCheck.disagreed) {
+          html += '<p class="muted small">双模型有 ' +
+            data._dualCheck.disagreed +
+            " 个结构看法不一致，已按与产物、分子式和同组结构是否对上自动裁决" +
+            "（判不了时以 DECIMER 为准），骨架按裁决结果锁定。</p>";
+        } else if (data._dualCheck && data._dualCheck.rescued) {
+          html += '<p class="muted small">有 ' + data._dualCheck.rescued +
+            " 个结构 DECIMER 没通过校验、MolScribe 通过了，骨架按 MolScribe 的那份锁定。</p>";
+        }
         html += '<p class="muted small"><span class="badge good">骨架锁定</span> ' +
-          "每步底物来自 DECIMER/RDKit 清洗后的结构，AI 只定了角色、步类型和参与结构，弯箭头由程序按基元步模板生成、位点按给定产物反推（对不上会自动换候选位点重试），中间体程序算。</p>";
+          "每步底物来自" + (data._dualCheck && (data._dualCheck.checked || data._dualCheck.rescued)
+            ? "双模型裁决、RDKit 清洗后的结构"
+            : "DECIMER/RDKit 清洗后的结构") +
+          "，AI 只定了角色、步类型和参与结构，弯箭头由程序按基元步模板生成、位点按给定产物反推（对不上会自动换候选位点重试），中间体程序算。</p>";
         if (Array.isArray(data._lockedGiven) && data._lockedGiven.some(function (g) {
           return g.matched && !g.strict;
         })) {
@@ -15587,10 +15815,41 @@
           "如果是机理题，先重新拍一张（正对、光线足、只拍这一题）再识别，骨架才锁得住、箭头才有保障；" +
           "只是概念或计算题，可以按下面的 AI 转述继续，结构在字段里写清（名称或 SMILES 都行）。</div>";
       }
-      return '<div class="decimer-review"><div class="decimer-head"><h4>DECIMER 认出的结构</h4>' +
-        '<span class="badge good">' + decimer.structures.length + ' 个结构 · 解题时以此为准</span></div>' +
+      var dual = decimer.dualCheck;
+      var dualBadge = dual && dual.allAgree
+        ? '<span class="badge good">结构已双重校验</span>' : "";
+      var dualNote = "";
+      if (dual && dual.disagreed) {
+        dualNote += '<p class="muted" style="margin-top:6px">双模型对 ' +
+          dual.agreed + " 个结构看法一致，" + dual.disagreed +
+          " 个有分歧，已按与产物、分子式和同组结构是否对上自动裁决" +
+          "（判不了时以 DECIMER 为准，分歧已记在后台日志），不用你点选；" +
+          "对照原图看裁决后的结构即可。</p>";
+      }
+      if (dual && dual.rescued) {
+        dualNote += '<p class="muted" style="margin-top:6px">有 ' +
+          dual.rescued + " 个结构 DECIMER 没通过校验、MolScribe 通过了，" +
+          "已采用 MolScribe 的那份。</p>";
+      }
+      if (dual && dual.bothInvalid && dual.bothInvalid.length) {
+        dualNote += '<div class="notice" role="alert" style="margin:10px 0 2px"><b>' +
+          dual.items.filter(function (it) {
+            return it.outcome === "both-invalid";
+          }).map(function (it) { return it.id; }).join("、") +
+          " 两份识别都没通过校验。</b>建议重新拍一张（正对、光线足、" +
+          "只拍这一题）再识别；也可以对照原图把下面对应行改对，" +
+          "改好前不会开始解题，也不会让 AI 猜这处骨架。</div>";
+      }
+      return '<div class="decimer-review"><div class="decimer-head"><h4>' +
+        (dual && (dual.checked || dual.rescued) ? "双模型认出的结构" : "DECIMER 认出的结构") +
+        '</h4>' +
+        '<span class="badge good">' + decimer.structures.length + ' 个结构 · 解题时以此为准</span>' +
+        dualBadge + '</div>' + dualNote +
         '<p class="muted" style="margin-top:6px">对照原图逐个看：不属于这道题、重复或认错的，把下面对应那一行删掉；' +
-        "这些是 DECIMER/RDKit 清洗后的 SMILES（噪声片段和反离子已去掉，R 以甲基代替；[18O]、[2H] 这类同位素和星号标记会留下来，机理图里画 ¹⁸O、²H 并追踪它落在哪）。解题时骨架锁定在这些结构上，AI 只定角色和步类型，弯箭头和中间体由程序按基元步模板生成。</p>" +
+        "这些是" + (dual && (dual.checked || dual.rescued)
+          ? "双模型识别、经 RDKit 清洗裁决后的"
+          : "DECIMER/RDKit 清洗后的") +
+        " SMILES（噪声片段和反离子已去掉，R 以甲基代替；[18O]、[2H] 这类同位素和星号标记会留下来，机理图里画 ¹⁸O、²H 并追踪它落在哪）。解题时骨架锁定在这些结构上，AI 只定角色和步类型，弯箭头和中间体由程序按基元步模板生成。</p>" +
         '<div class="decimer-grid" id="photoDecimerGrid"></div>' +
         '<label class="field" for="photoDecimerSmiles">题目结构 SMILES（每行一个，可删改）</label>' +
         '<textarea id="photoDecimerSmiles" spellcheck="false" autocomplete="off">' +
@@ -15606,14 +15865,36 @@
       drawSmiles2D(grid, lines.map(function (smiles, i) {
         return { smiles: cleanedDecimerSmiles(smiles) || smiles, name: "S" + (i + 1) };
       }));
+      /* 双模型标记只在行没被改过时显示，改删后编号会对不上、宁可不标 */
+      var dual = card._dualCheck;
+      var dualFresh = dual && dual.snapshot &&
+        lines.join("\n") === dual.snapshot.join("\n");
       lines.forEach(function (smiles, i) {
         var item = grid.children[i];
         if (!item) return;
         var code = el("code", null, esc(smiles));
         item.appendChild(code);
-        if (!cleanedDecimerSmiles(smiles)) {
+        if (dualFresh) {
+          var info = dual.items.filter(function (it) {
+            return it.line === i;
+          })[0];
+          if (info && info.outcome === "agree") {
+            item.appendChild(el("span", "decimer-dual", "双重校验一致"));
+          } else if (info && info.disagreed) {
+            item.appendChild(el("span", "decimer-dual",
+              "双模型分歧，已自动裁决"));
+          } else if (info && info.outcome === "molscribe") {
+            item.appendChild(el("span", "decimer-dual",
+              "DECIMER 未过校验，采用 MolScribe"));
+          }
+        }
+        var cleaned = cleanedDecimerSmiles(smiles);
+        if (!cleaned) {
           item.appendChild(el("span", "decimer-unparsed",
             "这串清洗后仍解析不了：对照原图改对或删掉这一行，改好前不会开始解题。"));
+        } else if (!dualCandidateInfo(smiles).valid) {
+          item.appendChild(el("span", "decimer-unparsed",
+            "这串价态不合理：对照原图改对或删掉这一行；两份识别都没过时建议重新拍一张。"));
         }
       });
     }
@@ -15623,6 +15904,7 @@
       host.innerHTML = "";
       var uncertain = rec.confidence === "中" || rec.confidence === "低";
       var card = el("article", "card photo-review" + (uncertain? " uncertain": ""));
+      card._dualCheck = rec.decimer && rec.decimer.dualCheck || null;
       host.appendChild(card);
       var html = "<h3>第一步完成 · 核对题目</h3>";
       if (uncertain) {
@@ -15993,6 +16275,22 @@
         msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
         return;
       }
+      /* 两份识别都没过校验的那行：用户没改对（或删掉）之前不解题，
+         提示重拍；改成合法结构或删掉该行后照常继续 */
+      var dualCheck = card._dualCheck;
+      if (dualCheck && dualCheck.bothInvalid && dualCheck.bothInvalid.length) {
+        var stillBad = dualCheck.bothInvalid.filter(function (lineIdx) {
+          return decimer[lineIdx] && !dualCandidateInfo(decimer[lineIdx]).valid;
+        });
+        if (stillBad.length) {
+          msg.textContent = stillBad.map(function (i) {
+            return "S" + (i + 1);
+          }).join("、") + " 两份识别都没通过校验。建议重新拍一张再识别，" +
+            "或对照原图把对应行改对后再确认；不会让 AI 猜这处骨架。";
+          msg.scrollIntoView({ behavior: reducedMotion? "auto": "smooth", block: "center"});
+          return;
+        }
+      }
       msg.textContent = "";
       var fieldLines = values.map(function (v) {
           return "【" + v.label + "】" + (v.value || "（未单独填写，按转述全文理解）");
@@ -16029,7 +16327,9 @@
       var summary = values.filter(function (v) { return v.value;})
       .map(function (v) { return v.label + "：" + v.value;}).join("\n") || transcript;
       if (locked) {
-        summary += "\nDECIMER/RDKit 清洗后的结构：" + locked.structures.map(function (x) {
+        summary += "\n" + (dualCheck && (dualCheck.checked || dualCheck.rescued)
+          ? "双模型裁决后的结构：" : "DECIMER/RDKit 清洗后的结构：") +
+          locked.structures.map(function (x) {
           return x.id + " " + x.smiles;
         }).join("；");
       }
@@ -16061,6 +16361,12 @@
             return;
           }
           answer.confirmed_question = summary;
+          /* 双重校验徽章只在结构行没被用户改过时带到结果页，
+             改过就不再冒充双模型核对过的结构 */
+          if (dualCheck && dualCheck.snapshot &&
+              decimer.join("\n") === dualCheck.snapshot.join("\n")) {
+            answer._dualCheck = dualCheck;
+          }
           renderPhotoResult(host, answer);
         }).catch(function (err) {
           renderError(host, err.message || "请求失败，稍后再试");
@@ -16123,12 +16429,19 @@
             };
             recognizeWithDecimer(mine, function (text) {
               setState("photoDecimerState", text);
-            }).then(function (structures) {
+            }).then(function (result) {
+              var structures = result.structures || [];
+              var dual = result.dualCheck;
               setState("photoDecimerState", structures.length
-                ? "DECIMER 认出了 " + structures.length + " 个结构。"
+                ? (dual && dual.allAgree
+                    ? "双模型认出了 " + structures.length + " 个结构，已双重校验。"
+                    : dual && dual.checked
+                    ? "双模型认出了 " + structures.length + " 个结构。"
+                    : "DECIMER 认出了 " + structures.length + " 个结构。")
                 : "DECIMER 已跑完，没检出结构。");
               mine.finish({
-                status: structures.length ? "ok" : "empty", structures: structures
+                status: structures.length ? "ok" : "empty",
+                structures: structures, dualCheck: dual || null
               });
             }, function () {
               mine.finish({
