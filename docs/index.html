@@ -15438,6 +15438,9 @@
     /* DECIMER 单独留一份最长边 2048px 的图：结构切割吃分辨率，
        给视觉模型的 1280px 压缩图拿去认小结构容易糊掉键和杂原子 */
     var photoDecimerBlob = null;
+    /* 宽松清理版（只裁页面+抹蓝笔）：主图清理后认图噪声占绝大
+       多数时自动换它重试一次，防清理误伤印刷结构 */
+    var photoDecimerFallbackBlob = null;
 
     /* ============ 拍照自动旋转校正 ============
        横拍/倒拍的题目图，DECIMER 分割和认图会全错（2026-12-14 对照
@@ -15682,6 +15685,334 @@
       }
       return chosen;
     }
+    /* ============ 拍照自动裁切 + 手写抑制 ============
+       整图含手写批注/邻题残片时，DECIMER 分割会把手写笔画切成
+       怪结构（2026-12-14 烯二醇图实测：含 Y/In 的合法 SMILES、
+       200 多碳长链）。转正后、分割认图前在前端做三件事，内部
+       裁决不弹窗、不碰 Space、不加 AI 调用：
+       1. 页面裁切：拍屏幕/纸面时周围深色背景先裁掉，只留亮的
+          页面区域（阿司匹林答案图两侧深蓝边框即此类）。
+       2. 蓝笔抑制：蓝色墨迹按颜色抹掉并填回本地背景色。紫色
+          印刷结构红蓝分量都高，不满足蓝笔判据，不会被误抹；
+          蓝墨占墨迹比例过高时整步跳过（多半是蓝色印刷）。
+       3. 黑手写抑制 + 区域裁切：黑色手写与印刷同色，只能靠
+          团块特征——手写字母比印刷大得多、填充率居中。候选
+          团块须成群且主要落在画面下部/边缘才抹，防误杀放大
+          拍摄时的印刷结构标签。抹完再看纵/横向空白带：空白带
+          之外若以手写证据（已抹/可疑团块）为主、印刷墨迹占
+          少数，就把那段尾部区域裁掉；合法产物结构在尾部时
+          手写证据不占优，不裁。
+       已知边界：与印刷同色同大小的黑手写分不出来；手写结构图
+       填充率低、像印刷结构时不抹（靠噪声拦截与核对卡兜底）。
+       清理只作用于送 DECIMER 的那份图，预览和 AI 转述仍用
+       转正原图。另备一份宽松版（只裁页面+抹蓝笔），主图认出
+       的结构噪声占绝大多数时自动换宽松版重试一次，取较好者。 */
+    function dilateMask(mask, w, h, r) {
+      var tmp = new Uint8Array(w * h), out = new Uint8Array(w * h), x, y, run;
+      for (y = 0; y < h; y++) {
+        run = 0;
+        for (x = 0; x < w + r; x++) {
+          if (x < w && mask[y * w + x]) run++;
+          if (x - 2 * r - 1 >= 0 && mask[y * w + x - 2 * r - 1]) run--;
+          if (x - r >= 0 && x - r < w && run > 0) tmp[y * w + x - r] = 1;
+        }
+      }
+      for (x = 0; x < w; x++) {
+        run = 0;
+        for (y = 0; y < h + r; y++) {
+          if (y < h && tmp[y * w + x]) run++;
+          if (y - 2 * r - 1 >= 0 && tmp[(y - 2 * r - 1) * w + x]) run--;
+          if (y - r >= 0 && y - r < h && run > 0) out[(y - r) * w + x] = 1;
+        }
+      }
+      return out;
+    }
+    /* 带像素清单的团块（只给面积够大的团块存像素，省内存） */
+    function inkComponents(mask, w, h, minPixels) {
+      var seen = new Uint8Array(w * h), comps = [], stack = [];
+      for (var start = 0; start < w * h; start++) {
+        if (!mask[start] || seen[start]) continue;
+        var minX = w, maxX = 0, minY = h, maxY = 0, pixels = [];
+        stack.length = 0; stack.push(start); seen[start] = 1;
+        while (stack.length) {
+          var idx = stack.pop(), x = idx % w, y = (idx - x) / w;
+          pixels.push(idx);
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          for (var dy = -1; dy <= 1; dy++) {
+            var ny = y + dy; if (ny < 0 || ny >= h) continue;
+            for (var dx = -1; dx <= 1; dx++) {
+              var nx = x + dx; if (nx < 0 || nx >= w) continue;
+              var nidx = ny * w + nx;
+              if (mask[nidx] && !seen[nidx]) { seen[nidx] = 1; stack.push(nidx); }
+            }
+          }
+        }
+        comps.push({ minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+          bw: maxX - minX + 1, bh: maxY - minY + 1, area: pixels.length,
+          fill: pixels.length / ((maxX - minX + 1) * (maxY - minY + 1)),
+          pixels: pixels.length >= minPixels ? pixels : null });
+      }
+      return comps;
+    }
+    function cleanPhotoPixels(src, w0, h0, loose) {
+      var w = w0, h = h0, data = new Uint8ClampedArray(src);
+      var stats = { pageCrop: false, blueRemoved: 0, blackRemoved: 0,
+                    zoneCrop: false };
+      function grayOf(d, ww, hh) {
+        var g = new Float32Array(ww * hh);
+        for (var i = 0; i < ww * hh; i++) {
+          g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+        }
+        return g;
+      }
+      function cropData(d, ww, x0, y0, x1, y1) {
+        var nw = x1 - x0 + 1, nh = y1 - y0 + 1;
+        var out = new Uint8ClampedArray(nw * nh * 4);
+        for (var y = 0; y < nh; y++) {
+          out.set(d.subarray(((y + y0) * ww + x0) * 4,
+                             ((y + y0) * ww + x1 + 1) * 4), y * nw * 4);
+        }
+        return { data: out, w: nw, h: nh };
+      }
+      /* 1. 页面裁切：最大亮区的外接框 */
+      var gray = grayOf(data, w, h), i, x, y;
+      var bright = new Uint8Array(w * h);
+      for (i = 0; i < w * h; i++) if (gray[i] > 110) bright[i] = 1;
+      var brightComps = photoComponents(bright, w, h);
+      var biggest = null;
+      brightComps.forEach(function (c) {
+        if (!biggest || c.area > biggest.area) biggest = c;
+      });
+      if (biggest && biggest.area > 0.35 * w * h) {
+        var bx0 = Math.max(0, biggest.minX - 12),
+            by0 = Math.max(0, biggest.minY - 12),
+            bx1 = Math.min(w - 1, biggest.maxX + 12),
+            by1 = Math.min(h - 1, biggest.maxY + 12);
+        var bboxArea = (bx1 - bx0 + 1) * (by1 - by0 + 1);
+        if (bboxArea < 0.92 * w * h && bboxArea > 0.4 * w * h) {
+          var cropped = cropData(data, w, bx0, by0, bx1, by1);
+          data = cropped.data; w = cropped.w; h = cropped.h;
+          gray = grayOf(data, w, h);
+          stats.pageCrop = true;
+        }
+      }
+      /* 局部对比墨迹掩码 + 本地背景（填抹除区用） */
+      var integral = new Float64Array((w + 1) * (h + 1));
+      for (y = 0; y < h; y++) {
+        var rowSum = 0;
+        for (x = 0; x < w; x++) {
+          rowSum += gray[y * w + x];
+          integral[(y + 1) * (w + 1) + x + 1] =
+            integral[y * (w + 1) + x + 1] + rowSum;
+        }
+      }
+      function localBg(cx, cy, R) {
+        var x0 = Math.max(0, cx - R), x1 = Math.min(w, cx + R + 1);
+        var y0 = Math.max(0, cy - R), y1 = Math.min(h, cy + R + 1);
+        return (integral[y1 * (w + 1) + x1] - integral[y0 * (w + 1) + x1] -
+                integral[y1 * (w + 1) + x0] + integral[y0 * (w + 1) + x0]) /
+               ((x1 - x0) * (y1 - y0));
+      }
+      var ink = new Uint8Array(w * h), inkCount = 0;
+      for (y = 0; y < h; y++) {
+        var iy0 = Math.max(0, y - 12), iy1 = Math.min(h, y + 13);
+        for (x = 0; x < w; x++) {
+          var ix0 = Math.max(0, x - 12), ix1 = Math.min(w, x + 13);
+          var bgMean = (integral[iy1 * (w + 1) + ix1] -
+                        integral[iy0 * (w + 1) + ix1] -
+                        integral[iy1 * (w + 1) + ix0] +
+                        integral[iy0 * (w + 1) + ix0]) /
+                       ((ix1 - ix0) * (iy1 - iy0));
+          if (bgMean - gray[y * w + x] > 28) {
+            ink[y * w + x] = 1; inkCount++;
+          }
+        }
+      }
+      var removed = new Uint8Array(w * h);
+      /* 2. 蓝笔抑制 */
+      var blue = new Uint8Array(w * h), blueInk = 0;
+      for (i = 0; i < w * h; i++) {
+        var r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+        if (b - r > 35 && b - g > 15 && b > 70) {
+          blue[i] = 1; if (ink[i]) blueInk++;
+        }
+      }
+      if (blueInk > 0.0001 * w * h && blueInk < 0.35 * Math.max(1, inkCount)) {
+        var blueDil = dilateMask(blue, w, h, 2);
+        var blueHalo = dilateMask(blue, w, h, 3);
+        for (i = 0; i < w * h; i++) {
+          r = data[i * 4]; g = data[i * 4 + 1]; b = data[i * 4 + 2];
+          if ((blueDil[i] && (blue[i] || ink[i])) ||
+              (blueHalo[i] && b - r > 28 && b - g > 12)) {
+            if (!removed[i]) stats.blueRemoved++;
+            removed[i] = 1;
+          }
+        }
+      }
+      var scale = (w * h) / (2048 * 945);
+      if (!loose) {
+        /* 3a. 黑手写大字母团块 */
+        var ink2 = new Uint8Array(w * h);
+        for (i = 0; i < w * h; i++) ink2[i] = ink[i] && !removed[i] ? 1 : 0;
+        var comps = inkComponents(ink2, w, h, 40);
+        var letterHs = comps.filter(function (c) {
+          return c.area >= Math.max(30, 80 * scale) && c.fill > 0.3 &&
+                 c.bh <= 120;
+        }).map(function (c) { return c.bh; }).sort(function (a, b) { return a - b; });
+        var capH = letterHs.length
+          ? letterHs[Math.floor(letterHs.length * 0.9)] : 24;
+        var candidates = [], killMask = new Uint8Array(w * h);
+        comps.forEach(function (c) {
+          if (!c.pixels) return;
+          var touch = c.minX <= 1 || c.minY <= 1 ||
+                      c.maxX >= w - 2 || c.maxY >= h - 2;
+          var bigLetter = c.bh > 0.065 * h && c.bh < 0.35 * h &&
+            c.bh > 1.6 * capH && c.bw < 3 * c.bh && c.fill > 0.17;
+          var edgeGiant = touch && c.bh > 0.12 * h && c.bw > 0.05 * w &&
+            c.fill < 0.16;
+          var borderStrip = touch &&
+            ((c.bw < 0.02 * w && c.bh > 0.5 * h) ||
+             (c.bh < 0.02 * h && c.bw > 0.5 * w));
+          if (bigLetter) candidates.push(c);
+          else if (edgeGiant || borderStrip) {
+            c.pixels.forEach(function (p) { killMask[p] = 1; });
+            stats.blackRemoved += c.area;
+          }
+        });
+        /* 只抹成群落在下部/边缘的候选，中心区域的大团块多半
+           是印刷结构，不连带误杀；中心手写是已知边界 */
+        var periph = candidates.filter(function (c) {
+          var cx = (c.minX + c.maxX) / 2, cy = (c.minY + c.maxY) / 2;
+          return cy > 0.55 * h || cx < 0.15 * w || cx > 0.85 * w;
+        });
+        if (periph.length >= 3) {
+          periph.forEach(function (c) {
+            c.pixels.forEach(function (p) { killMask[p] = 1; });
+            stats.blackRemoved += c.area;
+          });
+        }
+        var killDil = dilateMask(killMask, w, h, 2);
+        for (i = 0; i < w * h; i++) if (killDil[i]) removed[i] = 1;
+      }
+      /* 抹除区填回本地背景色，不留白影 */
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        i = y * w + x;
+        if (removed[i]) {
+          var fill = Math.min(255, localBg(x, y, 15) + 12);
+          data[i * 4] = fill; data[i * 4 + 1] = fill; data[i * 4 + 2] = fill;
+          data[i * 4 + 3] = 255;
+        }
+      }
+      if (!loose) {
+        /* 3b. 区域裁切：空白带外手写证据占优的尾部裁掉 */
+        var ink3 = new Uint8Array(w * h);
+        for (i = 0; i < w * h; i++) ink3[i] = ink[i] && !removed[i] ? 1 : 0;
+        var comps3 = inkComponents(ink3, w, h, 40);
+        var trusted = new Uint8Array(ink3), susp = new Uint8Array(w * h);
+        var minBandArea = Math.max(60, 200 * scale);
+        comps3.forEach(function (c) {
+          if (c.pixels && c.area >= minBandArea &&
+              c.bh > 0.055 * h && c.fill > 0.14 && c.bw < 1.5 * c.bh) {
+            c.pixels.forEach(function (p) { trusted[p] = 0; susp[p] = 1; });
+          }
+        });
+        var evid = new Uint8Array(w * h);
+        for (i = 0; i < w * h; i++) evid[i] = removed[i] || susp[i] ? 1 : 0;
+        function zoneCuts(axis) {
+          /* axis 0=纵向(行) 1=横向(列)；返回 [起始切点, 结束切点) */
+          var n = axis === 0 ? h : w, other = axis === 0 ? w : h;
+          var tProj = new Float64Array(n + 1), eProj = new Float64Array(n + 1);
+          for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) {
+            var idx = yy * w + xx, pos = axis === 0 ? yy : xx;
+            if (trusted[idx]) tProj[pos + 1]++;
+            if (evid[idx]) eProj[pos + 1]++;
+          }
+          for (var k = 0; k < n; k++) {
+            tProj[k + 1] += tProj[k]; eProj[k + 1] += eProj[k];
+          }
+          var totalT = tProj[n];
+          if (!totalT) return [0, n];
+          var ivs = [];
+          comps3.forEach(function (c) {
+            if (c.area < minBandArea) return;
+            var hasTrusted = c.pixels && c.pixels.some(function (p) {
+              return trusted[p];
+            });
+            if (!hasTrusted) return;
+            ivs.push(axis === 0 ? [c.minY, c.maxY + 1] : [c.minX, c.maxX + 1]);
+          });
+          ivs.sort(function (a, b) { return a[0] - b[0]; });
+          var merged = [];
+          ivs.forEach(function (iv) {
+            if (merged.length && iv[0] <= merged[merged.length - 1][1]) {
+              merged[merged.length - 1][1] =
+                Math.max(merged[merged.length - 1][1], iv[1]);
+            } else merged.push([iv[0], iv[1]]);
+          });
+          var cutStart = 0, cutEnd = n;
+          for (var m = 0; m + 1 < merged.length; m++) {
+            var e0 = merged[m][1], s1 = merged[m + 1][0], gap = s1 - e0;
+            if (gap < 0.03 * n) continue;
+            var mid = Math.floor((e0 + s1) / 2);
+            var belowT = totalT - tProj[mid], belowE = eProj[n] - eProj[mid];
+            var aboveT = tProj[mid], aboveE = eProj[mid];
+            var pad = Math.min(Math.floor(gap / 2), Math.floor(0.04 * n));
+            if (belowE > belowT && belowT < 0.18 * totalT &&
+                aboveT > 0.7 * totalT) {
+              cutEnd = Math.min(cutEnd, e0 + pad);
+            }
+            if (aboveE > aboveT && aboveT < 0.18 * totalT &&
+                belowT > 0.7 * totalT) {
+              cutStart = Math.max(cutStart, s1 - pad);
+            }
+          }
+          /* 手写全抹后尾部只剩空白时，按可信墨迹范围收边；
+             边缘的合法结构是可信墨迹，不会被收掉 */
+          var spanFirst = -1, spanLast = -1;
+          for (var s = 0; s < n; s++) {
+            if (tProj[s + 1] - tProj[s] > other * 0.001) {
+              if (spanFirst < 0) spanFirst = s;
+              spanLast = s;
+            }
+          }
+          if (spanFirst >= 0) {
+            var spanPad = Math.floor(0.04 * n);
+            /* 只收有手写证据的空白边，纯空白边保留作分割上下文 */
+            if (spanFirst > 0.08 * n && eProj[spanFirst] > 0) {
+              cutStart = Math.max(cutStart, spanFirst - spanPad);
+            }
+            if (n - 1 - spanLast > 0.08 * n &&
+                eProj[n] - eProj[spanLast + 1] > 0) {
+              cutEnd = Math.min(cutEnd, spanLast + 1 + spanPad);
+            }
+          }
+          return [cutStart, cutEnd];
+        }
+        /* 只做纵向区域裁切：横向收边实测会改变分割上下文、
+           让烯二醇图认得更差；侧边手写靠蓝笔/黑团块抑制处理 */
+        var yCut = zoneCuts(0), xCut = [0, w];
+        if (window.console && console.info) {
+          console.info("[clean-photo] zone cuts y=" + yCut.join("-") +
+            "/" + h + " x=" + xCut.join("-") + "/" + w);
+        }
+        if (yCut[1] - yCut[0] <= 0.4 * h) yCut = [0, h];
+        if (xCut[1] - xCut[0] <= 0.4 * w) xCut = [0, w];
+        if (yCut[0] > 0 || yCut[1] < h || xCut[0] > 0 || xCut[1] < w) {
+          var zc = cropData(data, w, xCut[0], yCut[0],
+                            xCut[1] - 1, yCut[1] - 1);
+          data = zc.data; w = zc.w; h = zc.h;
+          stats.zoneCrop = true;
+        }
+      }
+      if (window.console && console.info) {
+        console.info("[clean-photo] " + (loose ? "loose" : "main") +
+          " pageCrop=" + stats.pageCrop + " blue=" + stats.blueRemoved +
+          " black=" + stats.blackRemoved + " zoneCrop=" + stats.zoneCrop +
+          " -> " + w + "x" + h);
+      }
+      return { data: data, w: w, h: h, stats: stats };
+    }
     function compressPhoto(file) {
       return new Promise(function (resolve, reject) {
         var url = URL.createObjectURL(file);
@@ -15733,11 +16064,43 @@
           var dataUrl = render(1280).toDataURL("image/jpeg", 0.86);
           var big = render(2048);
           if (!big.toBlob) {
-            resolve({ dataUrl: dataUrl, decimerBlob: null, rotation: rotation });
+            resolve({ dataUrl: dataUrl, decimerBlob: null,
+                      fallbackBlob: null, rotation: rotation, cleanStats: null });
             return;
           }
-          big.toBlob(function (blob) {
-            resolve({ dataUrl: dataUrl, decimerBlob: blob || null, rotation: rotation });
+          /* 送 DECIMER 的图先自动裁切+手写抑制（主图强清理、
+             备图宽松清理）；清理出错就退回转正原图，不阻塞 */
+          function cleanedCanvas(loose) {
+            try {
+              var bCtx = big.getContext("2d");
+              var imgData = bCtx.getImageData(0, 0, big.width, big.height);
+              var cleaned = cleanPhotoPixels(imgData.data, big.width,
+                                             big.height, loose);
+              var cv = document.createElement("canvas");
+              cv.width = cleaned.w; cv.height = cleaned.h;
+              var cCtx = cv.getContext("2d");
+              var outData = cCtx.createImageData(cleaned.w, cleaned.h);
+              outData.data.set(cleaned.data);
+              cCtx.putImageData(outData, 0, 0);
+              return { canvas: cv, stats: cleaned.stats };
+            } catch (err) { return null; }
+          }
+          var mainClean = cleanedCanvas(false);
+          var looseClean = cleanedCanvas(true);
+          var mainCanvas = mainClean ? mainClean.canvas : big;
+          mainCanvas.toBlob(function (blob) {
+            if (!looseClean || !looseClean.canvas.toBlob) {
+              resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
+                        fallbackBlob: null, rotation: rotation,
+                        cleanStats: mainClean ? mainClean.stats : null });
+              return;
+            }
+            looseClean.canvas.toBlob(function (fallbackBlob) {
+              resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
+                        fallbackBlob: fallbackBlob || null,
+                        rotation: rotation,
+                        cleanStats: mainClean ? mainClean.stats : null });
+            }, "image/jpeg", 0.92);
           }, "image/jpeg", 0.92);
         };
         img.onerror = function () {
@@ -15758,6 +16121,7 @@
       compressPhoto(file).then(function (photo) {
         photoDataUrl = photo.dataUrl;
         photoDecimerBlob = photo.decimerBlob;
+        photoDecimerFallbackBlob = photo.fallbackBlob || null;
         $("#photoReview").innerHTML = "";
         $("#photoResult").innerHTML = "";
         var img = $("#photoPreview");
@@ -15765,12 +16129,19 @@
         img.hidden = false;
         $("#photoSolveBtn").disabled = false;
         $("#photoClearBtn").hidden = false;
-        status.textContent = photo.rotation
-          ? "已自动把图片转正。题目占满画面、字迹清楚，识别最准。"
-          : "图片已准备好。题目占满画面、字迹清楚，识别最准。";
+        var cleanedNote = photo.cleanStats &&
+          (photo.cleanStats.blueRemoved > 200 ||
+           photo.cleanStats.blackRemoved > 200 ||
+           photo.cleanStats.zoneCrop || photo.cleanStats.pageCrop)
+          ? "已自动裁切并清理手写批注，只把题目结构送去识别。" : "";
+        status.textContent = (photo.rotation
+          ? "已自动把图片转正。"
+          : "图片已准备好。") + cleanedNote +
+          "题目占满画面、字迹清楚，识别最准。";
       }).catch(function (err) {
         photoDataUrl = "";
         photoDecimerBlob = null;
+        photoDecimerFallbackBlob = null;
         $("#photoSolveBtn").disabled = true;
         status.textContent = err.message;
       });
@@ -15786,6 +16157,7 @@
     $("#photoClearBtn").addEventListener("click", function () {
       photoDataUrl = "";
       photoDecimerBlob = null;
+      photoDecimerFallbackBlob = null;
       $("#photoPreview").hidden = true;
       $("#photoPreview").removeAttribute("src");
       $("#photoSolveBtn").disabled = true;
@@ -15863,7 +16235,7 @@
       }
       return pump();
     }
-    function recognizeWithDecimer(control, onState) {
+    function recognizeWithDecimer(control, onState, blobOverride, isRetry) {
       function opts(extra) {
         if (control.controller) extra.signal = control.controller.signal;
         return extra;
@@ -15874,7 +16246,7 @@
       }
       onState("DECIMER：正在上传图片认结构…");
       var form = new FormData();
-      form.append("files", photoImageBlob(), "question.jpg");
+      form.append("files", blobOverride || photoImageBlob(), "question.jpg");
       return fetch(DECIMER_URL + "/upload", opts({ method: "POST", body: form }))
         .then(function (resp) { return check(resp, "上传").json(); })
         .then(function (uploaded) {
@@ -15906,7 +16278,36 @@
              分歧自动裁决；缺失/失败静默降级，行为与旧版一致
              （RDKit 清洗字段优先，前端同口径兜一遍，清洗不了的
              保留原文让用户在核对卡改）。返回 {structures, dualCheck} */
-          return adjudicateDualStructures(list, out.molscribe);
+          var result = adjudicateDualStructures(list, out.molscribe);
+          /* 清理误伤兜底：主图（强清理）认出的结构无一可用或
+             噪声占绝大多数时，自动换宽松清理版重试一次，取
+             可用结构更多、噪声更少的一份；只重试一次，不弹窗 */
+          var noiseCount = list.filter(function (item) {
+            return implausibleSmilesNoise(decimerItemSmiles(item));
+          }).length;
+          var usable = result.structures.length -
+            (result.dualCheck.bothInvalid || []).length;
+          result._noiseCount = noiseCount;
+          result._usable = usable;
+          var noiseRatio = list.length ? noiseCount / list.length : 1;
+          if (!isRetry && photoDecimerFallbackBlob &&
+              (usable <= 0 || noiseRatio >= 0.67)) {
+            onState("DECIMER：清理版认出的结构噪声偏多，换宽松版重试一次…");
+            return recognizeWithDecimer(control, onState,
+              photoDecimerFallbackBlob, true).then(function (retry) {
+              var mainScore = usable * 2 - noiseCount;
+              var retryScore = (retry._usable || 0) * 2 -
+                (retry._noiseCount || 0);
+              if (window.console && console.info) {
+                console.info("[clean-photo] retry loose: main usable=" +
+                  usable + " noise=" + noiseCount + ", loose usable=" +
+                  retry._usable + " noise=" + retry._noiseCount +
+                  " -> " + (retryScore > mainScore ? "loose" : "main"));
+              }
+              return retryScore > mainScore ? retry : result;
+            }).catch(function () { return result; });
+          }
+          return result;
         });
     }
 
