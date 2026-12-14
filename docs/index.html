@@ -256,6 +256,11 @@
         display: block; width: 100%; height: 136px; margin-top: 9px;
         border: 1px solid var(--line); border-radius: 11px; background: #101827;
       }
+      .smiles-2d-own {
+        background: #ffffff; display: flex; align-items: center;
+        justify-content: center; overflow: hidden;
+      }
+      .smiles-2d-own svg { max-width: 100%; max-height: 100%; }
       ol.steps { margin: 6px 0; padding-left: 24px; }
       ol.steps li { margin: 8px 0; }
       ol.steps li::marker { color: var(--accent-text); font-family: var(--mono); font-weight: 700; font-size: 13px; }
@@ -914,7 +919,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（Hugging Face 模型 arun-elr/retro-lm-0.6b 没有在线推理接口，部署到本站 Space 之前先用本页课本断键规则版只看产物倒推前体，页面上会标明是哪一版）；校验失败时图上会标注。82 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（Hugging Face 模型 arun-elr/retro-lm-0.6b 没有在线推理接口，部署到本站 Space 之前先用本页课本断键规则版只看产物倒推前体，页面上会标明是哪一版）；校验失败时图上会标注。82 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制，带电原子还带氢的（质子化羰基、铵、氢氧根等）改用本页平面渲染，保证电荷紧贴带电原子、不落到氢后面。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
       <ol class="steps">
         <li><b>已做程序回归</b>：本科核心家族，以及 Dess–Martin、Swern 活化碎裂、Jones、Lindlar、Suzuki 膦配体与碱阳离子、Heck、Sonogashira、烯烃复分解、Beckmann、Curtius、Baeyer–Villiger、Cannizzaro、安息香（氰根路线）、Strecker、Mannich、HWE。本轮 60 个案例（旧 39 + 新 21）通过守恒、价态、箭头引用和产物同构校验。</li>
         <li><b>概念层或骨架简化</b>：Sharpless 环氧化/双羟化只画键的净变化，不画手性络合物；光化学 [2+2]、Norrish I/II 不画激发态本身；Dess–Martin 芳环骨架、Grubbs 配体、NHC 卡宾骨架（安息香目前只按氰根路线）、有机金属配位几何与氧化态/电子计数细节、真实金属表面结构均未完整画出。</li>
@@ -2380,7 +2385,8 @@
           nt(345, 20, "γ-OH", "amber"), nt(500, 232, "醛基 C1")
         ];
         if (cfg.protonated) {
-          items.push(b(135, 175, 90, 106, 2), t(82, 98, "HO", "O"), ch(52, 72, "+"),
+          /* + 贴在 O 的右上（HO 里 O 在右边），不标到 H 那边 */
+          items.push(b(135, 175, 90, 106, 2), t(82, 98, "HO", "O"), ch(116, 78, "+"),
             lp(316, 42, 20));
         } else {
           items.push(b(135, 175, 90, 106, 2), t(84, 98, "O", "O"), lp(66, 80, -35), lp(316, 42, 20));
@@ -2412,7 +2418,7 @@
         if (cfg.leaving === "HO") {
           items.push(b(215, 120, 126, 140), t(112, 144, "HO", "O"));
         } else if (cfg.leaving === "water") {
-          items.push(b(215, 120, 130, 140), t(104, 144, "OH₂", "O"), ch(76, 114, "+"));
+          items.push(b(215, 120, 130, 140), t(104, 144, "OH₂", "O"), ch(78, 120, "+"));
         }
         if (cfg.ringH) {
           items.push(b(350, 112, 350, 54), t(350, 46, "H", "H"), ch(384, 94, "+"));
@@ -2459,7 +2465,8 @@
         if (cfg.leaving === "OH") {
           items.push(b(285, 170, 285, 248), t(285, 262, "OH", "O"));
         } else if (cfg.leaving === "water") {
-          items.push(b(285, 170, 285, 248), t(285, 264, "OH₂", "O"), ch(330, 246, "+"));
+          /* + 贴在 O 的左上（OH₂ 里 O 在左边），不标到 H₂ 后面 */
+          items.push(b(285, 170, 285, 248), t(285, 264, "OH₂", "O"), ch(248, 242, "+"));
         }
         if (cfg.ethoxyH) {
           items.push(b(385, 140, 385, 88), t(385, 80, "H", "H"), ch(418, 122, "+"));
@@ -2941,7 +2948,7 @@
               scene: sc(332, [
                 benzene(285, 208, 82, [1, 3, 5]),
                 t(192, 50, "O", "O"), b(210, 50, 264, 50, 2), t(285, 50, "N", "N"),
-                b(306, 50, 360, 50, 2), t(380, 50, "O", "O"), ch(322, 22, "+"),
+                b(306, 50, 360, 50, 2), t(380, 50, "O", "O"), ch(310, 20, "+"),
                 lp(380, 78, 0)
               ]),
               options: [
@@ -4407,11 +4414,32 @@
           caption: caption, smiles: item.smiles, name: item.name } };
     }
     /* 2D 结构式交给 SmilesDrawer（考试要看的是这个）；CDN 没加载到就跳过，3D 球棍照常 */
+    /* 带电原子还带着氢（=O⁺H、–O⁺H2、N⁺H4、O⁻H）时不用
+       SmilesDrawer：电荷必须紧贴带电原子本身、不能落到氢后面，
+       这条规则只有本页的平面渲染（labelSVGText）保证得了，所以
+       这类结构卡和机理图共用同一套画法；中性结构照旧 SmilesDrawer。 */
+    function chargedHydrogenLabel(smiles) {
+      try {
+        var st = parseSMILES(smiles);
+        return st.atoms.some(function (a, i) { return a.charge && implicitH(st, i) > 0; });
+      } catch (err) { return false; }
+    }
     function drawSmiles2D(host, groups) {
-      if (!window.SmilesDrawer || !host) return;
+      if (!host) return;
       var cards = host.children;
       groups.forEach(function (g, i) {
         if (!g.smiles || !cards[i]) return;
+        if (chargedHydrogenLabel(g.smiles)) {
+          try {
+            var own = mechSideSVG([{ smiles: g.smiles, label: "" }], [],
+              { aria: (g.name || g.smiles) + " 2D 结构式" });
+            if (!own.errors.length) {
+              cards[i].appendChild(el("div", "smiles-2d smiles-2d-own", own.svg));
+              return;
+            }
+          } catch (err) { /* 本页画不出就退回 SmilesDrawer */ }
+        }
+        if (!window.SmilesDrawer) return;
         var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "smiles-2d");
         svg.setAttribute("role", "img");
@@ -4840,17 +4868,30 @@
       var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="#141414" font-size="19" ' +
         'font-weight="650" text-anchor="middle" dominant-baseline="central" ' +
         'style="paint-order:stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">';
-      var shift = 0;
-      String(text).split("").forEach(function (ch) {
+      /* 电荷紧贴元素符号右上，不排到整串标签末尾：质子化羰基是
+         =O⁺H、离去的水是 –O⁺H2、铵是 N⁺H4、氢氧根是 O⁻H，+ / −
+         永远落在带电的那个原子上，不落在氢后面。氢翻到左边的
+         H2O⁺–、HO⁻– 元素符号本来就在最右，照同一条规则自然对。
+         总宽和元素位置没变，atomLabelMetrics 的边框/裁键/箭头避让
+         不用跟着改。 */
+      var shift = 0, chars = String(text).split("");
+      var at = el ? String(text).indexOf(el) : -1;
+      var chargeAt = at < 0 ? chars.length : at + String(el).length;
+      if (chars[chargeAt] === "*") chargeAt++;
+      function chargeTspan() {
+        var s = '<tspan dy="' + (-9 - shift) + '" font-size="15" font-weight="800" fill="#d81e1e">' +
+          (Math.abs(charge) > 1 ? Math.abs(charge) : "") + (charge > 0 ? "+" : "−") + "</tspan>";
+        shift = -9;
+        return s;
+      }
+      chars.forEach(function (ch, i) {
+        if (charge && i === chargeAt) out += chargeTspan();
         var target = /\d/.test(ch) ? 4 : 0;
         out += '<tspan dy="' + (target - shift) + '"' +
           (target ? ' font-size="13.5"' : "") + ">" + esc(ch) + "</tspan>";
         shift = target;
       });
-      if (charge) {
-        out += '<tspan dy="' + (-9 - shift) + '" font-size="15" font-weight="800" fill="#d81e1e">' +
-          (Math.abs(charge) > 1 ? Math.abs(charge) : "") + (charge > 0 ? "+" : "−") + "</tspan>";
-      }
+      if (charge && chargeAt >= chars.length) out += chargeTspan();
       return out + "</text>";
     }
     /* 夺质子步的氢必须真的画出来，箭头才有地方落。AI 常把吡咯写成
