@@ -1,0 +1,32 @@
+name: Mechanism regression
+
+# 骨架锁定机理引擎回归：从 docs/index.html 抽取内联脚本在 Node 里
+# 跑 tests/cases.js 的全部用例（守恒/价态/箭头引用/产物同构）。
+# 页面或测试一改就自动跑，推坏机理引擎会在这里变红。
+on:
+  push:
+    paths:
+      - "docs/index.html"
+      - "tests/**"
+      - ".github/workflows/mechanism-regression.yml"
+  pull_request:
+    paths:
+      - "docs/index.html"
+      - "tests/**"
+      - ".github/workflows/mechanism-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mechanism-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run mechanism regression cases
+        run: node tests/run.js
