@@ -914,7 +914,14 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（Hugging Face 模型 arun-elr/retro-lm-0.6b 没有在线推理接口，部署到本站 Space 之前先用本页课本断键规则版只看产物倒推前体，页面上会标明是哪一版）；校验失败时图上会标注。82 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。机理覆盖：本科核心家族加 Dess–Martin、Swern 活化碎裂、Jones、Lindlar、Suzuki 膦配体与碱阳离子、Heck、Sonogashira、烯烃复分解、Beckmann、Curtius、Baeyer–Villiger、Cannizzaro、安息香、Strecker、Mannich、HWE；Sharpless 环氧化/双羟化和光化学 [2+2]、Norrish 是概念层（手性络合物和激发态不画骨架，只画键的净变化并在图注写清）。仍未覆盖：电化学、酶催化、C–H 活化、不对称催化配体骨架、真实金属表面结构。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（Hugging Face 模型 arun-elr/retro-lm-0.6b 没有在线推理接口，部署到本站 Space 之前先用本页课本断键规则版只看产物倒推前体，页面上会标明是哪一版）；校验失败时图上会标注。82 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
+      <ol class="steps">
+        <li><b>已做程序回归</b>：本科核心家族，以及 Dess–Martin、Swern 活化碎裂、Jones、Lindlar、Suzuki 膦配体与碱阳离子、Heck、Sonogashira、烯烃复分解、Beckmann、Curtius、Baeyer–Villiger、Cannizzaro、安息香（氰根路线）、Strecker、Mannich、HWE。本轮 60 个案例（旧 39 + 新 21）通过守恒、价态、箭头引用和产物同构校验。</li>
+        <li><b>概念层或骨架简化</b>：Sharpless 环氧化/双羟化只画键的净变化，不画手性络合物；光化学 [2+2]、Norrish I/II 不画激发态本身；Dess–Martin 芳环骨架、Grubbs 配体、NHC 卡宾骨架（安息香目前只按氰根路线）、有机金属配位几何与氧化态/电子计数细节、真实金属表面结构均未完整画出。</li>
+        <li><b>尚未验证</b>：新增类别的真实拍照全链路（DECIMER 认结构 + AI 定步序）还没实拍验证；逆合成规则本轮没有同步扩充。</li>
+        <li><b>仍未覆盖</b>：电化学、酶催化、C–H 活化、不对称催化配体骨架与过渡态模型。</li>
+      </ol>
+    </footer>
 
     <script>
     "use strict";
