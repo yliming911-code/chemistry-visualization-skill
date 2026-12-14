@@ -7726,8 +7726,14 @@
     function cleanedDecimerSmiles(raw) {
     var s = normalizeSmilesFragment(raw);
     if (!s) return "";
+    /* 几十个重复小片段（CC.CC.CC…）是分割噪声，不是盐/混合物 */
+    if (s.split(".").filter(Boolean).length > 8) return "";
     var best = null;
     s.split(".").filter(Boolean).forEach(function (frag) {
+    /* 噪声片段（冷门元素/超大碳链）不参与选优：烯二醇实测中
+       正确片段与 [X]/[Y] 噪声片段同串返回，选错就整串报废 */
+    if (typeof implausibleSmilesNoise === "function" &&
+        implausibleSmilesNoise(frag)) return;
     var st;
     try { st = parseSMILES(frag);} catch (e) { return;}
     var heavy = st.atoms.filter(function (a) { return a.el!== "H";}).length;
@@ -7768,6 +7774,22 @@
     console.warn 后台日志。context 可选 {products:[SMILES],
     formulas:[分子式]}，拍照流程暂不传（产物未知），留给已知
     产物/分子式的调用方和单测。 */
+    /* 噪声结构判据：冷门元素（Y/In/U 等分割误认产物）或超大碳链。
+       解析器不认识冷门元素会直接抛错，所以先用文本判据拦。 */
+    function implausibleSmilesNoise(s) {
+      var str = String(s || "");
+      var plausible = { H:1, B:1, C:1, N:1, O:1, F:1, Si:1, P:1, S:1,
+        Cl:1, Br:1, I:1, Li:1, Na:1, K:1, Mg:1, Ca:1, Al:1, Fe:1,
+        Cu:1, Zn:1, Se:1, Sn:1, Hg:1, Pb:1, Cr:1, Mn:1, Ni:1,
+        Pd:1, Pt:1, R:1 };
+      var m, re = /\[(\d*)([A-Z][a-z]?)/g;
+      while ((m = re.exec(str))) {
+        if (!plausible[m[2]]) return true;
+      }
+      var carbons = (str.match(/C(?![a-z])/g) || []).length +
+        (str.match(/c/g) || []).length;
+      return carbons > 90;
+    }
     function dualCandidateInfo(raw, serverValid, reportedFormula) {
       var info = { raw: String(raw || "").trim(), smiles: "", valid: false,
         reason: "", formula: "",
@@ -7775,13 +7797,34 @@
         counts: null, charge: 0, identity: "", relaxed: null };
       if (!info.raw) { info.reason = "empty"; return info; }
       info.smiles = cleanedDecimerSmiles(info.raw);
-      if (serverValid === false) { info.reason = "rdkit-invalid"; return info; }
+      if (!info.smiles && implausibleSmilesNoise(info.raw)) {
+        info.reason = "implausible-noise"; return info;
+      }
       if (!info.smiles) { info.reason = "unparseable"; return info; }
       var st;
       try { st = parseSMILES(info.smiles); }
       catch (e) { info.reason = "unparseable"; return info; }
       if (!st.atoms.length) { info.reason = "empty"; return info; }
       if (structureValenceIssue(st)) { info.reason = "valence"; return info; }
+      /* 服务端判无效但清洗后片段本地校验通过（噪声片段拖累整串，
+         如烯二醇正确片段与 [X]/[Y] 同串）时放行清洗结果；
+         清洗前后无变化仍尊重服务端判定。 */
+      if (serverValid === false && info.smiles === info.raw) {
+        info.reason = "rdkit-invalid"; return info;
+      }
+      /* 噪声拦截（2026-12-14 烯二醇图实测）：手写批注/邻题被分割
+         误认时会给出含 Y、In 等冷门元素或上百碳长链的「合法」
+         SMILES，价态检查拦不住。这类结构在课本机理题里不可能
+         出现，判无效，让双模型裁决走救回/重拍路径，不进骨架锁定。 */
+      var plausibleEls = { H:1, B:1, C:1, N:1, O:1, F:1, Si:1, P:1, S:1,
+        Cl:1, Br:1, I:1, Li:1, Na:1, K:1, Mg:1, Ca:1, Al:1, Fe:1,
+        Cu:1, Zn:1, Se:1, Sn:1, Hg:1, Pb:1, Cr:1, Mn:1, Ni:1,
+        Pd:1, Pt:1, R:1 };
+      var heavyAtoms = st.atoms.filter(function (a) { return a.el !== "H"; });
+      if (heavyAtoms.length > 90 ||
+          heavyAtoms.some(function (a) { return !plausibleEls[a.el]; })) {
+        info.reason = "implausible-noise"; return info;
+      }
       info.valid = true;
       info.formula = formulaOf(st).replace(/ \([^)]*\)$/, "");
       info.counts = structCounts(st);
@@ -7827,7 +7870,12 @@
         /* 静默降级：与旧版逐字一致，清洗不了的保留原文进核对卡 */
         var legacy = list.map(function (item) {
           var raw = decimerItemSmiles(item);
-          return cleanedDecimerSmiles(raw) || raw;
+          var cleaned = cleanedDecimerSmiles(raw) || raw;
+          /* 冷门元素/超大碳链噪声直接丢弃，不进核对卡 */
+          if (cleaned && implausibleSmilesNoise(cleaned)) {
+            return "";
+          }
+          return cleaned;
         }).filter(Boolean);
         return { structures: legacy, dualCheck: { status: "missing",
           checked: 0, agreed: 0, disagreed: 0, rescued: 0,
@@ -7919,8 +7967,17 @@
       });
       var out = [], items = [], bothInvalid = [];
       var checked = 0, agreed = 0, disagreed = 0, rescued = 0;
+      /* 已有有效结构时，噪声条目（冷门元素/超大碳链）直接丢弃，
+         不进核对卡污染骨架锁定；全是噪声才保留提示重拍。 */
+      var hasValidChosen = entries.some(function (e) {
+        return e.chosen && e.outcome !== "both-invalid" &&
+          e.outcome !== "empty";
+      });
       entries.forEach(function (e) {
         if (e.outcome === "empty" || !e.chosen) return;
+        if (hasValidChosen && e.outcome === "both-invalid" &&
+            (e.decimer.reason === "implausible-noise" ||
+             e.molscribe.reason === "implausible-noise")) return;
         var line = out.length;
         out.push(e.chosen);
         if (e.decimer.valid && e.molscribe.valid) {
@@ -15474,7 +15531,8 @@
       });
       if (aspectWeight) aspect /= aspectWeight;
       /* 字母级证据：高宽比 + 下标小字相对大字偏下 */
-      var letters = photoComponents(mask, w, h).filter(function (c) {
+      var allComps = photoComponents(mask, w, h);
+      var letters = allComps.filter(function (c) {
         var bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1;
         return bh >= 6 && bh <= 52 && bw >= 2 && bw <= 72 && c.area >= 12;
       });
@@ -15549,8 +15607,47 @@
         y = yEnd;
       }
       if (bandWeight) bandOff /= bandWeight;
-      return aspect * 1.2 - bandOff * 8 +
-        sub * (subVotes >= 3 ? 0.8 : 0.2) +
+      /* 小点证据（2026-12-14 烯二醇横图翻车后加）：i 的点、孤对
+         电子点、上标负号这类小团块在正图里位于字母中心上方，
+         倒置后跑到下方；三张真实图（烯二醇/阿司匹林答案/反应式
+         裁剪）小点相对偏移中位数正图皆为负、倒置皆为正。原有
+         下标与行带重心两项在带手写批注的图上会被带偏，故小点
+         权重最高、行带权重下调。 */
+      var tinyOff = 0, tinyVotes = 0;
+      var textLetters = allComps.filter(function (c) {
+        var bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1;
+        return bh >= 10 && bh <= 32 && bw >= 3 && bw <= 28 && c.area >= 15;
+      });
+      var tinyComps = allComps.filter(function (c) {
+        var bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1;
+        return bh <= 7 && bw <= 10 && c.area >= 4;
+      });
+      if (textLetters.length >= 8 && tinyComps.length) {
+        var offs = [];
+        tinyComps.forEach(function (t) {
+          var tcx = (t.minX + t.maxX) / 2, tcy = (t.minY + t.maxY) / 2;
+          var best = null;
+          textLetters.forEach(function (L) {
+            var lcx = (L.minX + L.maxX) / 2, lcy = (L.minY + L.maxY) / 2;
+            if (Math.abs(lcx - tcx) < 40 && Math.abs(lcy - tcy) < 35) {
+              var dist = Math.abs(L.minX - t.minX);
+              if (!best || dist < best.dist) {
+                best = { dist: dist,
+                  off: (tcy - lcy) / (L.maxY - L.minY + 1) };
+              }
+            }
+          });
+          if (best) offs.push(best.off);
+        });
+        if (offs.length >= 8) {
+          offs.sort(function (a, b) { return a - b; });
+          tinyOff = offs[Math.floor(offs.length / 2)];
+          tinyVotes = offs.length;
+        }
+      }
+      return aspect * 1.2 - bandOff * 3 +
+        sub * (subVotes >= 3 ? 0.4 : 0.1) -
+        tinyOff * (tinyVotes >= 8 ? 2 : 0) +
         Math.log(Math.max(medHW, 0.2)) * 0.5;
     }
     function rotateGray(gray, w, h, deg) {
@@ -15575,7 +15672,7 @@
       var best = scores.reduce(function (a, b) {
         return b.score > a.score ? b : a; });
       var margin = best.score - scores[0].score;
-      var need = best.deg === 180 ? 0.4 : 0.5;
+      var need = best.deg === 180 ? 0.25 : 0.5;
       var chosen = best.deg && margin >= need ? best.deg : 0;
       if (window.console && console.info) {
         console.info("[orientation] scores " +
