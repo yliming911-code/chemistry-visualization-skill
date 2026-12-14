@@ -796,7 +796,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，生成物对不上图上给定中间体或产物时程序会自动换候选位点重试（比对按结构同构算，芳香与 Kekulé 等写法差异不算对不上），中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会做逆合成核验：只看产物倒推原料、再和起始物比对（模型没部署好之前用本页课本断键规则版，页面会写清用的是哪一版、模型卡在哪一步，核验失败不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，生成物对不上图上给定中间体或产物时程序会自动换候选位点重试（比对按结构同构算，芳香与 Kekulé 等写法差异不算对不上），中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会做逆合成核验：只看产物倒推原料、再和起始物比对（本站 Space 的 ReactionT5v2 逆合成模型先给五组整套候选，只有某一组对上起始物或机理前体才采信；专利数据模型对课本小分子可能胡说，候选对不上、接口冷启动超时或报错时都降级本页课本断键规则版，并写清原因，核验失败不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -919,11 +919,11 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（Hugging Face 模型 arun-elr/retro-lm-0.6b 没有在线推理接口，部署到本站 Space 之前先用本页课本断键规则版只看产物倒推前体，页面上会标明是哪一版）；校验失败时图上会标注。82 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制，带电原子还带氢的（质子化羰基、铵、氢氧根等）改用本页平面渲染，保证电荷紧贴带电原子、不落到氢后面。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（本站 Space 已部署 sagawa/ReactionT5v2-retrosynthesis-USPTO_50k，现有 CPU 运行；五组整套候选逐组与起始物或机理前体比对，只有对上才采信。专利数据模型对课本小分子可能胡说，候选对不上、冷启动超时或接口消失时保留本页课本断键规则降级，页面会标明原因）；校验失败时图上会标注。82 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。真实 RDKit 二维坐标接口也已部署在本站 Space：单分子结构卡先立即用现有画法出图，坐标回来且原子顺序验过后再优先换成 RDKit 坐标，失败或超时保留回退图；机理图为保证弯箭头落点和多分子排版稳定，仍用页内同步布局。其余回退 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制，带电原子还带氢的（质子化羰基、铵、氢氧根等）改用本页平面渲染，保证电荷紧贴带电原子、不落到氢后面。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
       <ol class="steps">
-        <li><b>已做程序回归</b>：本科核心家族，以及 Dess–Martin、Swern 活化碎裂、Jones、Lindlar、Suzuki 膦配体与碱阳离子、Heck、Sonogashira、烯烃复分解、Beckmann、Curtius、Baeyer–Villiger、Cannizzaro、安息香（氰根路线）、Strecker、Mannich、HWE。本轮 60 个案例（旧 39 + 新 21）通过守恒、价态、箭头引用和产物同构校验。</li>
+        <li><b>已做程序回归</b>：本科核心家族，以及 Dess–Martin、Swern 活化碎裂、Jones、Lindlar、Suzuki 膦配体与碱阳离子、Heck、Sonogashira、烯烃复分解、Beckmann、Curtius、Baeyer–Villiger、Cannizzaro、安息香（氰根路线）、Strecker、Mannich、HWE、分子内烯醇关环、Cope Ei、Krapcho、Haloform、Hofmann、Ramberg–Bäcklund、Meyer–Schuster、Nazarov、Pummerer 硫鎓路线。仓库 CI 75 例为 70 PASS、3 XPASS、0 FAIL、2 XFAIL；2 个 XFAIL 是频哪醇和 RCM 用例本身碳数写错，碳数正确版已自测通过。Hugging Face 数据集 52 例按原判定 41/52（整反应 25/35、MechSMILES 基元步 16/17），人工箭头审计后 40/52，因为 1 例 Steglich 压缩步序产物对但箭头路线不对。</li>
         <li><b>概念层或骨架简化</b>：Sharpless 环氧化/双羟化只画键的净变化，不画手性络合物；光化学 [2+2]、Norrish I/II 不画激发态本身；Dess–Martin 芳环骨架、Grubbs 配体、NHC 卡宾骨架（安息香目前只按氰根路线）、有机金属配位几何与氧化态/电子计数细节、真实金属表面结构均未完整画出。</li>
-        <li><b>尚未验证</b>：新增类别的真实拍照全链路（DECIMER 认结构 + AI 定步序）还没实拍验证；逆合成规则本轮没有同步扩充。</li>
+        <li><b>尚未验证或仍有边界</b>：新增类别的真实拍照全链路（DECIMER 认结构 + AI 定步序）还没实拍验证。数据集仍失败项包括 Johnson–Claisen 中间体写反、Dieckmann/Robinson/Nazarov 个别产物碳数或骨架与反应物对不上、MechSMILES 1 例纯共振步；Pummerer 与 Steglich 的数据集压缩步序把多段过程写成 SN2，页面已改用硫叶立德→硫鎓→捕获和羰基加成→塌陷的正确步序并自测通过，但不把压缩步序硬凑成通过。逆合成模型已部署，但课本小分子可能分布外胡说，只有整套候选对上才采信，否则规则降级；真实 RDKit 坐标目前只用于单分子结构卡，机理图仍用页内布局。</li>
         <li><b>仍未覆盖</b>：电化学、酶催化、C–H 活化、不对称催化配体骨架与过渡态模型。</li>
       </ol>
     </footer>
@@ -3464,7 +3464,11 @@
           var hm = rest.match(/H(\d?)/);
           var h = null;
           if (name !== "H" && hm) h = hm[1] ? +hm[1] : 1;
-          if (name !== "H" && !hm && (METALS[name] || /[+-]/.test(rest))) h = 0;
+          /* SMILES 方括号里没写 H 就是零个氢：[C] 是卡宾碳，不能回读时
+             按四价补成 CH2。只给旧机理图的映射号写法（[C:12]）和
+             同位素/星号标记保留隐含氢兼容，程序自己生成的映射原子
+             氢数大于零时本来就会把 H 写出来。 */
+          if (name !== "H" && !hm && !/:\d+/.test(rest) && !iso && !marked) h = 0;
           var charge = 0, cm = rest.match(/([+-])(\d?)/g);
           if (cm) cm.forEach(function (t) {
             var sign = t[0] === "+" ? 1 : -1;
@@ -3575,6 +3579,10 @@
         if (dir) out += dir > 0 ? "@@" : "@";
         var h = a.h == null && dir ? implicitH(s, i) : a.h;
         if (h) out += "H" + (h > 1 ? h : "");
+        /* 程序生成的映射/同位素/星号原子零氢要写死 H0：解析器对旧
+           AI 的 [C:12] 保留按价态补氢兼容，不写 H0 回读会多一个氢，
+           本步守恒校验就会误报。 */
+        else if (h === 0 && a.el !== "H" && (a.map != null || a.iso || a.mark)) out += "H0";
         if (a.charge) out += (a.charge > 0 ? "+" : "-") + (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : "");
         if (a.radical) out += "•";
         /* 映射号保留下来：程序清理旁观离子、重写 SMILES 时弯箭头还找得到原子 */
@@ -4424,22 +4432,142 @@
         return st.atoms.some(function (a, i) { return a.charge && implicitH(st, i) > 0; });
       } catch (err) { return false; }
     }
+    /* 真实 RDKit 二维坐标只用于单分子结构卡：先把现有画法立即放上，
+       Space 醒来并回坐标后再替换，绝不让冷启动挡住出图。机理图仍用
+       页内同步布局，避免异步坐标改变弯箭头落点、标签避让和多分子排版。
+       请求只传这一张卡的 SMILES；失败、超时、ok:false、原子顺序对不上
+       都保留已经画好的回退图。 */
+    var rdkitCoordsCache = {};
+    function rdkitFetch(url, opts, ms) {
+      opts = opts || {};
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, ms) : null;
+      if (controller) opts.signal = controller.signal;
+      return fetch(url, opts).then(function (resp) {
+        if (timer) clearTimeout(timer);
+        if (!resp.ok) throw new Error("RDKit 坐标接口返回 " + resp.status);
+        return resp;
+      }, function (err) {
+        if (timer) clearTimeout(timer);
+        throw err;
+      });
+    }
+    function callRdkitCoords(smiles) {
+      smiles = String(smiles || "").trim();
+      if (!smiles) return Promise.reject(new Error("SMILES 是空的"));
+      if (rdkitCoordsCache[smiles]) return rdkitCoordsCache[smiles];
+      var base = DECIMER_URL ||
+        "https://neal0712-chemistry-decimer.hf.space/gradio_api";
+      var request = rdkitFetch(base + "/call/rdkit_coords", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: [smiles] })
+      }, 30000).then(function (resp) { return resp.json(); })
+      .then(function (queued) {
+        if (!queued || !queued.event_id) throw new Error("RDKit 坐标接口没给出任务编号");
+        return rdkitFetch(base + "/call/rdkit_coords/" +
+          encodeURIComponent(queued.event_id),
+          { headers: { "Accept": "text/event-stream" } }, 90000);
+      }).then(function (resp) { return resp.text(); })
+      .then(function (text) {
+        var result, failure = "";
+        String(text || "").split(/\r?\n\r?\n/).forEach(function (block) {
+          var name = "", data = [];
+          block.split(/\r?\n/).forEach(function (line) {
+            if (line.indexOf("event:") === 0) name = line.slice(6).trim();
+            else if (line.indexOf("data:") === 0) data.push(line.slice(5).replace(/^ /, ""));
+          });
+          if (name === "error") failure = data.join("\n").slice(0, 120);
+          if (name === "complete") {
+            try { result = JSON.parse(data.join("\n")); }
+            catch (e) { failure = "RDKit 坐标回包看不懂"; }
+          }
+        });
+        if (result === undefined) throw new Error(failure || "RDKit 坐标事件流提前结束");
+        var first = Array.isArray(result) ? result[0] : result;
+        if (!first || first.ok !== true) {
+          var server = (first && first.error) || {};
+          throw new Error(server.code || server.message || "RDKit 坐标接口失败");
+        }
+        return first;
+      });
+      rdkitCoordsCache[smiles] = request;
+      /* 同一批卡共享一次请求；失败不缓存一辈子，Space 醒了以后新卡可再试 */
+      request.catch(function () {
+        if (rdkitCoordsCache[smiles] === request) delete rdkitCoordsCache[smiles];
+      });
+      return request;
+    }
+    function validatedRdkitCoords(smiles, result) {
+      if (!result || result.ok !== true || !Array.isArray(result.atoms)) return null;
+      var st;
+      try { st = parseSMILES(smiles); } catch (e) { return null; }
+      if (result.atoms.length !== st.atoms.length) return null;
+      if (Array.isArray(result.bonds)) {
+        if (result.bonds.length !== st.bonds.length) return null;
+        var want = {}, got = {};
+        st.bonds.forEach(function (b) {
+          want[Math.min(b.a, b.b) + "-" + Math.max(b.a, b.b)] = 1;
+        });
+        result.bonds.forEach(function (b) {
+          if (b && isFinite(+b.begin) && isFinite(+b.end)) {
+            got[Math.min(+b.begin, +b.end) + "-" + Math.max(+b.begin, +b.end)] = 1;
+          }
+        });
+        if (Object.keys(want).some(function (k) { return !got[k]; }) ||
+            Object.keys(got).some(function (k) { return !want[k]; })) return null;
+      }
+      var coords = [];
+      for (var i = 0; i < st.atoms.length; i++) {
+        var a = result.atoms[i], mine = st.atoms[i];
+        if (!a || a.element !== mine.el || !isFinite(+a.x) || !isFinite(+a.y) ||
+            (a.idx != null && +a.idx !== i) ||
+            (+a.charge || 0) !== (mine.charge || 0) ||
+            (+a.isotope || 0) !== (mine.iso || 0)) return null;
+        /* RDKit 键长约 1、y 轴向上；本页键长 52、SVG y 轴向下 */
+        coords.push({ x: +a.x * 52, y: -a.y * 52 });
+      }
+      return coords;
+    }
+    function upgradeStructureCardToRdkit(node, g) {
+      if (!node || !g || !g.smiles || typeof fetch !== "function") return;
+      callRdkitCoords(g.smiles).then(function (result) {
+        var coords = validatedRdkitCoords(g.smiles, result);
+        if (!coords || !node.parentNode) return;
+        var drawn = mechSideSVG([{ smiles: g.smiles, label: "" }], [],
+          { aria: (g.name || g.smiles) + " 2D 结构式（RDKit 坐标）", coords: coords });
+        if (drawn.errors.length || !node.parentNode) return;
+        var next = el("div", "smiles-2d smiles-2d-own", drawn.svg);
+        next.setAttribute("data-rdkit-coords", "true");
+        node.parentNode.replaceChild(next, node);
+      }).catch(function () { /* 冷启动、超时或接口消失：回退图原样留着 */ });
+    }
     function drawSmiles2D(host, groups) {
       if (!host) return;
       var cards = host.children;
       groups.forEach(function (g, i) {
         if (!g.smiles || !cards[i]) return;
-        if (chargedHydrogenLabel(g.smiles)) {
+        function ownCard() {
           try {
             var own = mechSideSVG([{ smiles: g.smiles, label: "" }], [],
               { aria: (g.name || g.smiles) + " 2D 结构式" });
             if (!own.errors.length) {
-              cards[i].appendChild(el("div", "smiles-2d smiles-2d-own", own.svg));
-              return;
+              var node = el("div", "smiles-2d smiles-2d-own", own.svg);
+              cards[i].appendChild(node);
+              return node;
             }
           } catch (err) { /* 本页画不出就退回 SmilesDrawer */ }
+          return null;
         }
-        if (!window.SmilesDrawer) return;
+        if (chargedHydrogenLabel(g.smiles)) {
+          var charged = ownCard();
+          if (charged) { upgradeStructureCardToRdkit(charged, g); return; }
+        }
+        if (!window.SmilesDrawer) {
+          var fallback = ownCard();
+          if (fallback) upgradeStructureCardToRdkit(fallback, g);
+          return;
+        }
         var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "smiles-2d");
         svg.setAttribute("role", "img");
@@ -4457,7 +4585,8 @@
             try { drawer.draw(tree, svg, "dark"); }
             catch (err) { svg.remove(); }
           }, function () { svg.remove(); });
-        } catch (err) { svg.remove(); }
+        } catch (err) { svg.remove(); return; }
+        upgradeStructureCardToRdkit(svg, g);
       });
     }
     function buildStructureScenes(data, kind, opts) {
@@ -5159,7 +5288,14 @@
       }
       if (opts.protons) expandProtonHydrogens(sp.st, opts.protons);
       var laid = layoutDepiction(sp.st);
-      sp.P = laid.P; sp.rings = laid.rings; sp.adj = laid.adj;
+      /* RDKit 坐标已经按输入原子顺序逐个验过；只换坐标，环、邻接、
+         标签方向、电荷紧贴杂原子和楔形键仍走本页画法。补过显式氢的
+         机理结构原子数变了，不套单分子卡的坐标。 */
+      sp.P = !opts.protons && Array.isArray(opts.coords) &&
+          opts.coords.length === sp.st.atoms.length
+        ? opts.coords.map(function (pt) { return { x: +pt.x, y: +pt.y }; })
+        : laid.P;
+      sp.rings = laid.rings; sp.adj = laid.adj;
       var kek = kekuleOrders(sp.st, sp.adj);
       sp.orders = kek.orders; sp.circles = kek.circles;
       sp.labels = sp.st.atoms.map(function (_, i) { return orientedAtomLabel(sp.st, i, sp.P, sp.adj); });
@@ -5357,7 +5493,8 @@
         })) protonIntent.carbon = true;
       }
       var species = (rawList || []).slice(0, 4).map(function (raw) {
-        return prepareSpecies(raw, { protons: protonIntent });
+        return prepareSpecies(raw, { protons: protonIntent,
+          coords: (rawList || []).length === 1 ? opts.coords : null });
       });
       var errors = species.filter(function (s) { return s.error; })
         .map(function (s) { return s.error; });
@@ -8173,7 +8310,7 @@
     var from = atom(source), to = atom(arrow.toAtom);
     if (arrow.noBond === "transfer") {
     if (from) { from.charge += 1; from.radical = false;}
-    if (to) { to.charge -= 1; if (arrow.destRadical) to.radical = true;}
+    if (to) { to.charge -= 1; to.radical = !!arrow.destRadical;}
     } else if (from) from.radical = false;
     return;
     }
@@ -8391,7 +8528,7 @@
       if (/(?:Baeyer|拜耳|BV|Criegee)[^。]{0,12}迁移|迁移到[^。]{0,4}氧[^。]{0,8}(?:酯|内酯|扩环)/i.test(t)) return "bv_migration";
       if (/Baeyer|拜耳|Criegee\s*中间体/i.test(t)) return "criegee_formation";
       if (/安息香[^。]{0,12}(?:消除|离去|再生|收尾)|氰根[^。]{0,6}(?:离去|再生)/i.test(t)) return "benzoin_collapse";
-      if (/亚胺盐(?:生成|形成)?|亚铵|iminium/i.test(t) && !/烯醇|进攻亚胺盐/.test(t)) return "iminium_formation";
+      if (/亚胺盐(?:生成|形成)?|亚铵|iminium/i.test(t) && !/烯醇|进攻亚胺盐|塌陷/.test(t)) return "iminium_formation";
       if (/Horner|HWE|膦酸酯[^。]{0,10}(?:消除|塌陷)/i.test(t) && /消除|塌陷|成烯|生成烯/.test(t)) return "hwe_elimination";
       if (/Sharpless[^。]{0,10}环氧化|酒石酸[^。]{0,10}环氧化|烯丙醇[^。]{0,8}环氧化/i.test(t)) return "sharpless_epoxidation";
       if (/锇酸酯[^。]{0,6}水解|双羟化[^。]{0,8}水解/i.test(t)) return "osmate_hydrolysis";
@@ -8406,11 +8543,13 @@
       if (/脱羧|decarboxyl/i.test(t)) return "decarboxylation";
       if (/卤鎓|溴鎓|氯鎓|halonium|bromonium/i.test(t)) return "halonium_formation";
       if (/氧磷杂|Wittig[^。]{0,10}(?:塌陷|消除|成烯)/i.test(t)) return "wittig_collapse";
+      /* Cope 消除是胺氧化物分子内 Ei，不是 Cope [3,3] 重排 */
+      if (/Cope[^。]{0,8}消除|胺氧化物[^。]{0,10}消除|硒氧化物[^。]{0,10}消除|分子内\s*Ei/i.test(t)) return "e2";
       if (/Cope|\[3\s*,\s*3\]|Claisen\s*重排|克莱森重排|σ\s*键迁移|sigmatropic/i.test(t)) return "sigmatropic_33";
-      if (/电环化|electrocycl/i.test(t)) return "electrocyclization";
+      if (/Nazarov|电环化|electrocycl/i.test(t)) return "electrocyclization";
       if (/逆\s*(?:Diels|狄尔斯|环加成)|retro[- ]?Diels|cycloreversion/i.test(t)) return "cycloreversion";
       if (/\[2\s*\+\s*2\]/.test(t)) return "cycloaddition_22";
-      if (/螯变|cheletropic|挤出\s*SO2|SO2\s*挤出/i.test(t)) return "cheletropic_extrusion";
+      if (/螯变|cheletropic|Ramberg|thiirane|挤出\s*SO2|SO2\s*挤出/i.test(t)) return "cheletropic_extrusion";
       if (/1\s*,\s*3\s*[-–—]?\s*偶极|点击化学|叠氮[^。]{0,10}(?:炔|环加成)|dipolar/i.test(t)) return "dipolar_cycloaddition";
       if (/自由基[^。]{0,6}(?:偶联|终止)|链终止|radical\s*coupling/i.test(t)) return "radical_coupling";
       if (/β\s*[-–—]?\s*断裂|beta[- ]?scission/i.test(t)) return "radical_beta_scission";
@@ -8444,7 +8583,9 @@
       if (/SOCl2|氯化亚砜|PBr3|TsCl|磺酰氯|硅醚|TMS|磷酰基|Appel/i.test(t) &&
           /进攻|取代|保护|脱保护|活化|形成/.test(t)) return "heteroatom_substitution";
       if (/重氮[^。]{0,10}(?:N2|氮气|离去|异裂)|异裂|氧鎓离子生成|heterolysis/i.test(t)) return "heterolysis";
-      if (/烯醇化|互变异构|enolization|tautomer/i.test(t) && !/质子化[^。]{0,6}羰基/.test(t)) return "enolization";
+      /* 互变异构可按 proton_transfer 或 enolization 计划，文字不抢
+         AI 已声明的类型；只有明确烯醇化才推断 enolization */
+      if (/烯醇化|enolization/i.test(t) && !/质子化[^。]{0,6}羰基/.test(t)) return "enolization";
       if (isRearomatizationText(t)) return "rearomatization";
       if (/diels|狄尔斯|环加成/i.test(t)) return "diels_alder";
       if (/(?:AlCl3|FeBr3|FeCl3|BF3|路易斯酸|Lewis)[^。]{0,10}(?:活化|配位|电离)|活化[^。]{0,10}(?:酰氯|酰基|溴|氯)|生成[^。]{0,6}(?:酰基正离子|酰基阳离子|亲电体)/i.test(t)) return "lewis_acid_activation";
@@ -8651,23 +8792,56 @@
         var n = graphNbrs(g, a.id);
         if (a.el === "H") return a.charge < 0 ? 125 : 0;
         if (isHalogenEl(a.el)) return a.charge < 0 ? 92 : 0;
-        if (a.el === "C") return a.charge < 0 ? 118 : 0;
+        /* 碳负离子比氢氧根/烷氧负离子更亲核：安息香的酰基负离子
+           等价物不能被池里残留的 OH- 抢走第二分子醛 */
+        if (a.el === "C") return a.charge < 0 ? 134 : 0;
         if (a.el === "N") {
-          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 0;
           if (a.charge < 0) return 128;
+          /* 腈氮的孤对在 sp 轨道上，基本不作亲核试剂；旧版给 58 分，
+             再叠五元环加成就能抢过同分子里的碳负离子。 */
+          if (n.some(function (e) { return e.order >= 3; })) return 18;
+          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 0;
           if (graphProtonCount(g, a) > 0 && inUnsaturatedRing(g, a)) return 22;
           if (n.some(function (e) { return e.order >= 2; })) return 58 + tagged;
+          /* 芳环外氮孤对进环共轭：苯胺这类带氢的仍能攻羰基，
+             DMAP 二甲氨基这类无氢叔氮不能压过吡啶氮。 */
+          if (!inUnsaturatedRing(g, a) && n.some(function (e) {
+            return e.atom.el === "C" && inUnsaturatedRing(g, e.atom);
+          })) return (graphProtonCount(g, a) > 0 ? 64 : 34) + tagged;
           return 90 + tagged;
         }
         if (a.el === "O") {
           if (a.charge < 0) {
             return (n.some(function (e) { return isCarbonyl(g, e.atom); }) ? 76 : 122) + tagged;
           }
-          if (n.some(function (e) { return e.order >= 2; })) return 16;
+          var dbl = n.filter(function (e) { return e.order >= 2; })[0];
+          if (dbl) {
+            /* 亚砜/氧化膦写成 S=O、P=O 时，真正出手的仍是共振式里的
+               O-；砜的两个 S=O 和磷酸酯 P=O 不享受这个待遇。 */
+            var centerNbrs = graphNbrs(g, dbl.atom.id);
+            if (dbl.atom.el === "S" && centerNbrs.filter(function (e) {
+                  return e.atom.el === "O";
+                }).length === 1) return 112 + tagged;
+            if (dbl.atom.el === "P" && !centerNbrs.some(function (e) {
+                  return e.order <= 1 && e.atom.el === "O";
+                })) return 104 + tagged;
+            return 16;
+          }
           return (graphProtonCount(g, a) > 0 ? 74 : 52) + tagged;
         }
-        if (a.el === "S") return (a.charge < 0 ? 118 : 82) + tagged;
-        if (a.el === "P") return 80;
+        if (a.el === "S") {
+          if (a.charge < 0) return 118 + tagged;
+          var oxygens = n.filter(function (e) { return e.atom.el === "O"; });
+          if (oxygens.some(function (e) { return e.order >= 2; })) {
+            return oxygens.length === 1 ? 38 : 0;
+          }
+          return 82 + tagged;
+        }
+        if (a.el === "P") {
+          return n.some(function (e) {
+            return e.order >= 2 && e.atom.el === "O";
+          }) ? 0 : 80;
+        }
         return 0;
       }
       /* 碱：恢复芳香性时 AlCl4- 的 Cl 最高（傅-克就是它夺氢、放出
@@ -8684,8 +8858,8 @@
         if (a.el === "H") return a.charge < 0 ? 132 : 0;
         if (a.el === "C") return a.charge < 0 ? 120 : 0;
         if (a.el === "N") {
-          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 12;
           if (a.charge < 0) return 132;
+          if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 12;
           if (graphProtonCount(g, a) > 0 && inUnsaturatedRing(g, a)) return 20;
           return 92;
         }
@@ -8705,6 +8879,10 @@
         if (!graphHydrogenId(g, a) || a.charge < 0) return 0;
         var n = graphNbrs(g, a.id);
         if (a.charge > 0) return a.el === "C" ? 0 : 185;
+        /* C+(OH) 是质子化羰基的另一种共振写法，氧上的氢最该先走 */
+        if ((a.el === "O" || a.el === "N") && n.some(function (e) {
+              return e.atom.el === "C" && e.atom.charge > 0;
+            })) return 185;
         if (isHalogenEl(a.el)) return 132;
         if (a.el === "O") {
           if (n.some(function (e) { return isCarbonyl(g, e.atom) || e.atom.el === "S" || e.atom.el === "P"; })) return 126;
@@ -8721,8 +8899,13 @@
           if (n.some(function (e) { return e.order >= 3; })) return 92;
           /* sp2 碳自己的氢不酸（醛基氢尤其不许夺），酸的是它旁边的 */
           if (n.some(function (e) { return e.order >= 2; })) return 14;
-          /* 磷叶立德、硫叶立德、铵旁的碳，硝基/砜/腈旁的碳，氢都酸 */
-          if (n.some(function (e) { return e.atom.charge > 0; })) return 96;
+          /* 磷叶立德、硫叶立德、铵旁的碳，硝基/砜/腈旁的碳，氢都酸；
+             碳正离子旁的 C-H 走 E1 成双键，普通质子转移把它夺成
+             C+/C- 两性离子是错的（频哪醇收尾就栽在这里） */
+          if (n.some(function (e) {
+                return e.atom.charge > 0 && e.atom.el !== "C";
+              })) return 96;
+          if (n.some(function (e) { return e.atom.charge > 0; })) return 20;
           var carbonyls = n.filter(function (e) { return isCarbonyl(g, e.atom); }).length;
           if (carbonyls >= 2) return 102;
           if (carbonyls) return 74;
@@ -8739,18 +8922,26 @@
         }
         return 0;
       }
-      /* 碳上能断的离去键：卤素、质子化的水/胺、对甲苯磺酸酯、环氧 */
+      /* 碳上能断的离去键：卤素、质子化的水/胺、对甲苯磺酸酯、环氧，
+         再按共轭酸强弱补羧酸根和普通烷氧基（Krapcho 的酯甲基就是
+         前者；后者分数压得很低，普通醚不会抢过卤素和磺酸酯） */
       function leavingBonds(g, c) {
         var out = [];
         graphNbrs(g, c.id).forEach(function (e) {
           if (e.order > 1) return;
           var a = e.atom, s = 0;
           if (isHalogenEl(a.el)) s = { I: 118, Br: 112, Cl: 102, F: 34 }[a.el];
-          else if (a.charge > 0 && (a.el === "O" || a.el === "N" || a.el === "S")) s = 112;
+          else if (a.charge > 0 && ["O", "N", "S", "P"].indexOf(a.el) >= 0) s = 112;
           else if (a.el === "O" && graphNbrs(g, a.id).some(function (f) { return f.atom.el === "S"; })) s = 110;
           else if (a.el === "O" && graphRings(g).some(function (r) {
             return r.length === 3 && r.indexOf(c.id) >= 0 && r.indexOf(a.id) >= 0;
           })) s = 88;
+          else if (a.el === "O" && graphNbrs(g, a.id).some(function (f) {
+            return f.atom.id !== c.id && isCarbonyl(g, f.atom);
+          })) s = 62;
+          else if (a.el === "O" && graphNbrs(g, a.id).some(function (f) {
+            return f.atom.id !== c.id && f.atom.el === "C";
+          })) s = 18;
           if (s) out.push({ atom: a, bond: e.bond, score: s });
         });
         return out;
@@ -8844,6 +9035,12 @@
             return heavy.some(function (e) { return isCarbonyl(g, e.atom); })
               ? "羧基羟基氧" : "羟基氧";
           }
+          if (heavy.some(function (e) { return e.order >= 2 && e.atom.el === "S"; })) {
+            return "亚砜氧";
+          }
+          if (heavy.some(function (e) { return e.order >= 2 && e.atom.el === "P"; })) {
+            return "氧化膦氧";
+          }
           return "醚氧";
         }
         if (a.el === "N") {
@@ -8916,6 +9113,8 @@
           graphNbrs(g, chain[chain.length - 1]).forEach(function (e) {
             if (chain.indexOf(e.atom.id) >= 0) return;
             if (e.order !== pattern[chain.length - 1]) return;
+            /* [3,3] 和电环化的链不许穿过苯环的 Kekulé 双键 */
+            if (isAromaticRingBond(g, e.bond)) return;
             if (ok && !ok(e.atom, chain.length)) return;
             walk(chain.concat(e.atom.id));
           });
@@ -9000,7 +9199,7 @@
            烯醇负离子在 α 碳上接质子（Michael 收尾旧版只会把质子
            加到氧上、停在烯醇）、烯醇互变成酮（脱羧收尾）、
            亚胺盐夺 α-H 成烯胺（正电在氮上，E1 模板只认碳正离子） */
-        if (type === "proton_transfer") {
+        if (type === "proton_transfer" || type === "enolization") {
           pool.forEach(function (g) {
             g.atoms.filter(function (a) { return a.el === "O"; }).forEach(function (oxy) {
               graphNbrs(g, oxy.id).filter(function (e) {
@@ -9038,6 +9237,62 @@
                         ? "亚胺酸互变（溶剂介导，净结果画成一步）：羟基氧的孤对形成 C=O，C=N 的 π 电子对在氮上接过质子，O–H 键的电子对回到氧上，生成酰胺。"
                         : "烯醇互变（溶剂介导，净结果画成一步）：羟基氧的孤对形成 C=O，C=C 的 π 电子对在 α 碳上接过质子，O–H 键的电子对回到氧上，生成酮/醛。");
                   }
+                });
+              });
+            });
+          });
+        }
+        if (type === "proton_transfer") {
+          /* 烯丙基/戊二烯基负离子在共振末端接质子：Birch 第二个电子
+             进自由基后，质子落到戊二烯基负离子的中央碳，才得到
+             1,4-环己二烯；只在画着负电的碳上接会停在共轭二烯。 */
+          pool.forEach(function (g) {
+            g.atoms.filter(function (a) {
+              return a.el === "C" && a.charge < 0;
+            }).forEach(function (anion) {
+              graphNbrs(g, anion.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "C" && !e.atom.charge;
+              }).forEach(function (mid) {
+                graphNbrs(g, mid.atom.id).filter(function (f) {
+                  return f.order === 2 && f.atom.el === "C" &&
+                    f.atom.id !== anion.id && !f.atom.charge &&
+                    !isAromaticRingBond(g, f.bond);
+                }).forEach(function (term) {
+                  pool.forEach(function (dg) {
+                    if (dg === g) return;
+                    dg.atoms.forEach(function (host) {
+                      var h = graphHydrogenId(dg, host), as = acidScore(dg, host);
+                      if (!h || as < 50 || host.el === "C") return;
+                      add([loneArrowToBond(anion.id, anion.id, mid.atom.id),
+                        bondArrowToBond(mid.atom.id, term.atom.id, term.atom.id, h),
+                        bondArrowTo(host.id, h, host.id)],
+                        540 + as + hint(g) + hint(dg),
+                        "烯丙基负离子的孤对形成新的 C=C，原 C=C 的 π 电子对在共振末端碳上接过" +
+                          protonPartyName(dg, host) + "上的质子，负电荷离域到的位置才是质子化位点。");
+                    });
+                  });
+                });
+              });
+            });
+            /* C+(OH)/C+(NH2) 去质子时 X-H 电子对必须进 C=X，不能只
+               回到杂原子留下 C+/O-（频哪醇迁移后的收尾）。 */
+            g.atoms.filter(function (a) {
+              return a.el === "C" && a.charge > 0;
+            }).forEach(function (c) {
+              graphNbrs(g, c.id).filter(function (e) {
+                return e.order <= 1 && (e.atom.el === "O" || e.atom.el === "N") &&
+                  !e.atom.charge && graphHydrogenId(g, e.atom);
+              }).forEach(function (e) {
+                var h = graphHydrogenId(g, e.atom);
+                entries().forEach(function (b) {
+                  var bs = b.g === g ? 0 : baseScore(b.g, b.a, false);
+                  if (bs < 40) return;
+                  add([loneArrowTo(b.a.id, h),
+                    bondArrowToBond(e.atom.id, h, e.atom.id, c.id)],
+                    560 + bs + hint(g) + hint(b.g),
+                    protonPartyName(b.g, b.a) + "的孤对夺走碳正离子旁 " + e.atom.el +
+                      " 上的质子，" + e.atom.el + "–H 电子对形成 C=" + e.atom.el +
+                      "，生成中性羰基/亚胺。");
                 });
               });
             });
@@ -9092,7 +9347,21 @@
                   add([loneArrowTo(base.id, h),
                     bondArrowToBond(host.id, h, host.id, carb.atom.id),
                     bondArrowTo(carb.atom.id, oxy.atom.id, oxy.atom.id)],
-                    score + 80 + (oxy.atom.charge > 0 ? 60 : 0),
+                    /* 少取代 α-碳动力学优先：Robinson 二酮要夺
+                       羰基另一侧 CH2 的氢，不是 Michael 留下的
+                       高取代 CH，否则关环环大小根本不对。 */
+                    score + 80 + graphProtonCount(ag, host) * 24 +
+                      /* α-碳旁边就是带羟基/卤素的 β-碳时，这只
+                         烯醇负离子下一步能 E1cb 脱水；羰基另一侧
+                         的 α-H 夺了只会卡住（Robinson 收尾）。 */
+                      (graphNbrs(ag, host.id).some(function (e) {
+                        return e.atom.id !== carb.atom.id && e.atom.el === "C" &&
+                          graphNbrs(ag, e.atom.id).some(function (f) {
+                            return f.order <= 1 &&
+                              (f.atom.el === "O" || isHalogenEl(f.atom.el));
+                          });
+                      }) ? 64 : 0) +
+                      (oxy.atom.charge > 0 ? 60 : 0),
                     protonPartyName(bg, base) + "的孤对夺" +
                     (oxy.atom.charge > 0
                       ? "质子化羰基旁的 α-H，C–H 电子对形成 C=C，C=OH+ 的 π 电子对回到氧上，生成烯醇。"
@@ -9201,9 +9470,83 @@
             });
           });
         });
+        if (type === "sn2") {
+          /* 杂原子/碳负离子攻卤素单质（Hofmann 的酰胺负离子 N-溴化、
+             硫醚溴化）：目标不是碳，旧版 SN2 完全找不到位点。 */
+          entries().forEach(function (nu) {
+            var ns = nucleophileScore(nu.g, nu.a);
+            if (ns < 54 || !(nu.a.charge < 0 || nu.a.el === "S" || nu.a.el === "P")) return;
+            pool.forEach(function (g) {
+              if (g === nu.g) return;
+              g.bonds.filter(function (b) {
+                return isHalogenEl(graphAtom(g, b.a).el) &&
+                  isHalogenEl(graphAtom(g, b.b).el);
+              }).forEach(function (b) {
+                [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                  add([loneArrowTo(nu.a.id, ends[0]),
+                    bondArrowTo(ends[0], ends[1], ends[1])],
+                    320 + ns + hint(nu.g) + hint(g),
+                    "亲核试剂的孤对电子进攻卤素单质，卤–卤键的电子对跟另一个卤素走，生成卤代产物和卤离子。");
+                });
+              });
+            });
+          });
+        } else {
+          /* 丙炔基正离子的联烯基共振捕获（Meyer–Schuster）：水攻
+             炔的远端碳、一根 π 键移向原正离子，生成联烯醇；只攻
+             原位点会原样回到起始醇骨架。硫鎓 C=S+ 同理由亲核试剂
+             攻碳、π 电子对回到硫（Pummerer 收尾）。 */
+          pool.forEach(function (g) {
+            g.atoms.filter(function (a) {
+              return a.el === "C" && a.charge > 0;
+            }).forEach(function (cat) {
+              graphNbrs(g, cat.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "C";
+              }).forEach(function (alpha) {
+                graphNbrs(g, alpha.atom.id).filter(function (f) {
+                  return f.order >= 3 && f.atom.el === "C";
+                }).forEach(function (beta) {
+                  entries().forEach(function (nu) {
+                    var ns = nucleophileScore(nu.g, nu.a);
+                    if (ns < 54 || nu.g === g) return;
+                    add([loneArrowTo(nu.a.id, beta.atom.id),
+                      bondArrowToBond(alpha.atom.id, beta.atom.id, cat.id, alpha.atom.id)],
+                      360 + ns + hint(g) + hint(nu.g),
+                      "亲核试剂进攻丙炔基正离子共振式（联烯基正离子）的远端碳，炔的一根 π 电子对移向原正离子碳，生成联烯醇型中间体。");
+                  });
+                });
+              });
+            });
+            g.bonds.filter(function (b) {
+              var x = graphAtom(g, b.a), y = graphAtom(g, b.b);
+              return b.order === 2 && ((x.el === "C" && y.el === "S" && y.charge > 0) ||
+                (y.el === "C" && x.el === "S" && x.charge > 0));
+            }).forEach(function (b) {
+              var c = graphAtom(g, b.a).el === "C" ? graphAtom(g, b.a) : graphAtom(g, b.b);
+              var sul = c.id === b.a ? graphAtom(g, b.b) : graphAtom(g, b.a);
+              entries().forEach(function (nu) {
+                var ns = nucleophileScore(nu.g, nu.a);
+                if (ns < 54 || nu.g === g) return;
+                add([loneArrowTo(nu.a.id, c.id), bondArrowTo(c.id, sul.id, sul.id)],
+                  340 + ns + hint(g) + hint(nu.g),
+                  "亲核试剂进攻硫鎓碳，C=S+ 的 π 电子对回到硫上，生成 α-取代硫醚。");
+              });
+            });
+          });
+        }
       } else if (type === "sn1_ionization") {
         pool.forEach(function (g) {
           g.atoms.forEach(function (c) {
+            /* 同碳负离子掉卤素（氯羰基负离子放 CO、α-消除后半段） */
+            if (c.el === "C" && c.charge < 0) {
+              graphNbrs(g, c.id).filter(function (e) {
+                return e.order <= 1 && isHalogenEl(e.atom.el);
+              }).forEach(function (e) {
+                add([bondArrowTo(c.id, e.atom.id, e.atom.id)], 280 + hint(g),
+                  "C–" + e.atom.el + " 键的电子对跟卤素走，碳负离子变成中性卡宾/一氧化碳型片段。");
+              });
+              return;
+            }
             if (!saturatedCarbon(g, c)) return;
             leavingBonds(g, c).forEach(function (lg) {
               add([bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
@@ -9218,7 +9561,10 @@
           g.atoms.forEach(function (c) {
             if (c.el !== "C") return;
             graphNbrs(g, c.id).forEach(function (e) {
-              if (e.order < 2 || ["O", "N", "S"].indexOf(e.atom.el) < 0) return;
+              /* 吡啶/嘧啶环里的 Kekulé C=N 不是亚胺羰基目标：
+                 Robinson 的烯醇负离子曾被画去攻嘧啶环碳。 */
+              if (e.order < 2 || ["O", "N", "S"].indexOf(e.atom.el) < 0 ||
+                  isAromaticRingBond(g, e.bond)) return;
               var n = graphNbrs(g, c.id), s = 96;
               if (e.atom.charge > 0) s = 155;
               else if (n.some(function (f) { return isHalogenEl(f.atom.el); })) s = 132;
@@ -9268,8 +9614,16 @@
                   !(nu.g === g && graphBond(g, nu.a.id, t.c.id))) {
                 var near = nu.g === g ? approachScore(g, nu.a.id, t.c.id) : 22;
                 if (near > -100) {
-                  add([loneArrowTo(nu.a.id, t.c.id),
-                    bondArrowTo(t.c.id, t.hetero.id, t.hetero.id)],
+                  var arrows = [loneArrowTo(nu.a.id, t.c.id),
+                    bondArrowTo(t.c.id, t.hetero.id, t.hetero.id)];
+                  /* 亚砜/氧化膦按 S=O 画时，氧出手的同时 S=O π 电子对
+                     回到氧上，净结果是 S+–O–C；少这一支氧会带正电，
+                     下一步塌陷就把刚连上的亚砜当离去基团踢回去。 */
+                  var oxide = nu.a.el === "O" && graphNbrs(nu.g, nu.a.id).filter(function (e) {
+                    return e.order >= 2 && (e.atom.el === "S" || e.atom.el === "P");
+                  })[0];
+                  if (oxide) arrows.push(bondArrowTo(oxide.atom.id, nu.a.id, nu.a.id));
+                  add(arrows,
                     ns + t.score + near + hint(nu.g) + hint(g),
                     carbonylFlow(nu, g, t));
                 }
@@ -9287,13 +9641,23 @@
                 return f.order >= 2 && f.atom.el === "C";
               }).forEach(function (alpha) {
                 pool.forEach(function (g) {
-                  if (g === eg) return;
                   carbonylTargets(g).forEach(function (t) {
+                    /* 分子内也认（Dieckmann、Robinson 关环）：α 碳和目标
+                       羰基未直接成键、关五到七元环才算，且压过烯醇氧
+                       自己进攻的半缩酮式候选。 */
+                    var intra = g === eg;
+                    if (intra && (t.c.id === e.atom.id || t.c.id === alpha.atom.id ||
+                        t.hetero.id === oxy.id || graphBond(g, alpha.atom.id, t.c.id))) return;
+                    var size = intra ? graphDistance(g, alpha.atom.id, t.c.id) + 1 : 0;
+                    if (intra && (size < 5 || size > 7)) return;
                     add([bondArrowToBond(alpha.atom.id, e.atom.id, alpha.atom.id, t.c.id),
                       loneArrowToBond(oxy.id, oxy.id, e.atom.id),
                       bondArrowTo(t.c.id, t.hetero.id, t.hetero.id)],
-                      210 + t.score + hint(eg) + hint(g),
-                      "烯醇负离子 α 碳的 C=C 电子对进攻羰基碳，氧负离子孤对恢复 C=O，被进攻羰基的 π 电子对移到氧上。");
+                      210 + t.score + (intra ? approachScore(g, alpha.atom.id, t.c.id) + 90 : 22) +
+                        hint(eg) + hint(g),
+                      (intra ? "分子内" : "") +
+                        "烯醇负离子 α 碳的 C=C 电子对进攻羰基碳，氧负离子孤对恢复 C=O，被进攻羰基的 π 电子对移到氧上" +
+                        (intra ? "，关成" + size + "元环。" : "。"));
                   });
                 });
               });
@@ -9312,13 +9676,20 @@
                   !isAromaticRingBond(eg, f.bond);
               }).forEach(function (alpha) {
                 pool.forEach(function (g) {
-                  if (g === eg) return;
                   carbonylTargets(g).forEach(function (t) {
+                    var intra = g === eg;
+                    if (intra && (t.c.id === e.atom.id || t.c.id === alpha.atom.id ||
+                        t.hetero.id === oxy.id || graphBond(g, alpha.atom.id, t.c.id))) return;
+                    var size = intra ? graphDistance(g, alpha.atom.id, t.c.id) + 1 : 0;
+                    if (intra && (size < 5 || size > 7)) return;
                     add([bondArrowToBond(alpha.atom.id, e.atom.id, alpha.atom.id, t.c.id),
                       loneArrowToBond(oxy.id, oxy.id, e.atom.id),
                       bondArrowTo(t.c.id, t.hetero.id, t.hetero.id)],
-                      230 + t.score + hint(eg) + hint(g),
-                      "烯醇 α 碳的 C=C 电子对进攻亲电碳，羟基氧孤对恢复 C=O（氧先带正电，下一步去质子），被进攻的 π 电子对移到杂原子上。");
+                      230 + t.score + (intra ? approachScore(g, alpha.atom.id, t.c.id) + 90 : 22) +
+                        hint(eg) + hint(g),
+                      (intra ? "分子内" : "") +
+                        "烯醇 α 碳的 C=C 电子对进攻亲电碳，羟基氧孤对恢复 C=O（氧先带正电，下一步去质子），被进攻的 π 电子对移到杂原子上" +
+                        (intra ? "，关成" + size + "元环。" : "。"));
                   });
                 });
               });
@@ -9349,7 +9720,20 @@
                    掉下来是烷氧负离子，都压到最后，免得塌陷方向反了 */
                 var ls = lg.atom.charge > 0 ? 160 : isHalogenEl(lg.atom.el) ? 128 :
                   lg.atom.charge < 0 ? 20 :
-                  lg.atom.el === "O" ? (graphProtonCount(g, lg.atom) > 0 ? 46 : 34) :
+                  lg.atom.el === "O" ? (graphNbrs(g, lg.atom.id).some(function (f) {
+                      /* O-酰基异脲的氧连 C(=N)(N)：DMAP 进来后
+                         该走的是异脲，不是把 DMAP 原样挤回去 */
+                      return f.atom.id !== c.id && f.atom.el === "C" &&
+                        graphNbrs(g, f.atom.id).some(function (x) {
+                          return x.order >= 2 && x.atom.el === "N";
+                        }) && graphNbrs(g, f.atom.id).some(function (x) {
+                          return x.order <= 1 && x.atom.el === "N";
+                        });
+                    }) ? 190 : graphNbrs(g, lg.atom.id).some(function (f) {
+                      return f.atom.id !== c.id && isCarbonyl(g, f.atom);
+                    }) ? 96 : graphNbrs(g, lg.atom.id).some(function (f) {
+                      return (f.atom.el === "S" || f.atom.el === "P") && f.atom.charge > 0;
+                    }) ? 18 : graphProtonCount(g, lg.atom) > 0 ? 46 : 34) :
                   lg.atom.el === "N" ? 42 : 58;
                 add([loneArrowToBond(d.id, d.id, c.id),
                   bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
@@ -9357,6 +9741,21 @@
                   "四面体中间体里 " + d.el + " 的孤对电子重新形成 C=" + d.el +
                     "，C–" + lg.atom.el + " 键的电子对跟离去基团走。");
               });
+              /* Haloform 的离去基团是三卤甲基碳：三个卤素稳住
+                 CBr3-，C–C 键断裂比把氢氧根原样挤回去合理。 */
+              if (d.el === "O" && d.charge < 0) {
+                graphNbrs(g, c.id).filter(function (e) {
+                  return e.order <= 1 && e.atom.el === "C" &&
+                    graphNbrs(g, e.atom.id).filter(function (f) {
+                      return isHalogenEl(f.atom.el);
+                    }).length >= 3;
+                }).forEach(function (lg) {
+                  add([loneArrowToBond(d.id, d.id, c.id),
+                    bondArrowTo(c.id, lg.atom.id, lg.atom.id)],
+                    ds + 190 + hint(g),
+                    "四面体中间体里氧负离子的孤对电子重新形成 C=O，C–C 键的电子对跟三卤甲基碳走，放出三卤甲基负离子。");
+                });
+              }
             });
           });
         });
@@ -9365,7 +9764,6 @@
           var bs = baseScore(b.g, b.a, false);
           if (bs < 66) return;
           pool.forEach(function (g) {
-            if (g === b.g) return;
             g.atoms.forEach(function (host) {
               var h = host.el === "C" && graphHydrogenId(g, host);
               if (!h || !saturatedCarbon(g, host)) return;
@@ -9373,6 +9771,12 @@
                 return e.atom.el === "C" && saturatedCarbon(g, e.atom);
               }).forEach(function (e) {
                 leavingBonds(g, e.atom).forEach(function (lg) {
+                  /* 分子内 Ei（Cope 胺氧化物、硒氧化物）：同分子的负电
+                     碱经五/六元环过渡态夺 β-H，旧版同图一律排除。 */
+                  var intra = g === b.g;
+                  if (intra && (b.a.charge >= 0 ||
+                      graphDistance(g, b.a.id, host.id) < 3 ||
+                      graphDistance(g, b.a.id, host.id) > 4)) return;
                   var substituted = graphNbrs(g, host.id).concat(graphNbrs(g, e.atom.id))
                     .filter(function (f) { return f.atom.el === "C"; }).length;
                   var bulky = b.a.el === "O" && graphNbrs(b.g, b.a.id).some(function (f) {
@@ -9383,16 +9787,76 @@
                   add([loneArrowTo(b.a.id, h),
                     bondArrowToBond(host.id, h, host.id, e.atom.id),
                     bondArrowTo(e.atom.id, lg.atom.id, lg.atom.id)],
-                    bs + lg.score + hint(b.g) + hint(g) +
+                    bs + lg.score + hint(b.g) + hint(g) + (intra ? 190 : 0) +
                       (bulky ? (6 - substituted) * 9 : substituted * 9),
-                    protonPartyName(b.g, b.a) + "的孤对夺 β-H，C–H 电子对形成 C=C，C–" + lg.atom.el +
+                    (intra ? "分子内 Ei 消除（环状过渡态）：" : "") +
+                      protonPartyName(b.g, b.a) + "的孤对夺 β-H，C–H 电子对形成 C=C，C–" + lg.atom.el +
                       " 键的电子对跟离去基团走，三支箭头同时发生。");
                 });
               });
             });
           });
         });
+        /* 硫叶立德分子内夺连氧碳氢也认作 Ei：数据集和有些计划把它
+           标成 e2，不能因为步类型名字不同就让 Et3N 抢氢。 */
+        pool.forEach(function (g) {
+          g.atoms.filter(function (a) {
+            return a.el === "C" && a.charge < 0;
+          }).forEach(function (ylide) {
+            graphNbrs(g, ylide.id).filter(function (e) {
+              return e.atom.el === "S" && e.atom.charge > 0;
+            }).forEach(function (sE) {
+              graphNbrs(g, sE.atom.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "O";
+              }).forEach(function (e) {
+                graphNbrs(g, e.atom.id).filter(function (n) {
+                  return n.order <= 1 && n.atom.el === "C" && graphHydrogenId(g, n.atom);
+                }).forEach(function (n) {
+                  var h = graphHydrogenId(g, n.atom);
+                  add([loneArrowTo(ylide.id, h),
+                    bondArrowToBond(n.atom.id, h, n.atom.id, e.atom.id),
+                    bondArrowTo(e.atom.id, sE.atom.id, sE.atom.id)],
+                    380 + hint(g),
+                    "硫叶立德的碳负离子分子内夺走连氧碳上的氢（五元环过渡态），C–H 电子对形成 C=O，O–S 电子对回到硫上。");
+                });
+              });
+            });
+          });
+        });
       } else if (type === "electrophilic_addition") {
+        /* 烯醇负离子/烯醇 α-卤化（Haloform）三支箭头：α 碳攻卤素的
+           同时氧恢复 C=O。按普通烯烃处理会生成 C+/O- 两性离子，
+           下一轮烯醇化就找不到羰基。 */
+        pool.forEach(function (eg) {
+          eg.atoms.filter(function (a) {
+            return a.el === "O" && (a.charge < 0 || (!a.charge && graphProtonCount(eg, a)));
+          }).forEach(function (oxy) {
+            graphNbrs(eg, oxy.id).filter(function (e) {
+              return e.order <= 1 && e.atom.el === "C";
+            }).forEach(function (e) {
+              graphNbrs(eg, e.atom.id).filter(function (f) {
+                return f.order === 2 && f.atom.el === "C" &&
+                  !isAromaticRingBond(eg, f.bond);
+              }).forEach(function (alpha) {
+                pool.forEach(function (g) {
+                  if (g === eg) return;
+                  g.bonds.filter(function (b) {
+                    return isHalogenEl(graphAtom(g, b.a).el) &&
+                      isHalogenEl(graphAtom(g, b.b).el);
+                  }).forEach(function (b) {
+                    [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                      add([bondArrowToBond(alpha.atom.id, e.atom.id, alpha.atom.id, ends[0]),
+                        loneArrowToBond(oxy.id, oxy.id, e.atom.id),
+                        bondArrowTo(ends[0], ends[1], ends[1])],
+                        430 + hint(eg) + hint(g),
+                        "烯醇负离子/烯醇的 C=C 电子对在 α 碳上进攻卤素单质，氧的孤对恢复 C=O，卤–卤键电子对跟另一个卤素走，生成 α-卤代羰基化合物。");
+                    });
+                  });
+                });
+              });
+            });
+          });
+        });
         pool.forEach(function (g) {
           g.bonds.filter(function (b) {
             var x = graphAtom(g, b.a), y = graphAtom(g, b.b);
@@ -9438,9 +9902,10 @@
           /* 配位不只 AlCl3：Wittig 烷氧负离子关到磷上、配体上金属、
              羰基配 BF3 都走这条；活化仍只认强路易斯酸 */
           var centers = type === "coordination"
-            ? ["Al", "Fe", "B", "P", "Si", "Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu", "Zn", "Mg"]
+            ? ["Al", "Fe", "B", "P", "S", "Si", "Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu", "Zn", "Mg"]
             : ["Al", "Fe", "B"];
           if (centers.indexOf(m.a.el) < 0 || m.a.charge < 0 ||
+              (m.a.el === "S" && m.a.charge <= 0) ||
               (type !== "coordination" && m.a.charge)) return;
           pool.forEach(function (g) {
             if (g === m.g && type !== "coordination") return;
@@ -9458,7 +9923,9 @@
                       : a.el + " 的孤对配位到 " + m.a.el + "，旧键的电子对跟 " + a.el + " 走，生成亲电体。");
                 });
               }
-              if (["O", "N", "S", "P"].indexOf(a.el) >= 0 && a.charge <= 0 &&
+              if ((["O", "N", "S", "P"].indexOf(a.el) >= 0 ||
+                    (type === "coordination" && a.charge < 0 &&
+                     (isHalogenEl(a.el) || a.el === "C"))) && a.charge <= 0 &&
                   a.id !== m.a.id && !graphBond(g, a.id, m.a.id) &&
                   (g !== m.g || approachScore(g, a.id, m.a.id) > -100)) {
                 add([loneArrowTo(a.id, m.a.id)],
@@ -9616,6 +10083,29 @@
         });
       } else if (type === "rearrangement") {
         pool.forEach(function (g) {
+          /* Hofmann 重排：N-卤酰胺负离子的基团带着 C–C 电子对迁移
+             到氮，氮孤对形成 C=N，卤素同时离去成异氰酸酯。 */
+          g.atoms.filter(function (a) {
+            return a.el === "N" && a.charge < 0;
+          }).forEach(function (n) {
+            var carb = graphNbrs(g, n.id).filter(function (e) {
+              return e.order <= 1 && isCarbonyl(g, e.atom);
+            })[0];
+            var halo = graphNbrs(g, n.id).filter(function (e) {
+              return e.order <= 1 && isHalogenEl(e.atom.el);
+            })[0];
+            if (!carb || !halo) return;
+            graphNbrs(g, carb.atom.id).filter(function (e) {
+              return e.order <= 1 && e.atom.el === "C";
+            }).forEach(function (r) {
+              add([loneArrowToBond(n.id, carb.atom.id, n.id),
+                bondArrowToBond(carb.atom.id, r.atom.id, r.atom.id, n.id),
+                bondArrowTo(n.id, halo.atom.id, halo.atom.id)],
+                360 + hint(g),
+                "Hofmann 重排：氮负离子的孤对形成 C=N，基团带着 C–C 电子对迁移到氮上（构型保持），N–" +
+                  halo.atom.el + " 电子对跟卤素走，生成异氰酸酯。", "异氰酸酯");
+            });
+          });
           g.atoms.filter(function (a) { return a.el === "C" && a.charge > 0; })
           .forEach(function (cat) {
             graphNbrs(g, cat.id).filter(function (e) { return e.atom.el === "C"; })
@@ -9803,7 +10293,11 @@
                       add([loneArrowToBond(a.id, a.id, e.atom.id),
                         bondArrowToBond(e.atom.id, alpha.atom.id, alpha.atom.id, beta.atom.id),
                         bondArrowTo(beta.atom.id, lg.atom.id, lg.atom.id)],
-                        240 + hint(g),
+                        240 + hint(g) +
+                          /* 文字点名挤走羟基/脱水时，侧链上的氟等
+                             其他 β-杂原子不能抢（Robinson 收尾） */
+                          (/羟基|脱水|氢氧根/.test(text) && lg.atom.el === "O" ? 140 : 0) +
+                          (/卤|氟|氯|溴|碘/.test(text) && isHalogenEl(lg.atom.el) ? 140 : 0),
                         "烯醇负离子的氧孤对恢复 C=O，C=C 电子对形成 α,β 双键，β 位 C–" +
                           lg.atom.el + " 键的电子对跟离去基团走。");
                     });
@@ -9912,6 +10406,64 @@
             });
           });
         });
+        pool.forEach(function (g) {
+          /* S–Cl/P–Cl 异裂（Swern 烷氧基锍盐生成）：中心不是碳，
+             旧版会改断旁边的 C–O 生成一级碳正离子。 */
+          g.bonds.filter(function (b) { return b.order <= 1; }).forEach(function (b) {
+            [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+              var center = graphAtom(g, ends[0]), lg = graphAtom(g, ends[1]);
+              if (!center || (center.el !== "S" && center.el !== "P") ||
+                  !isHalogenEl(lg.el)) return;
+              var activated = graphNbrs(g, center.id).some(function (e) {
+                return e.atom.el === "O" && e.atom.charge > 0;
+              });
+              add([bondArrowTo(center.id, lg.id, lg.id)],
+                (activated ? 320 : 175) + hint(g),
+                center.el + "–" + lg.el + " 键异裂，电子对跟卤素走，生成带正电的 " +
+                  center.el + " 中心。");
+            });
+          });
+          /* Pummerer 硫叶立德塌陷成硫鎓：C- 形成 C=S+，乙酰氧基走 */
+          g.atoms.filter(function (a) {
+            return a.el === "C" && a.charge < 0;
+          }).forEach(function (c) {
+            graphNbrs(g, c.id).filter(function (e) {
+              return e.atom.el === "S" && e.atom.charge > 0;
+            }).forEach(function (sE) {
+              graphNbrs(g, sE.atom.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "O" &&
+                  graphNbrs(g, e.atom.id).some(function (f) {
+                    return isCarbonyl(g, f.atom);
+                  });
+              }).forEach(function (e) {
+                add([loneArrowToBond(c.id, c.id, sE.atom.id),
+                  bondArrowTo(sE.atom.id, e.atom.id, e.atom.id)],
+                  350 + hint(g),
+                  "硫叶立德的碳负离子孤对形成 C=S+，S–O 电子对跟乙酸根走，生成硫鎓离子。", "硫鎓离子");
+              });
+            });
+          });
+          /* 氨基甲酸根脱羧（Hofmann 收尾）：溶剂介导的质子转移和
+             C–N 断裂净结果画成一步，放 CO2 得胺负离子。 */
+          g.atoms.filter(function (a) {
+            return a.el === "N" && a.charge < 0;
+          }).forEach(function (n) {
+            graphNbrs(g, n.id).filter(function (e) {
+              return e.order <= 1 && isCarbonyl(g, e.atom);
+            }).forEach(function (carb) {
+              graphNbrs(g, carb.atom.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "O" && graphHydrogenId(g, e.atom);
+              }).forEach(function (e) {
+                var h = graphHydrogenId(g, e.atom);
+                add([loneArrowTo(n.id, h), bondArrowTo(e.atom.id, h, e.atom.id),
+                  loneArrowToBond(e.atom.id, e.atom.id, carb.atom.id),
+                  bondArrowTo(carb.atom.id, n.id, n.id)],
+                  360 + hint(g),
+                  "氨基甲酸根经溶剂介导质子转移后脱羧（净结果画成一步）：氧形成 C=O，C–N 电子对留在氮上，放出 CO2。");
+              });
+            });
+          });
+        });
       } else if (type === "heteroatom_substitution") {
         /* 杂原子中心取代：醇攻 SOCl2/PBr3/TsCl、胺攻磺酰氯、硅醚
            保护与脱保护、磷酰基转移。亲核试剂攻 S/P/Si/B，卤素走人，
@@ -9920,6 +10472,38 @@
           g.atoms.filter(function (a) {
             return ["S", "P", "Si", "B", "Se"].indexOf(a.el) >= 0;
           }).forEach(function (center) {
+            var halos = graphNbrs(g, center.id).filter(function (e) {
+              return e.order <= 1 && isHalogenEl(e.atom.el);
+            });
+            /* 磺酰氯/磷酰氯也认加成–消除两段：先攻 S/P、π 电子对到
+               氧成高配位中间体，再由氧负离子恢复双键挤走卤素。
+               协同一步分数更高，只有计划/给定中间体要求两段时才选。 */
+            if (halos.length) {
+              graphNbrs(g, center.id).filter(function (e) {
+                return e.order >= 2 && e.atom.el === "O";
+              }).forEach(function (oxy) {
+                entries().forEach(function (nu) {
+                  var ns = nucleophileScore(nu.g, nu.a);
+                  if (ns < 54 || nu.g === g || nu.a.el === "H") return;
+                  add([loneArrowTo(nu.a.id, center.id),
+                    bondArrowTo(center.id, oxy.atom.id, oxy.atom.id)],
+                    ns + 35 + hint(nu.g) + hint(g),
+                    "亲核试剂进攻 " + center.el + "，" + center.el +
+                      "=O 的 π 电子对移到氧上，生成高配位中间体。");
+                });
+              });
+              graphNbrs(g, center.id).filter(function (e) {
+                return e.order <= 1 && e.atom.el === "O" && e.atom.charge < 0;
+              }).forEach(function (oxy) {
+                halos.forEach(function (lg) {
+                  add([loneArrowToBond(oxy.atom.id, oxy.atom.id, center.id),
+                    bondArrowTo(center.id, lg.atom.id, lg.atom.id)],
+                    330 + hint(g),
+                    "氧负离子孤对恢复 " + center.el + "=O，" + center.el + "–" +
+                      lg.atom.el + " 电子对跟卤素走，高配位中间体塌陷成取代产物。");
+                });
+              });
+            }
             graphNbrs(g, center.id).filter(function (e) {
               return e.order <= 1 && (isHalogenEl(e.atom.el) ||
                 (e.atom.el === "O" && (center.el === "Si" || center.el === "B")));
@@ -10083,6 +10667,41 @@
         /* 电环化：6π 三烯关环己二烯、4π 二烯关环丁烯，π 电子对
            绕一圈、两端成 σ 键（顺旋/对旋由光照或加热定，箭头一样） */
         pool.forEach(function (g) {
+          /* Nazarov：质子化二烯酮的戊二烯基正离子 4π 关环。一根
+             C=C 移向中央碳、C=OH+ π 电子对回氧、另一根 C=C 形成
+             两端 σ 键，生成羟基环戊烯基正离子（氧烯丙基正离子）。 */
+          g.atoms.filter(function (a) { return a.el === "C"; }).forEach(function (center) {
+            var oxy = graphNbrs(g, center.id).filter(function (e) {
+              return e.order >= 2 && e.atom.el === "O" && e.atom.charge > 0;
+            })[0];
+            if (!oxy) return;
+            var arms = [];
+            graphNbrs(g, center.id).filter(function (e) {
+              return e.order <= 1 && e.atom.el === "C";
+            }).forEach(function (alpha) {
+              graphNbrs(g, alpha.atom.id).filter(function (f) {
+                return f.order === 2 && f.atom.el === "C" &&
+                  !isAromaticRingBond(g, f.bond);
+              }).forEach(function (beta) {
+                arms.push({ alpha: alpha.atom, beta: beta.atom });
+              });
+            });
+            arms.forEach(function (a, i) {
+              arms.slice(i + 1).forEach(function (b) {
+                if (a.alpha.id === b.alpha.id || graphBond(g, a.beta.id, b.beta.id)) return;
+                [[a, b], [b, a]].forEach(function (pair) {
+                  add([bondArrowToBond(pair[0].beta.id, pair[0].alpha.id,
+                      pair[0].alpha.id, center.id),
+                    bondArrowTo(center.id, oxy.atom.id, oxy.atom.id),
+                    bondArrowToBond(pair[1].alpha.id, pair[1].beta.id,
+                      pair[1].beta.id, pair[0].beta.id)],
+                    380 + hint(g),
+                    "Nazarov 4π 电环化：质子化二烯酮的一根 C=C 电子对移向中央碳，C=OH+ 的 π 电子对回到氧，另一根 C=C 电子对形成两端碳之间的 σ 键，生成羟基环戊烯基正离子。",
+                    "羟基环戊烯基正离子");
+                });
+              });
+            });
+          });
           function carbon(a) { return a.el === "C" && !a.charge; }
           chainsOf(g, [2, 1, 2, 1, 2], carbon).forEach(function (ch) {
             if (graphBond(g, ch[0], ch[5])) return;
@@ -10175,11 +10794,23 @@
           });
         });
       } else if (type === "cheletropic_extrusion") {
-        /* 螯变反应：环丁砜（sulfolene）加热挤出 SO2 生成二烯 */
+        /* 螯变反应：环丁砜挤出 SO2 生成二烯，thiirane dioxide 挤出 SO2 生成烯烃 */
         pool.forEach(function (g) {
           graphRings(g).forEach(function (ring) {
             var seq = ringSequence(g, ring);
-            if (!seq || seq.length !== 5) return;
+            if (!seq) return;
+            /* Ramberg–Bäcklund 的 thiirane dioxide 三元环砜 */
+            if (seq.length === 3) {
+              var sul = seq.filter(function (id) { return graphAtom(g, id).el === "S"; })[0];
+              var carbons = seq.filter(function (id) { return graphAtom(g, id).el === "C"; });
+              if (!sul || carbons.length !== 2) return;
+              add([bondArrowToBond(carbons[0], sul, carbons[0], carbons[1]),
+                bondArrowTo(carbons[1], sul, sul)],
+                320 + hint(g),
+                "螯变挤出：thiirane dioxide 的一根 C–S 电子对形成 C=C，另一根回到硫上，放出 SO2 生成烯烃。");
+              return;
+            }
+            if (seq.length !== 5) return;
             var si = seq.map(function (id, i) { return graphAtom(g, id).el === "S" ? i : -1; })
               .filter(function (i) { return i >= 0; })[0];
             if (si == null) return;
@@ -10231,6 +10862,18 @@
           if (!donor && d.a.charge >= 0) return;
           pool.forEach(function (g) {
             if (g === d.g) return;
+            /* 第二个电子先进已有自由基（Birch 的环己二烯基自由基
+               变戊二烯基负离子），不能再打一根 C=C 造双自由基。 */
+            if (donor) {
+              g.atoms.filter(function (a) {
+                return !a.charge && radicalCenter(g, a);
+              }).forEach(function (a) {
+                add([halfFrom(d.a.id, a.id, "transfer")],
+                  370 + hint(d.g) + hint(g),
+                  d.a.el + " 再给出一个电子进自由基的单占轨道，自由基变成负离子。",
+                  "负离子中间体");
+              });
+            }
             g.atoms.filter(function (c) { return isCarbonyl(g, c); }).forEach(function (c) {
               var oxy = graphNbrs(g, c.id).filter(function (e) {
                 return e.order >= 2 && e.atom.el === "O";
@@ -11114,17 +11757,24 @@
               return e.order >= 2 && e.atom.el === "C";
             }).forEach(function (carb) {
               pool.forEach(function (g) {
-                if (g === m.g) return;
                 g.bonds.filter(function (b) {
                   var x = graphAtom(g, b.a), y = graphAtom(g, b.b);
                   return b.order === 2 && x.el === "C" && y.el === "C" &&
+                    b.a !== carb.atom.id && b.b !== carb.atom.id &&
                     !isAromaticRingBond(g, b);
                 }).forEach(function (b) {
                   [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                    /* RCM 第二轮烯烃和 Ru 卡宾同图：按卡宾碳到烯碳
+                       关出的五到七元环认，旧版同图一律跳过。 */
+                    var intra = g === m.g;
+                    var size = intra ? graphDistance(g, carb.atom.id, ends[0]) + 1 : 0;
+                    if (intra && (size < 5 || size > 7)) return;
                     add([bondArrowToBond(m.a.id, carb.atom.id, carb.atom.id, ends[0]),
                       bondArrowToBond(b.a, b.b, ends[1], m.a.id)],
-                      285 + hint(m.g) + hint(g),
-                      "金属卡宾 " + m.a.el + "=C 和烯烃 [2+2]：卡宾 π 键电子对形成卡宾碳与烯碳的新 σ 键，烯烃 π 电子对形成烯碳与 " +
+                      285 + hint(m.g) + hint(g) +
+                        (intra ? 170 + (size === 5 ? 50 : size === 6 ? 35 : 0) : 0),
+                      (intra ? "分子内" : "") + "金属卡宾 " + m.a.el +
+                        "=C 和烯烃 [2+2]：卡宾 π 键电子对形成卡宾碳与烯碳的新 σ 键，烯烃 π 电子对形成烯碳与 " +
                         m.a.el + " 的键，生成金属环丁烷。配体略去，只画卡宾中心。",
                       "", null, function (f) {
                         return graphAtom(f, m.a.id) ? "金属环丁烷" : "";
@@ -11151,7 +11801,11 @@
                   bondArrowToBond(b, ends[1], ends[1], m)],
                   285 + hint(g) + (k ? 0 : 1),
                   "金属环丁烷逆 [2+2] 开环：相对两根 σ 键的电子对各形成一根 π 键，放出一分子新烯烃，金属卡宾换了一个碳继续循环。净结果是烯烃的碳交换伙伴。",
-                  "", null, function (f) {
+                  "", function (sim) {
+                    /* 分子内金属环丁烷只有生产性开环会拆成环烯烃和
+                       新卡宾两块；回退方向仍是一整块。 */
+                    return sim.right.length > 1 ? 180 : 0;
+                  }, function (f) {
                     return graphAtom(f, m) ? "金属卡宾（新一轮）" : "烯烃（产物）";
                   });
               });
@@ -11611,6 +12265,16 @@
                       (dist === 4 ? 80 : 0),
                     "自由基夺走一个氢原子，C–H 键的另一个电子留在碳上。");
                 }
+                /* 链传递的另一半：碳自由基从 HBr/Bu3SnH 夺氢。旧版只认
+                   C-H，池里残留的 Br• 反而抢先夺碳自由基的氢。 */
+                var xh = g !== r.g && (isHalogenEl(host.el) ||
+                  ["S", "Sn", "Si"].indexOf(host.el) >= 0) && graphHydrogenId(g, host);
+                if (xh) {
+                  add([halfFromAtom(r.a.id, xh), bondArrowTo(host.id, xh, host.id, 1)],
+                    (r.a.el === "C" ? 320 : 190) + hint(g) + hint(r.g),
+                    "自由基从 " + host.el + "–H 夺走氢原子，另一个电子留在 " +
+                      host.el + " 上，再生链传递自由基。");
+                }
                 /* 锡/硅自由基夺卤代烷的卤素（Bu3SnH 还原的链传递） */
                 if (isHalogenEl(host.el) && g !== r.g) {
                   graphNbrs(g, host.id).filter(function (e) {
@@ -11645,29 +12309,64 @@
       candidates.forEach(function (c) {
         var sim = simulateLockedArrows(pool, c.arrows);
         if (sim.issues.length) return;
+        /* 净变化为零的候选直接淘汰：水夺 H3O+ 的质子、Br• 夺 HBr
+           的氢这类恒等交换箭头画得再像也不是机理的一步。 */
+        function sideKey(list) {
+          return list.map(function (g) {
+            return identityFingerprint(graphToStruct(g));
+          }).sort().join("+");
+        }
+        function sideSignature(list) {
+          return list.map(function (g) {
+            return graphFormula(g) + "|" +
+              g.atoms.reduce(function (t, a) { return t + (a.charge || 0); }, 0) + "|" +
+              g.bonds.reduce(function (t, b) { return t + b.order; }, 0);
+          }).sort().join("+");
+        }
+        /* 多数候选片段数、分子式或总键级已经变了，不必逐个算同构指纹；
+           只有这些都一样时才查是不是恒等交换，免得重试搜索变慢。 */
+        var rightKey = null;
+        if (sideSignature(sim.left) === sideSignature(sim.right)) {
+          rightKey = sideKey(sim.right);
+          if (sideKey(sim.left) === rightKey) return;
+        }
         var score = c.score;
-        var usedHints = {};
+        /* species 是这一步的参与名单，不只是提示：参与结构里至少
+           一个要含点名来历，旁观物整组抢反应直接淘汰；点名的参与
+           得越全分越高，整块没点名的结构进来要扣分，DMAP、Et3N
+           这类池里躺着的试剂就压不过题目点名的那一对。按整块结构
+           算，不按箭头原子算：合并中间体里出手的氧可能来自试剂，
+           但这块中间体仍是点名底物变的（硼氢化收尾就是这样）。 */
+        var usedHints = {}, unnamedGraphs = 0;
         sim.left.forEach(function (g) {
-          g.atoms.forEach(function (a) {
-            if (env.hints[atomOriginId(a.id)]) usedHints[atomOriginId(a.id)] = 1;
+          var origins = {};
+          g.atoms.forEach(function (a) { origins[atomOriginId(a.id)] = 1; });
+          var named = Object.keys(origins).filter(function (id) {
+            return env.hints[id];
           });
+          named.forEach(function (id) { usedHints[id] = 1; });
+          if (!named.length) unnamedGraphs++;
         });
-        score += Object.keys(usedHints).length * 70;
+        if (env.strictHints && Object.keys(env.hints).length &&
+            !Object.keys(usedHints).length) return;
+        if (env.strictHints) {
+          score += Object.keys(usedHints).length * 260 - unnamedGraphs * 120;
+        }
         score += sim.right.reduce(function (best, f) {
           return Math.max(best,
             givenStructureScore(env.givenStructures, graphToStruct(f)));
         }, 0);
         if (c.lookahead) score += c.lookahead(sim) || 0;
         ranked.push({ arrows: c.arrows, sim: sim, score: score, flow: c.flow,
-          label: c.label, type: type, nameFragment: c.nameFragment });
+          label: c.label, type: type, nameFragment: c.nameFragment, rightKey: rightKey });
       });
       ranked.sort(function (a, b) { return b.score - a.score; });
       var seenCandidate = {}, unique = [];
       ranked.forEach(function (c) {
         var key = c.type + "|" + c.sim.indexes.join(",") + "|" +
-          c.sim.right.map(function (g) {
+          (c.rightKey || c.sim.right.map(function (g) {
             return identityFingerprint(graphToStruct(g));
-          }).sort().join("+");
+          }).sort().join("+"));
         if (seenCandidate[key]) return;
         seenCandidate[key] = 1;
         unique.push(c);
@@ -11799,6 +12498,10 @@
         s.legacy.forEach(function (a) {
           lockedArrowRefs(a).forEach(function (r) { pushId(r.origin); });
         });
+        /* species 明说参与物才硬限制候选；文字里认出的试剂只是线索，
+           「E1cb 消除氢氧根」里的氢氧根是离去基团，不能反过来把
+           底物自己的消除候选淘汰。 */
+        var strictHints = ids.length > 0;
         if (!ids.length) lockedReagentsFromText(text).forEach(pushId);
         var introduced = ids.map(introduce).filter(Boolean);
         var hints = {};
@@ -11812,7 +12515,7 @@
         .forEach(function (t) {
           if (t && types.indexOf(t) < 0) types.push(t);
         });
-        var env = { pool: pool, text: text, hints: hints,
+        var env = { pool: pool, text: text, hints: hints, strictHints: strictHints,
           givenStructures: givenStructures, allCandidates: true };
         /* 候选表按步类型优先序拼接（文字认出的类型在前、AI 填的
            step_type 在后），每类最多留十二个不同结果的位点。正常
@@ -12284,41 +12987,44 @@
        对上是多一份把握，没对上也可能只是多步题倒推到了中间体、或这题
        的反应不在规则表里，主流程的机理图和讲解照常出。
 
-       模型那条路为什么不再直连 Hugging Face 在线推理（2026-12-14 实测）：
-       POST router.huggingface.co/hf-inference/models/arun-elr/retro-lm-0.6b
-       不带令牌回 401 Unauthorized，而且响应没有 CORS 头，浏览器连状态码
-       都读不到，只剩一个笼统的网络错误——页面以前显示「无响应」就是这么
-       来的。模型元数据里 inferenceProviderMapping 是空的（没有任何在线
-       推理供应商在跑它），官方用法也是下载到本地用 transformers/vLLM 跑，
-       所以补令牌也变不出在线接口；令牌更不能写进这个公开页面。模型卡
-       要求的输入是 RDKit canonical 产物 SMILES + ">>"（旧版少了 >>，
-       已改），输出是点号连的原料集合；回全文时是「产物>>原料」，旧版
-       解析取的是 >> 前面那半（产物本身），一并改成取后面。
+       模型已部署在自己的 Hugging Face Space（跑 DECIMER 的
+       neal0712/chemistry-decimer，现有 CPU、不用 GPU）：sagawa 的
+       ReactionT5v2-retrosynthesis-USPTO_50k，retrosynthesis 接口收
+       「产物 SMILES>>」，服务端 RDKit canonical 化后回五组 beam
+       候选。原计划的 gated 模型已放弃，不再直连 Hugging Face 在线
+       推理，令牌也不进这个公开页面。
 
-       现在的链路：先看自己的 Hugging Face Space（就是跑 DECIMER 的
-       neal0712/chemistry-decimer）有没有 retrosynthesis 接口，有就把
-       「产物 SMILES>>」交给它（部署约定见 callRetrosynthesis 的注释，
-       部署好不用再改页面）；没部署、超时、报错或回的东西解析不了，
-       就降级成本页的课本断键规则版（retroRuleCandidates，只看产物、
-       不看题目起始物和机理步序，按酯/酰胺/醚胺 SN2/傅-克/羟醛/
-       Diels–Alder 等常见断键生成候选前体），并在页面上写清模型那条
-       路具体卡在哪（401/403/404/503/超时/未部署/输出不可解析），
-       不再笼统说无响应，也不把规则版冒充模型版。 */
-    var RETRO_MODEL = "arun-elr/retro-lm-0.6b";
-    function retroError(code, status, detail) {
+       专利数据模型对课本小分子可能给出 SMILES 合法但化学无关的
+       候选（乙酸乙酯实测 top-1 就不可靠），所以五组候选必须逐组
+       整套比对，不能把不同候选的碎片拼起来；只有某一组对上题目
+       起始物或机理前体才采信。五组都对不上、接口冷启动超时、
+       服务端 ok:false 或回包不可解析，都降级成本页课本断键规则版
+       （retroRuleCandidates，只看产物、不看题目起始物和机理步序），
+       并写清模型具体卡在哪或为什么不采信，不把规则版冒充模型版，
+       也不拿无关模型输出覆盖规则版结论。 */
+    var RETRO_MODEL = "sagawa/ReactionT5v2-retrosynthesis-USPTO_50k";
+    function retroError(code, status, detail, serverCode) {
       var err = new Error(detail || code);
       err.retroCode = code;
       err.retroStatus = status || 0;
+      err.retroServerCode = serverCode || "";
       return err;
     }
     /* 失败原因说具体：哪一步、什么状态码、意味着什么 */
     function retroReasonText(err) {
       var code = err && err.retroCode, status = (err && err.retroStatus) || 0;
       if (code === "not-deployed") {
-        return "模型版还没部署：本站的 Hugging Face Space（neal0712/chemistry-decimer）" +
-          "目前只有 DECIMER 认结构接口，没有 retrosynthesis 接口；" +
-          "Hugging Face 的在线推理也不提供 " + RETRO_MODEL +
-          "（实测不带令牌回 401、且没有推理供应商在跑它）";
+        return "本站 Space 当前版本没有 retrosynthesis 接口（可能正在重建、回滚，" +
+          "或免费层变化后接口消失）";
+      }
+      if (code === "server") {
+        return "Space 逆合成接口返回 " + (err.retroServerCode || "unknown") +
+          (err.message && err.message !== "server" ? "（" + String(err.message).slice(0, 160) + "）" : "");
+      }
+      if (code === "untrusted") {
+        return "逆合成模型已部署并返回 " + (err.message || "多") +
+          " 组有效候选，但没有一组整套对上题目起始物或机理前体；" +
+          "这是专利数据模型，课本小分子可能在分布外胡说，所以不采信这次模型输出";
       }
       if (code === "timeout") return "模型接口超时（等了 " + (err.message || "") + " 还没回，Space 冷启动或 CPU 排队时最容易这样）";
       if (code === "unparseable") return "模型回了内容，但里面没有可解析的原料 SMILES";
@@ -12326,7 +13032,7 @@
       if (code === "network") return "连不上模型接口（网络或跨域被拦，浏览器读不到状态码）";
       if (status === 401) return "模型接口返回 401（未授权：没带令牌或令牌不对）";
       if (status === 403) return "模型接口返回 403（拒绝访问：权限或地区限制）";
-      if (status === 404) return "模型接口返回 404（接口或模型不存在，多半是还没部署）";
+      if (status === 404) return "模型接口返回 404（当前 Space 版本没有这个接口）";
       if (status === 429) return "模型接口返回 429（调用太频繁，被限流）";
       if (status === 503) return "模型接口返回 503（服务冷启动或暂时不可用，重试过一次还是不行）";
       if (status >= 500) return "模型接口返回 " + status + "（Space 服务端出错）";
@@ -12375,6 +13081,21 @@
       });
       return out.slice(0, 6);
     }
+    /* Space 回的是五组整套反应物候选：逐组拆、逐组比对，排名也留着。
+       不同候选的碎片绝不能拼成一组，否则会把模型没说过的一套原料
+       当成命中。旧回包没有 candidates 时才退回单组 reactants/文本。 */
+    function retroCandidateSets(payload, productSmiles) {
+      var result = Array.isArray(payload) ? payload[0] : payload;
+      if (result && Array.isArray(result.candidates)) {
+        return result.candidates.map(function (cand, i) {
+          if (!cand || cand.valid !== true || !cand.smiles) return null;
+          var precursors = retroPrecursors({ reactants: cand.smiles }, productSmiles);
+          return precursors.length ? { rank: i + 1, precursors: precursors } : null;
+        }).filter(Boolean);
+      }
+      var predicted = retroPrecursors(payload, productSmiles);
+      return predicted.length ? [{ rank: 1, precursors: predicted }] : [];
+    }
     /* 程序生成的串每个原子都带方括号和氢数，逆合成模型没见过这种
        写法：送出去前把中性原子还原成普通 SMILES，电荷原子保留 */
     function plainSmiles(smiles) {
@@ -12417,11 +13138,12 @@
     }
     /* Space 接口清单只查一次：没有 retrosynthesis 就直接降级，
        不用每次解题都去撞一个不存在的接口（Gradio 对未知接口回 500，
-       和真出错分不清，所以先看清单） */
+       和真出错分不清，所以先看清单）。冷启动时 /info 本身也慢，
+       给 30 秒，不能用 8 秒把正在醒的 Space 误判成没部署。 */
     var retroSpaceCheck = null;
     function retroSpaceReady() {
       if (!retroSpaceCheck) {
-        retroSpaceCheck = retroFetch(DECIMER_URL + "/info", {}, 8000)
+        retroSpaceCheck = retroFetch(DECIMER_URL + "/info", {}, 30000)
           .then(function (resp) { return resp.json(); })
           .then(function (info) {
             var endpoints = (info && info.named_endpoints) || {};
@@ -12433,16 +13155,13 @@
       }
       return retroSpaceCheck;
     }
-    /* 部署约定（Space 那边照这个加，页面不用再改）：Gradio 接口
-       api_name="retrosynthesis"，入参一个字符串「产物 SMILES>>」；
-       页面送的是程序生成的 Kekulé 写法，服务端先摘掉 >>、用
-       RDKit canonical 化（Space 里 DECIMER 清洗已经装了 RDKit）、
-       再接回 >>，用 transformers 跑 arun-elr/retro-lm-0.6b（greedy、
-       max_new_tokens 约 160），回一个字符串：点号连的原料 SMILES
-       （回「产物>>原料」全文也可以，页面取 >> 后面）。模型文件约
-       1.19 GB、CPU 上生成可能要几分钟，所以这里等结果给 4 分钟；
-       和 DECIMER 挤同一个 CPU basic 之前先量内存，挤不下就单开一个
-       Space，再把这里的 DECIMER_URL 换成那个 Space 的 gradio_api。 */
+    /* 已部署接口：Gradio api_name="retrosynthesis"，入参一个字符串
+       「产物 SMILES>>」；服务端摘掉 >>、RDKit canonical 化，再跑
+       ReactionT5v2（beam=5），回 ok/reactants/candidates/model。
+       失败仍是 HTTP 200 + SSE complete，靠 ok:false 和结构化
+       error.code/message 区分，下面必须先判再降级。重启后首次含
+       权重下载实测约 11 秒，之后约 2.5–4 秒；睡眠冷启动另加唤醒，
+       所以 POST 给 60 秒、等结果给 4 分钟，超时只降级这一项核验。 */
     function callRetrosynthesis(smiles, attempt) {
       var input = plainSmiles(smiles) + ">>";
       return retroSpaceReady().then(function () {
@@ -12450,7 +13169,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ data: [input] })
-        }, 30000);
+        }, 60000);
       }).then(function (resp) { return resp.json(); })
       .then(function (queued) {
         if (!queued || !queued.event_id) throw retroError("model-error", 0, "没给出任务编号");
@@ -12475,6 +13194,11 @@
         if (result === undefined) {
           throw retroError("model-error", 0, failure || "事件流提前结束");
         }
+        var first = Array.isArray(result) ? result[0] : result;
+        if (first && first.ok === false) {
+          var server = first.error || {};
+          throw retroError("server", 0, server.message || "", server.code || "unknown");
+        }
         return result;
       }).catch(function (err) {
         /* 冷启动 503 等一会儿再试一次，还不行就带着具体原因降级 */
@@ -12487,7 +13211,7 @@
       });
     }
     /* ============ 规则版逆合成（只看产物，按课本断键倒推） ============
-       模型没部署好之前先用这一版，部署好以后模型失败也降级到它。
+       模型候选不可靠、接口失败或消失时降级到这一版。
        它只拿产物结构，按本科常见反应的逆方向断键生成候选前体
        （酯/酰胺水解、醚和胺的 SN2、傅-克酰基化/烷基化、羟醛、
        Diels–Alder、缩醛/半缩醛、烯烃消除与加成、醇和羰基互变、
@@ -13102,7 +13826,7 @@
       var candidates = retroRuleCandidates(check.product.smiles);
       var note = '<p class="muted small">' + esc(modelReason) +
         "。这一项是本页课本断键规则版的核验（只看产物倒推，不是模型版），" +
-        "模型部署到 Space 以后会自动改用模型。</p>";
+        "模型只有在某一组整套候选对上起始物或机理前体时才采用。</p>";
       if (!candidates.length) {
         host.innerHTML = '<div class="retro-box"><b>逆合成核验没覆盖这题。</b>' +
           "<p>产物的结构里没有规则表认得的常见断键（重排、偶联这类反应规则版倒推不出来），" +
@@ -13167,25 +13891,34 @@
       host.innerHTML = '<p class="muted small" role="status">逆合成核验进行中：' +
         "把产物倒推原料，再和题目起始物比对…</p>";
       callRetrosynthesis(check.product.smiles, 0).then(function (payload) {
-        var predicted = retroPrecursors(payload, check.product.smiles);
-        if (!predicted.length) throw retroError("unparseable", 0, "");
-        var startHits = retroHits(predicted, check.starting);
-        var precursorHits = startHits.length ? [] : retroHits(predicted, check.precursors || []);
-        var list = retroSmilesList(predicted);
-        if (startHits.length) {
+        var sets = retroCandidateSets(payload, check.product.smiles);
+        if (!sets.length) throw retroError("unparseable", 0, "");
+        var matched = null;
+        sets.forEach(function (set) {
+          if (matched) return;
+          var hits = retroHits(set.precursors, check.starting);
+          if (hits.length) matched = { set: set, hits: hits, precursor: false };
+        });
+        if (!matched) sets.forEach(function (set) {
+          if (matched) return;
+          var hits = retroHits(set.precursors, check.precursors || []);
+          if (hits.length) matched = { set: set, hits: hits, precursor: true };
+        });
+        if (!matched) throw retroError("untrusted", 0, String(sets.length));
+        var list = retroSmilesList(matched.set.precursors);
+        var labels = esc(matched.hits.map(function (hit) { return hit.label; }).join("、"));
+        if (!matched.precursor) {
           host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上</span>' +
-            "<p>模型（" + esc(RETRO_MODEL) + "）从产物倒推出的原料里有题目起始物（" +
-            esc(startHits.map(function (hit) { return hit.label; }).join("、")) +
-            "）。倒推原料：" + list + "</p></div>";
-        } else if (precursorHits.length) {
-          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上机理前体</span>' +
-            "<p>逆合成是单步预测，这次倒推到的是机理里的前体（" +
-            esc(precursorHits.map(function (hit) { return hit.label; }).join("、")) +
-            "），不是最开始的起始物。倒推原料：" + list + "</p></div>";
+            "<p>模型（" + esc(RETRO_MODEL) + "）返回的 " + sets.length +
+            " 组有效整套候选里，第 " + matched.set.rank +
+            " 组倒推出的原料有题目起始物（" + labels +
+            "）。这一组倒推原料：" + list + "</p></div>";
         } else {
-          host.innerHTML = '<div class="notice retro-box"><b>逆合成核验不确定。</b>' +
-            "模型从产物倒推出的原料和题目起始物没对上——多步题它可能只倒推到别的中间体，" +
-            "也可能是机理位点或产物有错，对课本再核一遍。倒推原料：" + list + "</div>";
+          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上机理前体</span>' +
+            "<p>逆合成是单步预测；模型（" + esc(RETRO_MODEL) + "）返回的 " + sets.length +
+            " 组有效整套候选里，第 " + matched.set.rank +
+            " 组倒推到机理里的前体（" + labels +
+            "），不是最开始的起始物。这一组倒推原料：" + list + "</p></div>";
         }
       }).catch(function (err) {
         /* 模型那条路不管卡在哪，都带着具体原因降级到规则版，
@@ -14314,9 +15047,9 @@
     "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
     "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null}。" +
     "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。given_intermediate 和 product 是答案钥匙，程序拿它们反推位点和核对，绝对不许把它们写进任何一步的 species 当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。锁定表里的 [18O]、[2H]、[13C]、[O*] 是同位素/星号标记，不是 R 也不是新官能团：化学性质按普通原子算，程序会让标记跟着原子走并核对它最后落在哪，讲解里要说清标记原子来自哪、到哪去了（如标记羟基氧成为内酯环氧），步序不要因为标记另加步。" +
-    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，顶掉离去基团的分子内关环也算；羟基攻羰基关半缩醛环不是 SN2，是 carbonyl_addition）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子）、carbonyl_addition（亲核试剂或烯醇负离子进攻羰基/亚胺/腈）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C，分子内环化也算）、coordination（孤对配位到路易斯酸/金属/磷）、enolization（夺质子化羰基的 α-H 生成烯醇）、conjugate_addition（Michael 1,4-加成攻 β 碳）、snar_addition（SNAr 攻连离去基团的环碳生成 Meisenheimer 负离子）、snar_elimination（Meisenheimer 负离子挤走离去基团）、e1cb_elimination（负离子挤走 β 位离去基团，羟醛脱水）、decarboxylation（脱羧，β-酮酸协同或羧酸根）、halonium_formation（烯烃加溴/氯生成三元环卤鎓离子）、heterolysis（重氮掉 N2、缩醛掉醇成氧鎓离子等异裂）、heteroatom_substitution（攻 S/P/Si/B，SOCl2、PBr3、TsCl、硅醚、磷酰基转移）、hydride_transfer（Cannizzaro/MPV 氢负离子转移）、organometallic_addition（格氏/有机锂/有机锌攻羰基、腈或 CO2）、hydroboration（硼氢化协同加成）、ozonolysis_addition（臭氧环加成生成初级臭氧化物）、alpha_elimination（α-消除生成卡宾）、sigmatropic_33（Cope/Claisen 重排 [3,3]）、electrocyclization（4π/6π 电环化）、cycloreversion（逆 Diels–Alder/逆 [2+2]）、cycloaddition_22（光照 [2+2]）、wittig_collapse（氧磷杂环丁烷塌陷成烯烃）、cheletropic_extrusion（环丁砜挤出 SO2）、dipolar_cycloaddition（1,3-偶极环加成，叠氮–炔、腈氧化物、重氮）、radical_coupling（自由基偶联/链终止）、radical_beta_scission（自由基 β-断裂）、single_electron_transfer（碱金属/低价金属单电子转移，Birch、羰基自由基负离子）、oxidative_addition（金属插进 C–X）、transmetalation（转金属化）、reductive_elimination（还原消除）、beta_hydride_elimination（β-氢消除）、ligand_dissociation（配体解离）、borane_oxidation（氢过氧负离子攻硼、烷基迁移到氧，硼氢化-氧化的氧化步）、ozonide_cleavage（初级臭氧化物碎裂成羰基和羰基氧化物）、ozonide_reduction（二甲硫醚还原二级臭氧化物成两分子羰基化合物，species 写 DMS）、peracid_epoxidation（过氧酸/mCPBA 环氧化协同一步，species 写底物和 MCPBA）、surface_dissociation（H2 在金属表面解离吸附，species 写 H2 和 PDSURF/PTSURF/NISURF）、surface_adsorption（烯烃/炔烃吸附到金属表面）、surface_hydrogen_transfer（表面氢转移，第二个氢转移同时产物脱附；催化氢化是表面机理，程序画灰色虚线表表面键变化，不要改成电子对弯箭头步）、chromate_ester_formation（醇攻 PCC 氯铬酸根成铬酸酯，species 写底物和 PCC）、chromate_ester_elimination（碱夺铬酸酯连氧碳氢成羰基，species 写底物和 PYRIDINE_2）、swern_alkoxysulfonium（醇攻氯锍盐成烷氧基锍盐，species 写底物和 SWERN_SALT）、swern_ylide（三乙胺夺锍甲基氢成硫叶立德，species 写底物和 ET3N_2）、swern_elimination（硫叶立德分子内夺氢成羰基并放出二甲硫醚）、suzuki_base_activation（Suzuki 碱活化：label 写明「碱活化生成 Pd-OH」走氧钯路径或「碱活化生成硼酸盐」走硼酸盐路径，species 写参与结构和 OH，K2CO3/NaOH 这类碱以 OH 或 KOH 代表，写 KOH 程序会把 K+ 一起画出来）、dess_martin_exchange（Dess-Martin 配体交换，species 写底物和 DMP）、dess_martin_elimination（碱夺高价碘烷氧基连氧碳氢成羰基）、swern_activation（DMSO 氧攻草酰氯，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation（氯离子攻硫成氯锍盐、草酰碎片碎裂放 CO 和 CO2，两步都用这一类）、migratory_insertion（Heck 烯烃迁移插入）、catalyst_regeneration（碱夺 Pd-H 再生低价钯）、copper_acetylide（末端炔加 CuI 加胺成炔铜）、metathesis_cycloaddition（金属卡宾和烯烃成金属环丁烷，species 写底物和 GRUBBS）、metathesis_cycloreversion（金属环丁烷开环放新烯烃）、beckmann_rearrangement（肟羟基质子化和基团迁移到氮，两步都用这一类）、curtius_rearrangement（酰基叠氮迁移放 N2 成异氰酸酯）、criegee_formation（过氧酸攻酮成 Criegee 中间体）、bv_migration（Baeyer-Villiger 基团迁移到氧）、benzoin_collapse（安息香缩合收尾氰根离去）、iminium_formation（甲醇胺酸促脱水成亚胺盐，species 写甲醇胺来历和 H3O）、hwe_elimination（HWE 烷氧负离子消除成烯烃和磷酸酯）、sharpless_epoxidation（烯丙醇 Sharpless 环氧化概念层，species 写底物和 TBHP，Ti 络合物不画骨架）、osmate_formation（OsO4 双羟化成锇酸酯，species 写底物和 OSO4）、osmate_hydrolysis（锇酸酯水解，两根 Os-O 各一步）、norrish_cleavage（Norrish I 型光解 α 键均裂）、norrish_hydrogen_transfer（Norrish II 型激发羰基夺 γ-H 成双自由基）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
+    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，顶掉离去基团的分子内关环也算；羟基攻羰基关半缩醛环不是 SN2，是 carbonyl_addition）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子、丙炔基正离子的联烯基远端或硫鎓碳）、carbonyl_addition（亲核试剂或烯醇负离子/烯醇 α 碳进攻羰基/亚胺/腈，Dieckmann、Robinson 分子内关环也算）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除，Cope 胺氧化物/硒氧化物分子内 Ei 也算）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质，烯醇负离子/烯醇 α-卤化也算）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子，Hofmann N-卤酰胺负离子基团迁移到氮也算）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C，分子内环化也算）、coordination（孤对或卤离子配位到路易斯酸/金属/磷/带正电硫）、enolization（夺质子化羰基的 α-H 生成烯醇）、conjugate_addition（Michael 1,4-加成攻 β 碳）、snar_addition（SNAr 攻连离去基团的环碳生成 Meisenheimer 负离子）、snar_elimination（Meisenheimer 负离子挤走离去基团）、e1cb_elimination（负离子挤走 β 位离去基团，羟醛脱水）、decarboxylation（脱羧，β-酮酸协同或羧酸根）、halonium_formation（烯烃加溴/氯生成三元环卤鎓离子）、heterolysis（重氮掉 N2、缩醛掉醇成氧鎓离子、S–Cl/P–Cl 异裂、硫叶立德塌陷成硫鎓、氨基甲酸根脱羧等）、heteroatom_substitution（攻 S/P/Si/B，SOCl2、PBr3、TsCl、硅醚、磷酰基转移；磺酰氯/磷酰氯可协同一步，也可加成与塌陷两步都用这一类）、hydride_transfer（Cannizzaro/MPV 氢负离子转移）、organometallic_addition（格氏/有机锂/有机锌攻羰基、腈或 CO2）、hydroboration（硼氢化协同加成）、ozonolysis_addition（臭氧环加成生成初级臭氧化物）、alpha_elimination（α-消除生成卡宾）、sigmatropic_33（Cope/Claisen 重排 [3,3]）、electrocyclization（4π/6π 电环化）、cycloreversion（逆 Diels–Alder/逆 [2+2]）、cycloaddition_22（光照 [2+2]）、wittig_collapse（氧磷杂环丁烷塌陷成烯烃）、cheletropic_extrusion（环丁砜或 Ramberg–Bäcklund thiirane dioxide 挤出 SO2）、dipolar_cycloaddition（1,3-偶极环加成，叠氮–炔、腈氧化物、重氮）、radical_coupling（自由基偶联/链终止）、radical_beta_scission（自由基 β-断裂）、single_electron_transfer（碱金属/低价金属单电子转移，Birch、羰基自由基负离子）、oxidative_addition（金属插进 C–X）、transmetalation（转金属化）、reductive_elimination（还原消除）、beta_hydride_elimination（β-氢消除）、ligand_dissociation（配体解离）、borane_oxidation（氢过氧负离子攻硼、烷基迁移到氧，硼氢化-氧化的氧化步）、ozonide_cleavage（初级臭氧化物碎裂成羰基和羰基氧化物）、ozonide_reduction（二甲硫醚还原二级臭氧化物成两分子羰基化合物，species 写 DMS）、peracid_epoxidation（过氧酸/mCPBA 环氧化协同一步，species 写底物和 MCPBA）、surface_dissociation（H2 在金属表面解离吸附，species 写 H2 和 PDSURF/PTSURF/NISURF）、surface_adsorption（烯烃/炔烃吸附到金属表面）、surface_hydrogen_transfer（表面氢转移，第二个氢转移同时产物脱附；催化氢化是表面机理，程序画灰色虚线表表面键变化，不要改成电子对弯箭头步）、chromate_ester_formation（醇攻 PCC 氯铬酸根成铬酸酯，species 写底物和 PCC）、chromate_ester_elimination（碱夺铬酸酯连氧碳氢成羰基，species 写底物和 PYRIDINE_2）、swern_alkoxysulfonium（醇攻氯锍盐成烷氧基锍盐，species 写底物和 SWERN_SALT）、swern_ylide（三乙胺夺锍甲基氢成硫叶立德，species 写底物和 ET3N_2）、swern_elimination（硫叶立德分子内夺氢成羰基并放出二甲硫醚）、suzuki_base_activation（Suzuki 碱活化：label 写明「碱活化生成 Pd-OH」走氧钯路径或「碱活化生成硼酸盐」走硼酸盐路径，species 写参与结构和 OH，K2CO3/NaOH 这类碱以 OH 或 KOH 代表，写 KOH 程序会把 K+ 一起画出来）、dess_martin_exchange（Dess-Martin 配体交换，species 写底物和 DMP）、dess_martin_elimination（碱夺高价碘烷氧基连氧碳氢成羰基）、swern_activation（DMSO 氧攻草酰氯，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation（氯离子攻硫成氯锍盐、草酰碎片碎裂放 CO 和 CO2，两步都用这一类）、migratory_insertion（Heck 烯烃迁移插入）、catalyst_regeneration（碱夺 Pd-H 再生低价钯）、copper_acetylide（末端炔加 CuI 加胺成炔铜）、metathesis_cycloaddition（金属卡宾和烯烃成金属环丁烷，species 写底物和 GRUBBS）、metathesis_cycloreversion（金属环丁烷开环放新烯烃）、beckmann_rearrangement（肟羟基质子化和基团迁移到氮，两步都用这一类）、curtius_rearrangement（酰基叠氮迁移放 N2 成异氰酸酯）、criegee_formation（过氧酸攻酮成 Criegee 中间体）、bv_migration（Baeyer-Villiger 基团迁移到氧）、benzoin_collapse（安息香缩合收尾氰根离去）、iminium_formation（甲醇胺酸促脱水成亚胺盐，species 写甲醇胺来历和 H3O）、hwe_elimination（HWE 烷氧负离子消除成烯烃和磷酸酯）、sharpless_epoxidation（烯丙醇 Sharpless 环氧化概念层，species 写底物和 TBHP，Ti 络合物不画骨架）、osmate_formation（OsO4 双羟化成锇酸酯，species 写底物和 OSO4）、osmate_hydrolysis（锇酸酯水解，两根 Os-O 各一步）、norrish_cleavage（Norrish I 型光解 α 键均裂）、norrish_hydrogen_transfer（Norrish II 型激发羰基夺 γ-H 成双自由基）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
     "species 规则：只列这一步键在变的结构 id，通常 1 到 2 个。中间体用它来历的 id 指代：S1 关环生成的并合双环还是写 S1，酰氯 S3 活化成的酰基正离子还是写 S3，ALCL3 活化后变成的 AlCl4- 还是写 ALCL3，H3O 捐出质子后变成的水还是写 H3O。旁观物、反离子、上一步副产物不要列（去质子生成的叔丁醇不进关环步，等着反应的底物不进活化步）。图上没画的试剂只能从程序试剂表按 id 点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O，硝化的亲电体直接用 NO2PLUS、不要另拆混酸生成硝酰正离子那一步，磺化用 SO3），需要第二分子同一试剂写如 H2O_2；试剂表和结构表里都没有的底物不许凭空编。" +
-    "拆步规则：arrow_steps 按基元步给 1 到 10 步，有中间体就单独一步，质子转移单独一步，SN2、E2、周环反应就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。硝化直接拿 NO2PLUS 当亲电体拆 aromatic_attack、rearomatization（第二步 species 写底物和 H2O），不要画混酸生成硝酰正离子的质子转移；SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；常见机理照固定配方拆，不要自创步序：Fischer 酯化/内酯化/酸性酯水解五步——proton_transfer 质子化羧基或酯的羰基氧（label 必须写明「羧基羰基氧质子化」或「酯羰基氧质子化」，分子里同时有醛基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 羟基或水进攻羰基碳（内酯化只写底物本身）、proton_transfer 质子转移（只写底物，程序把质子从进攻氧转到离去羟基上）、tetrahedral_collapse 塌陷脱水或脱醇、proton_transfer 去质子还回催化剂；皂化拆 OH 的 carbonyl_addition、tetrahedral_collapse、proton_transfer；酰氯氨解/醇解拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；亚胺生成拆 carbonyl_addition、proton_transfer（两性离子质子从氮转到氧）、tetrahedral_collapse、proton_transfer 去质子，烯胺最后一步改 proton_transfer 夺亚胺盐 α-H；酸催化半缩醛/半缩酮生成（糖环化、羟基醛第二次环化成内酯醇这类）三步——proton_transfer 质子化醛或酮的羰基氧（label 必须写明「醛羰基氧质子化」或「酮羰基氧质子化」，分子里同时有内酯/酯羰基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 分子内羟基氧进攻质子化醛碳关半缩醛环（label 写「分子内羟基氧进攻质子化醛碳」，这是羰基加成不是 SN2，species 只写底物本身，哪个羟基关几元环程序按给定产物反推）、proton_transfer 去质子化（label 写「水夺氧鎓质子去质子化」，species 写底物和 H3O——H3O 捐出质子后变成的水还是写 H3O，它夺回环氧鎓的质子生成中性半缩醛并还回催化剂；不要再加分子内质子转移把正电转给旁边的羟基）；碱催化或中性半缩醛拆 carbonyl_addition、proton_transfer；缩醛生成在半缩醛后拆 proton_transfer、heterolysis 生成氧鎓离子、nucleophilic_capture、proton_transfer，缩醛水解反过来；羟醛拆 enolate_formation、carbonyl_addition、proton_transfer，脱水再加 enolate_formation 和 e1cb_elimination；Claisen 缩合拆 enolate_formation、carbonyl_addition、tetrahedral_collapse、proton_transfer；Michael 拆 enolate_formation（或直接亲核试剂）、conjugate_addition、proton_transfer，Robinson 环化在 Michael 后接羟醛配方；SNAr 拆 snar_addition、snar_elimination；烯烃加溴/卤代醇拆 halonium_formation、sn2 开环（需要时再 proton_transfer）；环氧化物酸开环拆 proton_transfer、sn2，碱开环只 sn2；醇加 SOCl2 拆 heteroatom_substitution、sn2（氯离子直接背面进攻，不要插去质子步），TsCl 活化用 heteroatom_substitution 后接 sn2；Wittig 拆 proton_transfer 生成叶立德、carbonyl_addition、coordination 关氧磷杂环丁烷、wittig_collapse；格氏试剂拆 organometallic_addition、proton_transfer 水解；Cannizzaro 拆 carbonyl_addition、hydride_transfer、proton_transfer；β-酮酸加热只 decarboxylation 一步（烯醇互变可再加 proton_transfer）；频哪醇重排拆 proton_transfer、heterolysis 或 sn1_ionization、rearrangement、proton_transfer；重氮盐水解拆 heterolysis、nucleophilic_capture、proton_transfer；自由基链拆 radical_homolysis、radical_abstraction、radical_abstraction 或 radical_addition，终止用 radical_coupling；硼氢化-氧化拆 hydroboration、borane_oxidation（species 写底物和 HOO）、heteroatom_substitution 水解烷氧基硼烷、proton_transfer 得醇；臭氧化拆 ozonolysis_addition、ozonide_cleavage，再 dipolar_cycloaddition 重组二级臭氧化物、ozonide_reduction 还原后处理（species 写底物和 DMS，Zn/AcOH 也用 DMS 代表还原剂并在讲解里说明）；Cope/Claisen 重排、电环化、Diels–Alder、逆 Diels–Alder、[2+2]、1,3-偶极环加成各一步；交叉偶联拆 oxidative_addition、transmetalation、reductive_elimination；Heck 拆 oxidative_addition、migratory_insertion（label 写「烯烃迁移插入」）、beta_hydride_elimination、catalyst_regeneration（label 写「碱夺钯氢催化剂再生」，species 写卤代芳烃来历和 OH）；Sonogashira 拆 oxidative_addition、copper_acetylide（species 写炔来历、CUI、ET3N）、transmetalation、reductive_elimination；烯烃复分解拆 metathesis_cycloaddition（species 写底物和 GRUBBS，讲解注明配体略去只画卡宾中心）、metathesis_cycloreversion（label 写「金属环丁烷开环放出新烯烃」），环关闭复分解同理一轮；Beckmann 拆 beckmann_rearrangement 肟羟基质子化（species 写底物和 H3O）、beckmann_rearrangement 基团迁移、carbonyl_addition 水攻腈鎓碳（label 写「水亲核加成进攻腈鎓碳」，species 写底物和 H3O）、proton_transfer 去质子、proton_transfer 亚胺酸互变，讲解写明迁移的是与羟基反式的基团、构型保持；Curtius 只拆 curtius_rearrangement 一步到异氰酸酯（水解成胺再接 carbonyl_addition 等通用步）；Baeyer-Villiger 拆 criegee_formation（species 写底物和 MCPBA）、proton_transfer、bv_migration（label 写「Criegee 基团迁移到氧」）、proton_transfer 去质子；Cannizzaro 第二分子醛写底物 id 加 _2（如 S1_2）；安息香缩合拆 carbonyl_addition 氰根攻醛（CYANIDE）、proton_transfer 水质子化、proton_transfer 氢氧根夺苄位碳上的氢、carbonyl_addition 攻第二分子醛（底物 _2）、proton_transfer 水质子化、benzoin_collapse（label 写「安息香收尾氰根离去再生」），NHC 催化讲解注明卡宾碳顶替氰根、图按氰根骨架画；Strecker 拆 carbonyl_addition 氨攻羰基、proton_transfer、tetrahedral_collapse 成亚胺、proton_transfer、carbonyl_addition 氰根攻亚胺（CYANIDE）、proton_transfer；Mannich 拆 carbonyl_addition 胺攻甲醛（FORMALDEHYDE 和 DIMETHYLAMINE 或图上结构）、proton_transfer、iminium_formation（species 写甲醛来历和 H3O）、proton_transfer 酮羰基氧质子化（H3O_2）、enolization（H2O）、carbonyl_addition 烯醇攻亚胺盐（label 写「烯醇亲核加成进攻亚胺盐」）、proton_transfer 去质子；HWE 拆 proton_transfer 氢负离子夺膦酸酯碳上的氢（species 写 HWE 和 HYDRIDE，不要写 α-H）、carbonyl_addition、hwe_elimination（label 写「HWE 消除成烯烃」），讲解写明反式为主；Sharpless 环氧化只拆 sharpless_epoxidation 一步（species 写烯丙醇和 TBHP，讲解写明 Ti-酒石酸酯络合物不画骨架、面选择性由酒石酸酯构型定，这是概念层）；Sharpless 双羟化拆 osmate_formation（OSO4）、osmate_hydrolysis 两次（H2O 和 H2O_2），讲解写明手性配体不画骨架、顺式二醇；光化学 [2+2] 一步 cycloaddition_22，Norrish I 型一步 norrish_cleavage，Norrish II 型拆 norrish_hydrogen_transfer 再 radical_coupling 成环丁醇或 radical_beta_scission 断裂，讲解写明光激发本身不是弯箭头、图只画键的变化；Suzuki 必须在转金属化前加 suzuki_base_activation（默认氧化加成后 label 写「碱活化生成 Pd-OH」、species 写卤代芳烃来历和 OH；题目讲硼酸盐时 label 写「碱活化生成硼酸盐」、species 写硼酸来历和 OH），讲解写清碱为什么必需；题目讲膦配体时催化剂写 PDPPH3 并先加 ligand_dissociation（PPh3 以 PMe3 简化示意，讲解写明富电子膦推快氧化加成、大位阻膦推快还原消除），讲碱阳离子时碱写 KOH 让 K+ 一起画。mCPBA/过氧酸环氧化只拆 peracid_epoxidation 一步（协同、蝴蝶形过渡态、顺式立体专一，不要拆碳正离子或质子转移）。催化氢化拆四步表面机理：surface_dissociation（label 写「H2 在钯表面解离吸附」，species 写 H2 和 PDSURF，Pt/Ni 换 PTSURF/NISURF）、surface_adsorption（label 写「烯烃吸附到表面」，species 写底物和表面来历）、surface_hydrogen_transfer 两次（第二次 label 写「第二个表面氢转移、产物脱附」），讲解说明顺式加成、表面只画两个位点示意、虚线箭头不是电子对弯箭头，不要画成 H2 亲电加成或自由基。PCC 醇氧化拆三步：chromate_ester_formation（species 写底物和 PCC）、proton_transfer 吡啶夺氧上质子（species 写底物和 PYRIDINE）、chromate_ester_elimination（species 写底物和 PYRIDINE_2），伯醇醛、仲醇酮、叔醇没有连氧碳氢不反应就不要编机理，讲解注明吡啶鎓略去。Jones 氧化同三步但第一步 species 写底物和 JONES（质子化铬酸）、夺质子和消除的碱写 H2O 和 H2O_2，讲解写明水溶液酸性条件、伯醇醛成水合物可继续氧化成羧酸。Lindlar 氢化表面写 LINDLAR，程序只让炔吸附、停在顺式烯烃，讲解写明铅和喹啉毒化。Swern 题目问活化过程就拆全程七步：swern_activation（label 写「DMSO 进攻草酰氯活化」，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation 氯离子进攻硫（species 写 DMSO）、swern_fragmentation 草酰碎片碎裂放出 CO 和 CO2（species 写 OXALYL_CL）、swern_alkoxysulfonium（species 写底物和 DMSO）、proton_transfer 三乙胺夺氧上质子（species 写底物和 ET3N）、swern_ylide（species 写底物和 ET3N_2）、swern_elimination（只写底物）；只问氧化本身可以从 swern_alkoxysulfonium 开始、氯锍盐写 SWERN_SALT。Dess-Martin 拆三步：dess_martin_exchange（species 写底物和 DMP，讲解注明试剂只画 I(V) 氧化中心、芳环骨架简化）、proton_transfer 乙酸根夺氧上质子、dess_martin_elimination（species 写底物和 PYRIDINE），不要拿 PCC 模板冒充。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
+    "拆步规则：arrow_steps 按基元步给 1 到 10 步，有中间体就单独一步，质子转移单独一步，SN2、E2、周环反应就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。硝化直接拿 NO2PLUS 当亲电体拆 aromatic_attack、rearomatization（第二步 species 写底物和 H2O），不要画混酸生成硝酰正离子的质子转移；SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；常见机理照固定配方拆，不要自创步序：Fischer 酯化/内酯化/酸性酯水解五步——proton_transfer 质子化羧基或酯的羰基氧（label 必须写明「羧基羰基氧质子化」或「酯羰基氧质子化」，分子里同时有醛基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 羟基或水进攻羰基碳（内酯化只写底物本身）、proton_transfer 质子转移（只写底物，程序把质子从进攻氧转到离去羟基上）、tetrahedral_collapse 塌陷脱水或脱醇、proton_transfer 去质子还回催化剂；皂化拆 OH 的 carbonyl_addition、tetrahedral_collapse、proton_transfer；酰氯氨解/醇解拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；亚胺生成拆 carbonyl_addition、proton_transfer（两性离子质子从氮转到氧）、tetrahedral_collapse、proton_transfer 去质子，烯胺最后一步改 proton_transfer 夺亚胺盐 α-H；酸催化半缩醛/半缩酮生成（糖环化、羟基醛第二次环化成内酯醇这类）三步——proton_transfer 质子化醛或酮的羰基氧（label 必须写明「醛羰基氧质子化」或「酮羰基氧质子化」，分子里同时有内酯/酯羰基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 分子内羟基氧进攻质子化醛碳关半缩醛环（label 写「分子内羟基氧进攻质子化醛碳」，这是羰基加成不是 SN2，species 只写底物本身，哪个羟基关几元环程序按给定产物反推）、proton_transfer 去质子化（label 写「水夺氧鎓质子去质子化」，species 写底物和 H3O——H3O 捐出质子后变成的水还是写 H3O，它夺回环氧鎓的质子生成中性半缩醛并还回催化剂；不要再加分子内质子转移把正电转给旁边的羟基）；碱催化或中性半缩醛拆 carbonyl_addition、proton_transfer；缩醛生成在半缩醛后拆 proton_transfer、heterolysis 生成氧鎓离子、nucleophilic_capture、proton_transfer，缩醛水解反过来；羟醛拆 enolate_formation、carbonyl_addition、proton_transfer，脱水再加 enolate_formation 和 e1cb_elimination；Claisen 缩合拆 enolate_formation、carbonyl_addition、tetrahedral_collapse、proton_transfer；Michael 拆 enolate_formation（或直接亲核试剂）、conjugate_addition、proton_transfer，Robinson 环化在 Michael 后接羟醛配方；SNAr 拆 snar_addition、snar_elimination；烯烃加溴/卤代醇拆 halonium_formation、sn2 开环（需要时再 proton_transfer）；环氧化物酸开环拆 proton_transfer、sn2，碱开环只 sn2；醇加 SOCl2 拆 heteroatom_substitution、sn2（氯离子直接背面进攻，不要插去质子步），TsCl 活化用 heteroatom_substitution 后接 sn2；Wittig 拆 proton_transfer 生成叶立德、carbonyl_addition、coordination 关氧磷杂环丁烷、wittig_collapse；格氏试剂拆 organometallic_addition、proton_transfer 水解；Cannizzaro 拆 carbonyl_addition、hydride_transfer、proton_transfer；β-酮酸加热只 decarboxylation 一步（烯醇互变可再加 proton_transfer）；频哪醇重排拆 proton_transfer、heterolysis 或 sn1_ionization、rearrangement、proton_transfer；重氮盐水解拆 heterolysis、nucleophilic_capture、proton_transfer；自由基链拆 radical_homolysis、radical_abstraction、radical_abstraction 或 radical_addition，终止用 radical_coupling；硼氢化-氧化拆 hydroboration、borane_oxidation（species 写底物和 HOO）、heteroatom_substitution 水解烷氧基硼烷、proton_transfer 得醇；臭氧化拆 ozonolysis_addition、ozonide_cleavage，再 dipolar_cycloaddition 重组二级臭氧化物、ozonide_reduction 还原后处理（species 写底物和 DMS，Zn/AcOH 也用 DMS 代表还原剂并在讲解里说明）；Cope/Claisen 重排、电环化、Diels–Alder、逆 Diels–Alder、[2+2]、1,3-偶极环加成各一步；交叉偶联拆 oxidative_addition、transmetalation、reductive_elimination；Heck 拆 oxidative_addition、migratory_insertion（label 写「烯烃迁移插入」）、beta_hydride_elimination、catalyst_regeneration（label 写「碱夺钯氢催化剂再生」，species 写卤代芳烃来历和 OH）；Sonogashira 拆 oxidative_addition、copper_acetylide（species 写炔来历、CUI、ET3N）、transmetalation、reductive_elimination；烯烃复分解拆 metathesis_cycloaddition（species 写底物和 GRUBBS，讲解注明配体略去只画卡宾中心）、metathesis_cycloreversion（label 写「金属环丁烷开环放出新烯烃」），环关闭复分解同理一轮；Beckmann 拆 beckmann_rearrangement 肟羟基质子化（species 写底物和 H3O）、beckmann_rearrangement 基团迁移、carbonyl_addition 水攻腈鎓碳（label 写「水亲核加成进攻腈鎓碳」，species 写底物和 H3O）、proton_transfer 去质子、proton_transfer 亚胺酸互变，讲解写明迁移的是与羟基反式的基团、构型保持；Curtius 只拆 curtius_rearrangement 一步到异氰酸酯（水解成胺再接 carbonyl_addition 等通用步）；Baeyer-Villiger 拆 criegee_formation（species 写底物和 MCPBA）、proton_transfer、bv_migration（label 写「Criegee 基团迁移到氧」）、proton_transfer 去质子；Cannizzaro 第二分子醛写底物 id 加 _2（如 S1_2）；安息香缩合拆 carbonyl_addition 氰根攻醛（CYANIDE）、proton_transfer 水质子化、proton_transfer 氢氧根夺苄位碳上的氢、carbonyl_addition 攻第二分子醛（底物 _2）、proton_transfer 水质子化、benzoin_collapse（label 写「安息香收尾氰根离去再生」），NHC 催化讲解注明卡宾碳顶替氰根、图按氰根骨架画；Strecker 拆 carbonyl_addition 氨攻羰基、proton_transfer、tetrahedral_collapse 成亚胺、proton_transfer、carbonyl_addition 氰根攻亚胺（CYANIDE）、proton_transfer；Mannich 拆 carbonyl_addition 胺攻甲醛（FORMALDEHYDE 和 DIMETHYLAMINE 或图上结构）、proton_transfer、iminium_formation（species 写甲醛来历和 H3O）、proton_transfer 酮羰基氧质子化（H3O_2）、enolization（H2O）、carbonyl_addition 烯醇攻亚胺盐（label 写「烯醇亲核加成进攻亚胺盐」）、proton_transfer 去质子；HWE 拆 proton_transfer 氢负离子夺膦酸酯碳上的氢（species 写 HWE 和 HYDRIDE，不要写 α-H）、carbonyl_addition、hwe_elimination（label 写「HWE 消除成烯烃」），讲解写明反式为主；Sharpless 环氧化只拆 sharpless_epoxidation 一步（species 写烯丙醇和 TBHP，讲解写明 Ti-酒石酸酯络合物不画骨架、面选择性由酒石酸酯构型定，这是概念层）；Sharpless 双羟化拆 osmate_formation（OSO4）、osmate_hydrolysis 两次（H2O 和 H2O_2），讲解写明手性配体不画骨架、顺式二醇；光化学 [2+2] 一步 cycloaddition_22，Norrish I 型一步 norrish_cleavage，Norrish II 型拆 norrish_hydrogen_transfer 再 radical_coupling 成环丁醇或 radical_beta_scission 断裂，讲解写明光激发本身不是弯箭头、图只画键的变化；Suzuki 必须在转金属化前加 suzuki_base_activation（默认氧化加成后 label 写「碱活化生成 Pd-OH」、species 写卤代芳烃来历和 OH；题目讲硼酸盐时 label 写「碱活化生成硼酸盐」、species 写硼酸来历和 OH），讲解写清碱为什么必需；题目讲膦配体时催化剂写 PDPPH3 并先加 ligand_dissociation（PPh3 以 PMe3 简化示意，讲解写明富电子膦推快氧化加成、大位阻膦推快还原消除），讲碱阳离子时碱写 KOH 让 K+ 一起画。mCPBA/过氧酸环氧化只拆 peracid_epoxidation 一步（协同、蝴蝶形过渡态、顺式立体专一，不要拆碳正离子或质子转移）。催化氢化拆四步表面机理：surface_dissociation（label 写「H2 在钯表面解离吸附」，species 写 H2 和 PDSURF，Pt/Ni 换 PTSURF/NISURF）、surface_adsorption（label 写「烯烃吸附到表面」，species 写底物和表面来历）、surface_hydrogen_transfer 两次（第二次 label 写「第二个表面氢转移、产物脱附」），讲解说明顺式加成、表面只画两个位点示意、虚线箭头不是电子对弯箭头，不要画成 H2 亲电加成或自由基。PCC 醇氧化拆三步：chromate_ester_formation（species 写底物和 PCC）、proton_transfer 吡啶夺氧上质子（species 写底物和 PYRIDINE）、chromate_ester_elimination（species 写底物和 PYRIDINE_2），伯醇醛、仲醇酮、叔醇没有连氧碳氢不反应就不要编机理，讲解注明吡啶鎓略去。Jones 氧化同三步但第一步 species 写底物和 JONES（质子化铬酸）、夺质子和消除的碱写 H2O 和 H2O_2，讲解写明水溶液酸性条件、伯醇醛成水合物可继续氧化成羧酸。Lindlar 氢化表面写 LINDLAR，程序只让炔吸附、停在顺式烯烃，讲解写明铅和喹啉毒化。Swern 题目问活化过程就拆全程七步：swern_activation（label 写「DMSO 进攻草酰氯活化」，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation 氯离子进攻硫（species 写 DMSO）、swern_fragmentation 草酰碎片碎裂放出 CO 和 CO2（species 写 OXALYL_CL）、swern_alkoxysulfonium（species 写底物和 DMSO）、proton_transfer 三乙胺夺氧上质子（species 写底物和 ET3N）、swern_ylide（species 写底物和 ET3N_2）、swern_elimination（只写底物）；只问氧化本身可以从 swern_alkoxysulfonium 开始、氯锍盐写 SWERN_SALT。Dess-Martin 拆三步：dess_martin_exchange（species 写底物和 DMP，讲解注明试剂只画 I(V) 氧化中心、芳环骨架简化）、proton_transfer 乙酸根夺氧上质子、dess_martin_elimination（species 写底物和 PYRIDINE），不要拿 PCC 模板冒充。Pummerer 拆 carbonyl_addition 亚砜氧攻乙酸酐、tetrahedral_collapse、proton_transfer 乙酸根夺锍旁碳上的氢生成硫叶立德（label 不要只写夺 α-H）、heterolysis 硫叶立德塌陷成硫鎓、nucleophilic_capture 乙酸根捕获硫鎓碳，不要压成 SN2。Steglich 拆羧酸攻碳二亚胺、分子内质子转移、DMAP 吡啶氮 carbonyl_addition 攻酰基碳、tetrahedral_collapse、醇 carbonyl_addition、tetrahedral_collapse、proton_transfer，不要把酰基取代写成 SN2。Haloform 每轮 enolate_formation + electrophilic_addition，三卤化后 OH carbonyl_addition、tetrahedral_collapse 放三卤甲基负离子、proton_transfer。Dieckmann 用 enolate_formation、分子内 carbonyl_addition、tetrahedral_collapse；Nazarov 用羰基氧质子化、electrocyclization、e1_deprotonation、烯醇互变；Ramberg–Bäcklund 关 thiirane dioxide 后用 cheletropic_extrusion。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
     "输出前自检：每个结构都定了角色；给定中间体和产物没进任何一步的 species；每步 step_type 在表里、species 是这一步真正参与的来历 id；步序能一步步生成图上给定的中间体和产物（进攻位点程序会按给定产物反推，你只要把步序和类型给对）。确认内容里没有的官能团、条件和数字不要编造；转述里结构连接、取代位置、双键位置、哪个羟基成桥关环、环大小、立体化学和星号/同位素标记有两种说法或互相矛盾、但锁定结构表已经定死的，不算不确定，不要写进 recognition_note、不要在 recognized_question 里复述那些猜测、也不要因此降低 recognition_confidence（以锁定表为准就是答案，R 以甲基代替同样不算）；recognized_question 只简洁写条件、试剂和要求，结构按 S 编号提一句即可，不要逐键描述骨架；只有试剂、条件、题号这类锁定表定不了的看不清，才在 recognition_note 写明，骨架不要自己改。" +
     PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     function solvePhotoLocked(host, question, ctx) {
