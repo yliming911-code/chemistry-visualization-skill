@@ -15381,28 +15381,266 @@
     /* DECIMER 单独留一份最长边 2048px 的图：结构切割吃分辨率，
        给视觉模型的 1280px 压缩图拿去认小结构容易糊掉键和杂原子 */
     var photoDecimerBlob = null;
+
+    /* ============ 拍照自动旋转校正 ============
+       横拍/倒拍的题目图，DECIMER 分割和认图会全错（2026-12-14 对照
+       实测：同一阿司匹林反应式转正认出水杨酸/阿司匹林，横向认出
+       S/P/U/I 和一条超长碳链，倒置同样认错）。EXIF 方向浏览器读图
+       时已自动处理，这里治的是内容本身横着拍、没有 EXIF 可靠的图。
+       方法：上传后、分割认图前，在前端把图缩到 800px，对 0/90/180/
+       270 四个候选方向各算一个「像不像正图」的分，程序内部裁决、
+       不弹窗问用户。打分证据（本地对照图验证过）：
+       - 墨迹团块长宽比：正图里文字行和反应式横向排布，团块偏宽；
+         横图里团块偏高。这是横拍判断的主证据，间隔通常很大。
+       - 文字行带重心偏移、字母高宽比、下标小字偏下：分 90 和 270
+         哪个是正、以及倒置 180 的方向证据，单独都弱、合起来用。
+       只有最佳方向比原图高出足够间隔才转（横拍 0.5、倒置 0.4），
+       证据不够就保持原图，宁可不转也不把正图误转。倒置的方向
+       证据最弱，间隔不够时不会转，这是已知边界。 */
+    function photoComponents(mask, w, h) {
+      var seen = new Uint8Array(w * h), comps = [], stack = [];
+      for (var start = 0; start < w * h; start++) {
+        if (!mask[start] || seen[start]) continue;
+        var minX = w, maxX = 0, minY = h, maxY = 0, area = 0, sumY = 0;
+        stack.length = 0; stack.push(start); seen[start] = 1;
+        while (stack.length) {
+          var idx = stack.pop(), x = idx % w, y = (idx - x) / w;
+          area++; sumY += y;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          for (var dy = -1; dy <= 1; dy++) {
+            var ny = y + dy; if (ny < 0 || ny >= h) continue;
+            for (var dx = -1; dx <= 1; dx++) {
+              var nx = x + dx; if (nx < 0 || nx >= w) continue;
+              var nidx = ny * w + nx;
+              if (mask[nidx] && !seen[nidx]) { seen[nidx] = 1; stack.push(nidx); }
+            }
+          }
+        }
+        comps.push({ minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+                     area: area, cy: sumY / area });
+      }
+      return comps;
+    }
+    function orientationScore(gray, w, h) {
+      /* 局部对比墨迹掩码：比周围背景暗一截的算墨迹，深色边框和
+         屏幕底色这类大片区域不会整片算进来 */
+      var integral = new Float64Array((w + 1) * (h + 1));
+      for (var y = 0; y < h; y++) {
+        var rowSum = 0;
+        for (var x = 0; x < w; x++) {
+          rowSum += gray[y * w + x];
+          integral[(y + 1) * (w + 1) + x + 1] =
+            integral[y * (w + 1) + x + 1] + rowSum;
+        }
+      }
+      var R = 12, mask = new Uint8Array(w * h);
+      for (y = 0; y < h; y++) {
+        var y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+        for (x = 0; x < w; x++) {
+          var x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+          var bg = (integral[y1 * (w + 1) + x1] - integral[y0 * (w + 1) + x1] -
+                    integral[y1 * (w + 1) + x0] + integral[y0 * (w + 1) + x0]) /
+                   ((x1 - x0) * (y1 - y0));
+          if (bg - gray[y * w + x] > 28) mask[y * w + x] = 1;
+        }
+      }
+      /* 团块长宽比：墨迹膨胀 9px 后连成文字行/反应式团块 */
+      /* 膨胀用滑动窗口两趟扫（横+竖），别逐像素写 36 次 */
+      var dilated = new Uint8Array(w * h), tmpDil = new Uint8Array(w * h);
+      for (y = 0; y < h; y++) {
+        var run = 0;
+        for (x = 0; x < w + 9; x++) {
+          if (x < w && mask[y * w + x]) run++;
+          if (x - 19 >= 0 && mask[y * w + x - 19]) run--;
+          if (x - 9 >= 0 && x - 9 < w && run > 0) tmpDil[y * w + x - 9] = 1;
+        }
+      }
+      for (x = 0; x < w; x++) {
+        run = 0;
+        for (y = 0; y < h + 9; y++) {
+          if (y < h && mask[y * w + x]) run++;
+          if (y - 19 >= 0 && mask[(y - 19) * w + x]) run--;
+          if (y - 9 >= 0 && y - 9 < h && run > 0) dilated[(y - 9) * w + x] = 1;
+        }
+      }
+      for (var i = 0; i < w * h; i++) if (tmpDil[i]) dilated[i] = 1;
+      var aspect = 0, aspectWeight = 0;
+      photoComponents(dilated, w, h).forEach(function (c) {
+        var bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1;
+        if (c.area > 600 && bw > 24 && bh > 24) {
+          aspect += Math.log(bw / bh) * c.area; aspectWeight += c.area;
+        }
+      });
+      if (aspectWeight) aspect /= aspectWeight;
+      /* 字母级证据：高宽比 + 下标小字相对大字偏下 */
+      var letters = photoComponents(mask, w, h).filter(function (c) {
+        var bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1;
+        return bh >= 6 && bh <= 52 && bw >= 2 && bw <= 72 && c.area >= 12;
+      });
+      var medHW = 1, sub = 0, subVotes = 0;
+      if (letters.length) {
+        var hws = letters.map(function (c) {
+          return (c.maxY - c.minY + 1) / (c.maxX - c.minX + 1);
+        }).sort(function (a, b) { return a - b; });
+        medHW = hws[Math.floor(hws.length / 2)];
+      }
+      if (letters.length >= 8) {
+        var heights = letters.map(function (c) { return c.maxY - c.minY + 1; })
+          .sort(function (a, b) { return a - b; });
+        var medH = heights[Math.floor(heights.length / 2)];
+        var small = letters.filter(function (c) {
+          return c.maxY - c.minY + 1 < 0.68 * medH; });
+        var large = letters.filter(function (c) {
+          return c.maxY - c.minY + 1 >= 0.85 * medH; });
+        var votes = [];
+        small.forEach(function (s) {
+          var scx = (s.minX + s.maxX) / 2, scy = (s.minY + s.maxY) / 2;
+          var best = null;
+          large.forEach(function (L) {
+            var lcx = (L.minX + L.maxX) / 2, lcy = (L.minY + L.maxY) / 2;
+            if (Math.abs(lcx - scx) < 2.2 * medH &&
+                Math.abs(lcy - scy) < 1.2 * medH) {
+              var dist = Math.abs(lcx - scx) + Math.abs(lcy - scy);
+              if (!best || dist < best.dist) {
+                best = { dist: dist, off: (scy - lcy) / medH };
+              }
+            }
+          });
+          if (best) votes.push(best.off);
+        });
+        if (votes.length) {
+          votes.sort(function (a, b) { return a - b; });
+          sub = votes[Math.floor(votes.length / 2)]; subVotes = votes.length;
+        }
+      }
+      /* 文字行带重心偏移：边缘投影找行带，正图行带重心略偏上 */
+      var rowProj = new Float64Array(h);
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        var gx = x + 1 < w ? Math.abs(gray[y * w + x + 1] - gray[y * w + x]) : 0;
+        var gy = y + 1 < h ? Math.abs(gray[(y + 1) * w + x] - gray[y * w + x]) : 0;
+        var g = gx + gy - 18;
+        if (g > 0) rowProj[y] += g;
+      }
+      var smooth = new Float64Array(h), mean = 0;
+      for (y = 0; y < h; y++) {
+        var acc = 0, cnt = 0;
+        for (var d = -3; d <= 3; d++) {
+          if (y + d >= 0 && y + d < h) { acc += rowProj[y + d]; cnt++; }
+        }
+        smooth[y] = acc / cnt; mean += smooth[y];
+      }
+      mean /= h;
+      var bandOff = 0, bandWeight = 0, thr = mean * 0.55;
+      y = 0;
+      while (y < h) {
+        if (smooth[y] <= thr) { y++; continue; }
+        var yEnd = y;
+        while (yEnd < h && smooth[yEnd] > thr) yEnd++;
+        var bandH = yEnd - y;
+        if (bandH >= 6 && bandH <= 140) {
+          var tot = 0, cen = 0;
+          for (var yy = y; yy < yEnd; yy++) { tot += rowProj[yy]; cen += yy * rowProj[yy]; }
+          if (tot > 0) {
+            bandOff += ((cen / tot) - (y + yEnd - 1) / 2) / bandH * tot;
+            bandWeight += tot;
+          }
+        }
+        y = yEnd;
+      }
+      if (bandWeight) bandOff /= bandWeight;
+      return aspect * 1.2 - bandOff * 8 +
+        sub * (subVotes >= 3 ? 0.8 : 0.2) +
+        Math.log(Math.max(medHW, 0.2)) * 0.5;
+    }
+    function rotateGray(gray, w, h, deg) {
+      if (!deg) return { gray: gray, w: w, h: h };
+      var nw = deg === 180 ? w : h, nh = deg === 180 ? h : w;
+      var out = new Uint8Array(nw * nh);
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+        var nx, ny;
+        if (deg === 90) { nx = h - 1 - y; ny = x; }
+        else if (deg === 180) { nx = w - 1 - x; ny = h - 1 - y; }
+        else { nx = y; ny = w - 1 - x; }
+        out[ny * nw + nx] = gray[y * w + x];
+      }
+      return { gray: out, w: nw, h: nh };
+    }
+    /* 返回要顺时针转多少度才正（0/90/180/270）；证据间隔不够回 0 */
+    function detectPhotoOrientation(gray, w, h) {
+      var scores = [0, 90, 180, 270].map(function (deg) {
+        var r = rotateGray(gray, w, h, deg);
+        return { deg: deg, score: orientationScore(r.gray, r.w, r.h) };
+      });
+      var best = scores.reduce(function (a, b) {
+        return b.score > a.score ? b : a; });
+      var margin = best.score - scores[0].score;
+      var need = best.deg === 180 ? 0.4 : 0.5;
+      var chosen = best.deg && margin >= need ? best.deg : 0;
+      if (window.console && console.info) {
+        console.info("[orientation] scores " +
+          scores.map(function (s) {
+            return s.deg + ":" + s.score.toFixed(2); }).join(" ") +
+          " -> rotate " + chosen);
+      }
+      return chosen;
+    }
     function compressPhoto(file) {
       return new Promise(function (resolve, reject) {
         var url = URL.createObjectURL(file);
         var img = new Image();
         img.onload = function () {
           URL.revokeObjectURL(url);
+          /* 先在 800px 缩略图上判方向，判错代价比慢一点大得多：
+             横图不转正，DECIMER 认出的骨架全错且都是合法 SMILES，
+             双模型救回也拦不住。判不出就保持原图。 */
+          var rotation = 0;
+          try {
+            var probe = document.createElement("canvas");
+            var pScale = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+            probe.width = Math.max(1, Math.round(img.naturalWidth * pScale));
+            probe.height = Math.max(1, Math.round(img.naturalHeight * pScale));
+            var pCtx = probe.getContext("2d");
+            pCtx.fillStyle = "#ffffff";
+            pCtx.fillRect(0, 0, probe.width, probe.height);
+            pCtx.drawImage(img, 0, 0, probe.width, probe.height);
+            var pixels = pCtx.getImageData(0, 0, probe.width, probe.height).data;
+            var gray = new Uint8Array(probe.width * probe.height);
+            for (var i = 0; i < gray.length; i++) {
+              gray[i] = Math.round(0.299 * pixels[i * 4] +
+                                   0.587 * pixels[i * 4 + 1] +
+                                   0.114 * pixels[i * 4 + 2]);
+            }
+            rotation = detectPhotoOrientation(gray, probe.width, probe.height);
+          } catch (err) { rotation = 0; }
           function render(maxEdge) {
             var scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+            var dw = Math.max(1, Math.round(img.naturalWidth * scale));
+            var dh = Math.max(1, Math.round(img.naturalHeight * scale));
             var cv = document.createElement("canvas");
-            cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
-            cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            var sideways = rotation === 90 || rotation === 270;
+            cv.width = sideways ? dh : dw;
+            cv.height = sideways ? dw : dh;
             var ctx = cv.getContext("2d");
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, cv.width, cv.height);
-            ctx.drawImage(img, 0, 0, cv.width, cv.height);
+            if (rotation) {
+              ctx.translate(cv.width / 2, cv.height / 2);
+              ctx.rotate(rotation * Math.PI / 180);
+              ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+            } else {
+              ctx.drawImage(img, 0, 0, dw, dh);
+            }
             return cv;
           }
           var dataUrl = render(1280).toDataURL("image/jpeg", 0.86);
           var big = render(2048);
-          if (!big.toBlob) { resolve({ dataUrl: dataUrl, decimerBlob: null }); return; }
+          if (!big.toBlob) {
+            resolve({ dataUrl: dataUrl, decimerBlob: null, rotation: rotation });
+            return;
+          }
           big.toBlob(function (blob) {
-            resolve({ dataUrl: dataUrl, decimerBlob: blob || null });
+            resolve({ dataUrl: dataUrl, decimerBlob: blob || null, rotation: rotation });
           }, "image/jpeg", 0.92);
         };
         img.onerror = function () {
@@ -15419,7 +15657,7 @@
         status.textContent = "请选择图片文件（JPG、PNG 等）。";
         return;
       }
-      status.textContent = "正在压缩图片…";
+      status.textContent = "正在检查图片方向并压缩…";
       compressPhoto(file).then(function (photo) {
         photoDataUrl = photo.dataUrl;
         photoDecimerBlob = photo.decimerBlob;
@@ -15430,7 +15668,9 @@
         img.hidden = false;
         $("#photoSolveBtn").disabled = false;
         $("#photoClearBtn").hidden = false;
-        status.textContent = "图片已准备好。题目占满画面、字迹清楚，识别最准。";
+        status.textContent = photo.rotation
+          ? "已自动把图片转正。题目占满画面、字迹清楚，识别最准。"
+          : "图片已准备好。题目占满画面、字迹清楚，识别最准。";
       }).catch(function (err) {
         photoDataUrl = "";
         photoDecimerBlob = null;
