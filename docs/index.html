@@ -791,7 +791,7 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，生成物对不上图上给定中间体或产物时程序会自动换候选位点重试（比对按结构同构算，芳香与 Kekulé 等写法差异不算对不上），中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会交逆合成模型倒推原料、和起始物比对（模型无响应不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，生成物对不上图上给定中间体或产物时程序会自动换候选位点重试（比对按结构同构算，芳香与 Kekulé 等写法差异不算对不上），中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会做逆合成核验：只看产物倒推原料、再和起始物比对（模型没部署好之前用本页课本断键规则版，页面会写清用的是哪一版、模型卡在哪一步，核验失败不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -914,7 +914,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另交 Hugging Face 逆合成模型核验；校验失败时图上会标注。48 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（Hugging Face 模型 arun-elr/retro-lm-0.6b 没有在线推理接口，部署到本站 Space 之前先用本页课本断键规则版只看产物倒推前体，页面上会标明是哪一版）；校验失败时图上会标注。48 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。其余 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。</footer>
 
     <script>
     "use strict";
@@ -10431,49 +10431,101 @@
       return out;
     }
 
-    /* ============ 逆合成核验（Hugging Face，失败不阻塞） ============
-    产物 SMILES 交逆合成模型倒推原料，再和题目起始物逐个认亲。
-    它是单步预测、不是证明：对上是多一份把握，没对上只标不确定
-    （多步题它可能只倒推到中间体），模型无响应就明说这一项没核验，
-    主流程的机理图和讲解照常出。 */
+    /* ============ 逆合成核验（模型优先，规则降级，失败不阻塞） ============
+       产物倒推原料，再和题目起始物逐个认亲。它是单步倒推、不是证明：
+       对上是多一份把握，没对上也可能只是多步题倒推到了中间体、或这题
+       的反应不在规则表里，主流程的机理图和讲解照常出。
+
+       模型那条路为什么不再直连 Hugging Face 在线推理（2026-12-14 实测）：
+       POST router.huggingface.co/hf-inference/models/arun-elr/retro-lm-0.6b
+       不带令牌回 401 Unauthorized，而且响应没有 CORS 头，浏览器连状态码
+       都读不到，只剩一个笼统的网络错误——页面以前显示「无响应」就是这么
+       来的。模型元数据里 inferenceProviderMapping 是空的（没有任何在线
+       推理供应商在跑它），官方用法也是下载到本地用 transformers/vLLM 跑，
+       所以补令牌也变不出在线接口；令牌更不能写进这个公开页面。模型卡
+       要求的输入是 RDKit canonical 产物 SMILES + ">>"（旧版少了 >>，
+       已改），输出是点号连的原料集合；回全文时是「产物>>原料」，旧版
+       解析取的是 >> 前面那半（产物本身），一并改成取后面。
+
+       现在的链路：先看自己的 Hugging Face Space（就是跑 DECIMER 的
+       neal0712/chemistry-decimer）有没有 retrosynthesis 接口，有就把
+       「产物 SMILES>>」交给它（部署约定见 callRetrosynthesis 的注释，
+       部署好不用再改页面）；没部署、超时、报错或回的东西解析不了，
+       就降级成本页的课本断键规则版（retroRuleCandidates，只看产物、
+       不看题目起始物和机理步序，按酯/酰胺/醚胺 SN2/傅-克/羟醛/
+       Diels–Alder 等常见断键生成候选前体），并在页面上写清模型那条
+       路具体卡在哪（401/403/404/503/超时/未部署/输出不可解析），
+       不再笼统说无响应，也不把规则版冒充模型版。 */
     var RETRO_MODEL = "arun-elr/retro-lm-0.6b";
+    function retroError(code, status, detail) {
+      var err = new Error(detail || code);
+      err.retroCode = code;
+      err.retroStatus = status || 0;
+      return err;
+    }
+    /* 失败原因说具体：哪一步、什么状态码、意味着什么 */
+    function retroReasonText(err) {
+      var code = err && err.retroCode, status = (err && err.retroStatus) || 0;
+      if (code === "not-deployed") {
+        return "模型版还没部署：本站的 Hugging Face Space（neal0712/chemistry-decimer）" +
+          "目前只有 DECIMER 认结构接口，没有 retrosynthesis 接口；" +
+          "Hugging Face 的在线推理也不提供 " + RETRO_MODEL +
+          "（实测不带令牌回 401、且没有推理供应商在跑它）";
+      }
+      if (code === "timeout") return "模型接口超时（等了 " + (err.message || "") + " 还没回，Space 冷启动或 CPU 排队时最容易这样）";
+      if (code === "unparseable") return "模型回了内容，但里面没有可解析的原料 SMILES";
+      if (code === "model-error") return "Space 上的模型报错" + (err.message ? "（" + err.message + "）" : "");
+      if (code === "network") return "连不上模型接口（网络或跨域被拦，浏览器读不到状态码）";
+      if (status === 401) return "模型接口返回 401（未授权：没带令牌或令牌不对）";
+      if (status === 403) return "模型接口返回 403（拒绝访问：权限或地区限制）";
+      if (status === 404) return "模型接口返回 404（接口或模型不存在，多半是还没部署）";
+      if (status === 429) return "模型接口返回 429（调用太频繁，被限流）";
+      if (status === 503) return "模型接口返回 503（服务冷启动或暂时不可用，重试过一次还是不行）";
+      if (status >= 500) return "模型接口返回 " + status + "（Space 服务端出错）";
+      if (status) return "模型接口返回 " + status;
+      return "模型接口没跑成（" + String((err && err.message) || err || "未知错误").slice(0, 80) + "）";
+    }
     function retroTexts(payload, out) {
-    out = out || [];
-    if (typeof payload === "string") { out.push(payload); return out;}
-    if (Array.isArray(payload)) {
-    payload.forEach(function (x) { retroTexts(x, out);});
-    return out;
+      out = out || [];
+      if (typeof payload === "string") { out.push(payload); return out; }
+      if (Array.isArray(payload)) {
+        payload.forEach(function (x) { retroTexts(x, out); });
+        return out;
+      }
+      if (payload && typeof payload === "object") {
+        ["generated_text", "translation_text", "summary_text", "reactants",
+         "precursors", "prediction", "predictions", "smiles", "output", "text"]
+        .forEach(function (k) { if (payload[k] != null) retroTexts(payload[k], out); });
+      }
+      return out;
     }
-    if (payload && typeof payload === "object") {
-    ["generated_text", "translation_text", "summary_text", "reactants",
-    "precursors", "prediction", "predictions", "smiles", "output", "text"]
-    .forEach(function (k) { if (payload[k]!= null) retroTexts(payload[k], out);});
-    }
-    return out;
-    }
-    /* 模型回的可能是反应 SMILES、点号连的原料或带说明的文本：
-    抽出能解析的片段，去掉产物本身和重复，剩下的才是倒推原料 */
+    /* 模型回的可能是点号连的原料、「产物>>原料」全文或带说明的文本：
+       >> 后面才是原料（前面是喂进去的产物，旧版取反了）；抽出能解析
+       的片段，去掉产物本身和重复，剩下的才是倒推原料 */
     function retroPrecursors(payload, productSmiles) {
-    var productFp = smilesIdentity(productSmiles);
-    var seen = {}, out = [];
-    retroTexts(payload).forEach(function (text) {
-    String(text).split(/\s+/).forEach(function (token) {
-    token = token.replace(/^[\"'`,;:]+|[\"'`,;:]+$/g, "");
-    if (token.indexOf(">>") >= 0) token = token.split(">>")[0];
-    if (!/[CNOS]/.test(token) ||!/^[A-Za-z0-9\[\]()=#@+\-\/\\.%]+$/.test(token)) return;
-    token.split(".").filter(Boolean).forEach(function (frag) {
-    var smiles = normalizeSmilesFragment(frag);
-    var fp = smilesIdentity(smiles);
-    if (!fp || fp === productFp || seen[fp]) return;
-    var st;
-    try { st = parseSMILES(smiles);} catch (e) { return;}
-    if (!st.atoms.some(function (a) { return a.el === "C";})) return;
-    seen[fp] = 1;
-    out.push(smiles);
-    });
-    });
-    });
-    return out.slice(0, 6);
+      var productFp = smilesIdentity(productSmiles);
+      var seen = {}, out = [];
+      retroTexts(payload).forEach(function (text) {
+        String(text).replace(/<\|[^>]*\|>/g, " ").split(/\s+/).forEach(function (token) {
+          token = token.replace(/^[\"'`,;:]+|[\"'`,;:]+$/g, "");
+          if (token.indexOf(">>") >= 0) {
+            var parts = token.split(">>");
+            token = parts[parts.length - 1];
+          }
+          if (!/[CNOS]/.test(token) || !/^[A-Za-z0-9\[\]()=#@+\-\/\\.%]+$/.test(token)) return;
+          token.split(".").filter(Boolean).forEach(function (frag) {
+            var smiles = normalizeSmilesFragment(frag);
+            var fp = smilesIdentity(smiles);
+            if (!fp || fp === productFp || seen[fp]) return;
+            var st;
+            try { st = parseSMILES(smiles); } catch (e) { return; }
+            if (!st.atoms.some(function (a) { return a.el === "C"; })) return;
+            seen[fp] = 1;
+            out.push(smiles);
+          });
+        });
+      });
+      return out.slice(0, 6);
     }
     /* 程序生成的串每个原子都带方括号和氢数，逆合成模型没见过这种
        写法：送出去前把中性原子还原成普通 SMILES，电荷原子保留 */
@@ -10486,97 +10538,805 @@
         .replace(/\[(C|N|O|P|S|F|Cl|Br|I|B)H?\d?\]/g, "$1")
         .replace(/\[H\]/g, "[H]");
     }
-    function callRetrosynthesis(smiles, attempt) {
-      smiles = plainSmiles(smiles);
-    var controller = window.AbortController? new AbortController(): null;
-    var timer = controller? setTimeout(function () { controller.abort();}, 60000): null;
-    var opts = {
-    method: "POST",
-    headers: { "Content-Type": "application/json"},
-    body: JSON.stringify({ inputs: smiles,
-    parameters: { max_new_tokens: 160, return_full_text: false, do_sample: false}})
-    };
-    if (controller) opts.signal = controller.signal;
-    return fetch("https://router.huggingface.co/hf-inference/models/" + RETRO_MODEL, opts)
-    .then(function (resp) {
-    if (timer) clearTimeout(timer);
-    /* 模型冷启动回 503：等一会儿再试一次，还不行就报没核验 */
-    if (resp.status === 503 &&!attempt) {
-    return new Promise(function (resolve) { setTimeout(resolve, 9000);})
-    .then(function () { return callRetrosynthesis(smiles, 1);});
+    /* 规则版候选给人看的那份：中性原子去方括号，但同位素、星号和
+       电荷原样留着（¹⁸O 在哪正是内酯题的考点，不能洗掉） */
+    function tidyRetroSmiles(smiles) {
+      return String(smiles || "")
+        .replace(/\[(C|N|O|P|S|F|Cl|Br|I|B)H?\d?\]/g, "$1");
     }
-    if (!resp.ok) throw new Error("HF " + resp.status);
-    return resp.json();
-    }, function (err) {
-    if (timer) clearTimeout(timer);
-    throw err;
-    });
+    function retroFetch(url, opts, ms) {
+      opts = opts || {};
+      var controller = window.AbortController ? new AbortController() : null;
+      var timedOut = false;
+      var timer = controller ? setTimeout(function () {
+        timedOut = true;
+        controller.abort();
+      }, ms) : null;
+      if (controller) opts.signal = controller.signal;
+      return fetch(url, opts).then(function (resp) {
+        if (timer) clearTimeout(timer);
+        if (!resp.ok) throw retroError("http", resp.status, "HTTP " + resp.status);
+        return resp;
+      }, function (err) {
+        if (timer) clearTimeout(timer);
+        if (timedOut) {
+          throw retroError("timeout", 0,
+            ms >= 60000 ? Math.round(ms / 60000) + " 分钟" : Math.round(ms / 1000) + " 秒");
+        }
+        if (err && err.retroCode) throw err;
+        throw retroError("network", 0, String((err && err.message) || err || ""));
+      });
+    }
+    /* Space 接口清单只查一次：没有 retrosynthesis 就直接降级，
+       不用每次解题都去撞一个不存在的接口（Gradio 对未知接口回 500，
+       和真出错分不清，所以先看清单） */
+    var retroSpaceCheck = null;
+    function retroSpaceReady() {
+      if (!retroSpaceCheck) {
+        retroSpaceCheck = retroFetch(DECIMER_URL + "/info", {}, 8000)
+          .then(function (resp) { return resp.json(); })
+          .then(function (info) {
+            var endpoints = (info && info.named_endpoints) || {};
+            if (!endpoints["/retrosynthesis"]) throw retroError("not-deployed", 0, "");
+            return true;
+          });
+        /* 查失败不缓存一辈子：Space 醒了以后下次解题再查 */
+        retroSpaceCheck.catch(function () { retroSpaceCheck = null; });
+      }
+      return retroSpaceCheck;
+    }
+    /* 部署约定（Space 那边照这个加，页面不用再改）：Gradio 接口
+       api_name="retrosynthesis"，入参一个字符串「产物 SMILES>>」；
+       页面送的是程序生成的 Kekulé 写法，服务端先摘掉 >>、用
+       RDKit canonical 化（Space 里 DECIMER 清洗已经装了 RDKit）、
+       再接回 >>，用 transformers 跑 arun-elr/retro-lm-0.6b（greedy、
+       max_new_tokens 约 160），回一个字符串：点号连的原料 SMILES
+       （回「产物>>原料」全文也可以，页面取 >> 后面）。模型文件约
+       1.19 GB、CPU 上生成可能要几分钟，所以这里等结果给 4 分钟；
+       和 DECIMER 挤同一个 CPU basic 之前先量内存，挤不下就单开一个
+       Space，再把这里的 DECIMER_URL 换成那个 Space 的 gradio_api。 */
+    function callRetrosynthesis(smiles, attempt) {
+      var input = plainSmiles(smiles) + ">>";
+      return retroSpaceReady().then(function () {
+        return retroFetch(DECIMER_URL + "/call/retrosynthesis", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: [input] })
+        }, 30000);
+      }).then(function (resp) { return resp.json(); })
+      .then(function (queued) {
+        if (!queued || !queued.event_id) throw retroError("model-error", 0, "没给出任务编号");
+        return retroFetch(DECIMER_URL + "/call/retrosynthesis/" +
+          encodeURIComponent(queued.event_id),
+          { headers: { "Accept": "text/event-stream" } }, 240000);
+      }).then(function (resp) { return resp.text(); })
+      .then(function (text) {
+        var result, failure = "";
+        String(text || "").split(/\r?\n\r?\n/).forEach(function (block) {
+          var name = "", data = [];
+          block.split(/\r?\n/).forEach(function (line) {
+            if (line.indexOf("event:") === 0) name = line.slice(6).trim();
+            else if (line.indexOf("data:") === 0) data.push(line.slice(5).replace(/^ /, ""));
+          });
+          if (name === "error") failure = data.join("\n").slice(0, 120);
+          if (name === "complete") {
+            try { result = JSON.parse(data.join("\n")); }
+            catch (e) { failure = "回包看不懂"; }
+          }
+        });
+        if (result === undefined) {
+          throw retroError("model-error", 0, failure || "事件流提前结束");
+        }
+        return result;
+      }).catch(function (err) {
+        /* 冷启动 503 等一会儿再试一次，还不行就带着具体原因降级 */
+        if (err && err.retroStatus === 503 && !attempt) {
+          retroSpaceCheck = null;
+          return new Promise(function (resolve) { setTimeout(resolve, 9000); })
+            .then(function () { return callRetrosynthesis(smiles, 1); });
+        }
+        throw err;
+      });
+    }
+    /* ============ 规则版逆合成（只看产物，按课本断键倒推） ============
+       模型没部署好之前先用这一版，部署好以后模型失败也降级到它。
+       它只拿产物结构，按本科常见反应的逆方向断键生成候选前体
+       （酯/酰胺水解、醚和胺的 SN2、傅-克酰基化/烷基化、羟醛、
+       Diels–Alder、缩醛/半缩醛、烯烃消除与加成、醇和羰基互变、
+       腈、亚胺、环氧化物、芳香取代、烯醇烷基化、格氏加成等），
+       生成时不看题目起始物、也不看机理步序，生成完才拿去比对，
+       所以对上是独立的一份把握；候选有几十种，页面会写清试了
+       多少种断键，不把规则版说成模型证明。规则表以外的反应
+       （重排、周环以外的新反应、金属催化偶联等）倒推不出来，
+       那时明说规则没覆盖，不判机理错。 */
+    /* parseSMILES 每次都顺带跑力导向排版，几十个候选逐个解析
+       再逐个比对会把页面卡住几秒：同一串只解析、算指纹一次 */
+    var retroParseCache = {};
+    function retroParsed(smiles) {
+      if (!(smiles in retroParseCache)) {
+        var st = null;
+        try { st = parseSMILES(smiles); } catch (e) { st = null; }
+        retroParseCache[smiles] = { st: st, fp: st ? identityFingerprint(st) : "",
+          relaxed: st ? relaxedGraphOf(st) : null };
+      }
+      return retroParseCache[smiles];
+    }
+    function retroRuleCandidates(productSmiles) {
+      var g0;
+      try { g0 = graphFromSmiles("P", productSmiles, "产物"); }
+      catch (e) { return []; }
+      /* 普通显式氢折回隐含氢，规则只数 a.h；氘和星号氢留着 */
+      g0.atoms.slice().forEach(function (a) {
+        if (a.el !== "H" || a.charge || a.iso || a.mark) return;
+        var mine = g0.bonds.filter(function (b) { return b.a === a.id || b.b === a.id; });
+        if (mine.length !== 1) return;
+        var host = graphAtom(g0, mine[0].a === a.id ? mine[0].b : mine[0].a);
+        if (!host || host.el === "H") return;
+        host.h += 1;
+        g0.atoms = g0.atoms.filter(function (x) { return x.id !== a.id; });
+        g0.bonds = g0.bonds.filter(function (b) { return b !== mine[0]; });
+      });
+      function atom(id) { return graphAtom(g0, id); }
+      function nbrs(id) { return graphNbrs(g0, id); }
+      var rings = graphRings(g0);
+      /* 芳香环按结构认，不靠大小写：产物串是程序生成的 Kekulé 写法，
+         ar 标记早丢了。5/6 元环、环内至少两根双键、每个环碳都在
+         C=C/C=N 双键上（羰基碳不算，醌不是芳香环）、环杂原子是
+         N/O/S，就是苯/吡咯/吡啶这一类 */
+      var aromaticAtom = {}, aromaticBond = {};
+      rings.forEach(function (ring) {
+        if (ring.length < 5 || ring.length > 6) return;
+        var inRing = {};
+        ring.forEach(function (id) { inRing[id] = 1; });
+        var ringBonds = g0.bonds.filter(function (b) {
+          return b.order > 0 && inRing[b.a] && inRing[b.b];
+        });
+        if (ringBonds.filter(function (b) { return b.order === 2; }).length < 2) return;
+        var ok = ring.every(function (id) {
+          var a = atom(id);
+          if (!a || "CNOS".indexOf(a.el) < 0) return false;
+          if (a.el !== "C") return true;
+          return nbrs(id).some(function (e) {
+            return e.order === 2 && (e.atom.el === "C" || e.atom.el === "N");
+          });
+        });
+        if (!ok) return;
+        ring.forEach(function (id) { aromaticAtom[id] = 1; });
+        ringBonds.forEach(function (b) {
+          aromaticBond[b.a + "|" + b.b] = 1;
+          aromaticBond[b.b + "|" + b.a] = 1;
+        });
+      });
+      function isCarbonyl(a) {
+        return a && a.el === "C" && nbrs(a.id).some(function (e) {
+          return e.atom.el === "O" && e.order === 2;
+        });
+      }
+      function isSp3C(a) {
+        return a && a.el === "C" && !a.charge && !aromaticAtom[a.id] &&
+          nbrs(a.id).every(function (e) { return e.order === 1; });
+      }
+      function isArylC(a) { return a && a.el === "C" && !!aromaticAtom[a.id]; }
+      function isHalogen(a) { return a && isHalogenEl(a.el); }
+      var sets = [], seen = {};
+      /* 每条规则在产物副本上真的断键、补原子，拆成片段后查价态、
+         转 SMILES 再解析一遍，坏的候选直接扔掉；小分子试剂
+         （水、卤离子这类没碳的）不列，免得 trivial 地对上小分子 */
+      function add(rule, mutate) {
+        if (sets.length >= 160) return;
+        var g = cloneGraph(g0), seq = 0;
+        delete g._rings;
+        var h = {
+          g: g,
+          a: function (id) { return graphAtom(g, id); },
+          addAtom: function (el, hCount, charge) {
+            var id = "X." + (seq++);
+            g.atoms.push({ id: id, el: el, charge: charge || 0, ar: false,
+              iso: 0, mark: 0, h: hCount || 0, radical: false, chiral: null });
+            return id;
+          },
+          bond: function (x, y, order) {
+            var b = graphBond(g, x, y);
+            if (b) b.order = order;
+            else g.bonds.push({ a: x, b: y, order: order });
+          },
+          unbond: function (x, y) {
+            g.bonds = g.bonds.filter(function (b) {
+              return !((b.a === x && b.b === y) || (b.a === y && b.b === x));
+            });
+          },
+          remove: function (id) {
+            g.atoms = g.atoms.filter(function (a) { return a.id !== id; });
+            g.bonds = g.bonds.filter(function (b) { return b.a !== id && b.b !== id; });
+          },
+          /* 断键后给碳接卤素 / 给羰基碳补羟基这类常用收尾 */
+          capHalogen: function (id, el) { h.bond(id, h.addAtom(el, 0, 0), 1); },
+          capOH: function (id) { h.bond(id, h.addAtom("O", 1, 0), 1); }
+        };
+        if (mutate(h) === false) return;
+        var smilesList = [], bad = false;
+        splitGraph(g).forEach(function (part) {
+          if (bad || !graphHeavyCount(part)) return;
+          if (!part.atoms.some(function (a) { return a.el === "C"; })) return;
+          if (graphValenceIssues(part).length) { bad = true; return; }
+          var s = tidyRetroSmiles(graphSmiles(part));
+          if (!retroParsed(s).st) { bad = true; return; }
+          smilesList.push(s);
+        });
+        if (bad || !smilesList.length) return;
+        var key = smilesList.map(function (s) { return retroParsed(s).fp; })
+          .sort().join(".");
+        if (!key || seen[key]) return;
+        seen[key] = 1;
+        sets.push({ rule: rule, precursors: smilesList });
+      }
+      var bonds = g0.bonds.filter(function (b) { return b.order > 0; });
+      /* 1) 酯 / 内酯 / 酰胺 / 内酰胺 / 硫酯：酰基-杂原子键断开，
+         一边成羧酸（或酰氯），另一边成醇/酚/胺。内酯断完是同一
+         分子的羟基酸，正是葡萄糖醛酸那题的起始物 */
+      g0.atoms.filter(isCarbonyl).forEach(function (c) {
+        nbrs(c.id).forEach(function (e) {
+          var x = e.atom;
+          if (e.order !== 1 || "ONS".indexOf(x.el) < 0 || x.charge) return;
+          if (x.el === "O" && x.h > 0) return; /* 羧酸本身，下面单独倒推 */
+          if (x.el === "S" && nbrs(x.id).some(function (n) { return n.order === 2; })) return;
+          var kind = x.el === "O" ? "酯键" : x.el === "N" ? "酰胺键" : "硫酯键";
+          add(kind + "断开（羧酸 + " + (x.el === "N" ? "胺" : "醇") + "）", function (h) {
+            h.unbond(c.id, x.id);
+            h.capOH(c.id);
+            h.a(x.id).h += 1;
+          });
+          add(kind + "断开（酰氯 + " + (x.el === "N" ? "胺" : "醇") + "）", function (h) {
+            h.unbond(c.id, x.id);
+            h.capHalogen(c.id, "Cl");
+            h.a(x.id).h += 1;
+          });
+        });
+      });
+      /* 2) 醚 / 胺 / 硫醚的 SN2（和 N-烷基化、关环）：杂原子-烷基碳
+         断开，杂原子补氢、碳接卤素。酮咯酸那题断吡咯 N-CH2，
+         回到的就是 N-H 氯代侧链起始物。季铵盐断完氮回中性 */
+      bonds.forEach(function (b) {
+        if (b.order !== 1) return;
+        [[atom(b.a), atom(b.b)], [atom(b.b), atom(b.a)]].forEach(function (pair) {
+          var x = pair[0], c = pair[1];
+          if (!x || "ONS".indexOf(x.el) < 0 || !isSp3C(c)) return;
+          if (x.el === "O" && (x.h > 0 || x.charge)) return; /* 醇在下面 */
+          if (x.el === "S" && nbrs(x.id).some(function (n) { return n.order === 2; })) return;
+          if (x.el === "N" && x.charge > 0 &&
+              nbrs(x.id).some(function (n) { return n.atom.el === "O"; })) return; /* 硝基 */
+          if (x.charge < 0) return;
+          /* 缩醛碳连着两个氧，交给缩醛规则整段倒推 */
+          if (nbrs(c.id).filter(function (n) { return n.atom.el === "O"; }).length >= 2) return;
+          var kind = x.el === "N" ? "N-烷基键" : x.el === "O" ? "醚键" : "硫醚键";
+          ["Cl", "Br", "I"].forEach(function (hal) {
+            add(kind + "断开（SN2 倒推，碳接 " + hal + "）", function (h) {
+              h.unbond(x.id, c.id);
+              var hx = h.a(x.id);
+              if (hx.charge > 0) hx.charge = 0; else hx.h += 1;
+              h.capHalogen(c.id, hal);
+            });
+          });
+          /* 还原胺化：胺的烷基碳倒回羰基 */
+          if (x.el === "N" && !x.charge && c.h >= 1 &&
+              !nbrs(x.id).some(function (n) { return isCarbonyl(n.atom); })) {
+            add("还原胺化倒推（胺 + 醛/酮）", function (h) {
+              h.unbond(x.id, c.id);
+              h.a(x.id).h += 1;
+              h.a(c.id).h -= 1;
+              h.bond(c.id, h.addAtom("O", 0, 0), 2);
+            });
+          }
+        });
+      });
+      /* 3) 醇：倒回羰基（还原的逆）、烷基卤（水解的逆）、
+         烯烃（水合/脱水的逆）；卤代烷倒回醇和烯烃；
+         邻二卤/卤代醇整段倒回烯烃 */
+      g0.atoms.forEach(function (a) {
+        if (a.el === "O" && a.h === 1 && !a.charge) {
+          var host = nbrs(a.id)[0];
+          if (!host || !isSp3C(host.atom)) return;
+          var c = host.atom;
+          if (nbrs(c.id).filter(function (n) { return n.atom.el === "O"; }).length >= 2) return;
+          if (c.h >= 1) {
+            add("醇倒回醛/酮（羰基还原的逆）", function (h) {
+              h.a(c.id).h -= 1;
+              h.a(a.id).h = 0;
+              h.bond(c.id, a.id, 2);
+            });
+          }
+          ["Cl", "Br"].forEach(function (hal) {
+            add("醇倒回烷基卤（水解的逆，碳接 " + hal + "）", function (h) {
+              h.remove(a.id);
+              h.capHalogen(c.id, hal);
+            });
+          });
+          nbrs(c.id).forEach(function (n) {
+            if (n.atom.el !== "C" || n.atom.h < 1 || n.order !== 1 ||
+                aromaticAtom[n.atom.id] || isCarbonyl(n.atom)) return;
+            add("醇倒回烯烃（水合的逆）", function (h) {
+              h.remove(a.id);
+              h.a(n.atom.id).h -= 1;
+              h.bond(c.id, n.atom.id, 2);
+            });
+          });
+          /* 格氏加成：仲/叔醇断一根 C-C，醇碳倒回羰基 */
+          var carbons = nbrs(c.id).filter(function (n) { return n.atom.el === "C"; });
+          if (carbons.length >= 2) {
+            carbons.forEach(function (n) {
+              if (isCarbonyl(n.atom) || aromaticAtom[n.atom.id] && n.order !== 1) return;
+              add("格氏加成倒推（醛/酮 + 烷基卤）", function (h) {
+                h.unbond(c.id, n.atom.id);
+                h.a(a.id).h = 0;
+                h.bond(c.id, a.id, 2);
+                if (isSp3C(n.atom)) h.capHalogen(n.atom.id, "Br");
+                else h.a(n.atom.id).h += 1;
+              });
+            });
+          }
+        }
+        if (isHalogen(a) && a.el !== "F") {
+          var hst = nbrs(a.id)[0];
+          if (!hst || !isSp3C(hst.atom)) return;
+          var cc = hst.atom;
+          add("烷基卤倒回醇", function (h) {
+            h.remove(a.id);
+            h.capOH(cc.id);
+          });
+          nbrs(cc.id).forEach(function (n) {
+            if (n.atom.el !== "C" || n.atom.h < 1 || n.order !== 1 ||
+                aromaticAtom[n.atom.id] || isCarbonyl(n.atom)) return;
+            add("烷基卤倒回烯烃（HX 加成的逆）", function (h) {
+              h.remove(a.id);
+              h.a(n.atom.id).h -= 1;
+              h.bond(cc.id, n.atom.id, 2);
+            });
+          });
+        }
+      });
+      bonds.forEach(function (b) {
+        var x = atom(b.a), y = atom(b.b);
+        if (b.order !== 1 || !isSp3C(x) || !isSp3C(y)) return;
+        function leaving(c) {
+          return nbrs(c.id).filter(function (n) {
+            return (isHalogen(n.atom) && n.atom.el !== "F") ||
+              (n.atom.el === "O" && n.atom.h === 1);
+          })[0];
+        }
+        var lx = leaving(x), ly = leaving(y);
+        if (!lx || !ly) return;
+        if (lx.atom.el === "O" && ly.atom.el === "O") return; /* 邻二醇不硬倒 */
+        add("邻二卤/卤代醇倒回烯烃（加成的逆）", function (h) {
+          h.remove(lx.atom.id);
+          h.remove(ly.atom.id);
+          h.bond(x.id, y.id, 2);
+        });
+      });
+      /* 4) 醛/酮倒回醇；芳基酮断傅-克酰基化那根键；
+         羧酸倒回醛、伯醇、腈；羧酸根先质子化 */
+      g0.atoms.filter(isCarbonyl).forEach(function (c) {
+        var ns = nbrs(c.id);
+        var oxy = ns.filter(function (n) { return n.atom.el === "O" && n.order === 2; })[0];
+        var single = ns.filter(function (n) { return n.order === 1; });
+        var oh = single.filter(function (n) { return n.atom.el === "O" && n.atom.h === 1; })[0];
+        var oMinus = single.filter(function (n) {
+          return n.atom.el === "O" && n.atom.charge < 0;
+        })[0];
+        if (oMinus) {
+          add("羧酸根质子化回羧酸", function (h) {
+            var o = h.a(oMinus.atom.id);
+            o.charge = 0;
+            o.h = 1;
+          });
+        }
+        if (oh && oxy) {
+          add("羧酸倒回醛（氧化的逆）", function (h) {
+            h.remove(oh.atom.id);
+            h.a(c.id).h += 1;
+          });
+          add("羧酸倒回伯醇（氧化的逆）", function (h) {
+            h.remove(oxy.atom.id);
+            h.a(c.id).h += 2;
+          });
+          add("羧酸倒回腈（水解的逆）", function (h) {
+            h.remove(oxy.atom.id);
+            h.remove(oh.atom.id);
+            h.bond(c.id, h.addAtom("N", 0, 0), 3);
+          });
+          single.filter(function (n) { return n.atom.el === "C"; }).forEach(function (n) {
+            add("格氏羧化倒推（烷基卤 + CO2）", function (h) {
+              h.unbond(c.id, n.atom.id);
+              if (isSp3C(n.atom)) h.capHalogen(n.atom.id, "Br");
+              else h.a(n.atom.id).h += 1;
+              h.remove(oh.atom.id);
+              h.bond(c.id, h.addAtom("O", 0, 0), 2);
+            });
+          });
+          return;
+        }
+        if (single.every(function (n) { return n.atom.el === "C"; }) && oxy) {
+          add("醛/酮倒回醇（氧化的逆）", function (h) {
+            h.a(c.id).h += 1;
+            h.a(oxy.atom.id).h = 1;
+            h.bond(c.id, oxy.atom.id, 1);
+          });
+        }
+        single.forEach(function (n) {
+          if (!isArylC(n.atom)) return;
+          add("傅-克酰基化倒推（芳环 + 酰氯）", function (h) {
+            h.unbond(c.id, n.atom.id);
+            h.a(n.atom.id).h += 1;
+            h.capHalogen(c.id, "Cl");
+          });
+        });
+        /* 烯醇烷基化：羰基 α 碳和烷基碳之间那根键 */
+        single.forEach(function (n) {
+          if (!isSp3C(n.atom)) return;
+          nbrs(n.atom.id).forEach(function (m) {
+            if (m.atom.id === c.id || !isSp3C(m.atom) || m.order !== 1) return;
+            if (nbrs(m.atom.id).some(function (k) { return "ON".indexOf(k.atom.el) >= 0; })) return;
+            add("烯醇烷基化倒推（羰基化合物 + 烷基卤）", function (h) {
+              h.unbond(n.atom.id, m.atom.id);
+              h.a(n.atom.id).h += 1;
+              h.capHalogen(m.atom.id, "Br");
+            });
+          });
+        });
+        /* 羟醛：β-羟基羰基断 α-β 键，β 碳倒回羰基 */
+        single.forEach(function (n) {
+          if (!isSp3C(n.atom)) return;
+          nbrs(n.atom.id).forEach(function (m) {
+            if (m.atom.id === c.id || !isSp3C(m.atom) || m.order !== 1) return;
+            var betaOH = nbrs(m.atom.id).filter(function (k) {
+              return k.atom.el === "O" && k.atom.h === 1;
+            })[0];
+            if (!betaOH) return;
+            add("羟醛倒推（两个羰基化合物）", function (h) {
+              h.unbond(n.atom.id, m.atom.id);
+              h.a(n.atom.id).h += 1;
+              h.a(betaOH.atom.id).h = 0;
+              h.bond(m.atom.id, betaOH.atom.id, 2);
+            });
+          });
+        });
+      });
+      /* 5) 烯烃：消除/脱水的逆、炔烃还原的逆；炔烃烷基化；
+         腈倒回烷基卤和酰胺；亚胺倒回羰基 + 胺 */
+      bonds.forEach(function (b) {
+        var x = atom(b.a), y = atom(b.b);
+        if (!x || !y) return;
+        if (b.order === 2 && x.el === "C" && y.el === "C" &&
+            !aromaticBond[b.a + "|" + b.b] && !x.charge && !y.charge) {
+          [[x, y], [y, x]].forEach(function (pair) {
+            add("烯烃倒回烷基卤（消除的逆）", function (h) {
+              h.bond(x.id, y.id, 1);
+              h.a(pair[0].id).h += 1;
+              h.capHalogen(pair[1].id, "Br");
+            });
+            add("烯烃倒回醇（脱水的逆）", function (h) {
+              h.bond(x.id, y.id, 1);
+              h.a(pair[0].id).h += 1;
+              h.capOH(pair[1].id);
+            });
+          });
+          if ([x, y].every(function (a) {
+            return a.h >= 1 && nbrs(a.id).length <= 2;
+          })) {
+            add("烯烃倒回炔烃（还原的逆）", function (h) {
+              h.bond(x.id, y.id, 3);
+              h.a(x.id).h -= 1;
+              h.a(y.id).h -= 1;
+            });
+          }
+        }
+        if (b.order === 3 && x.el === "C" && y.el === "C") {
+          [x, y].forEach(function (sp) {
+            nbrs(sp.id).forEach(function (n) {
+              if (n.order !== 1 || !isSp3C(n.atom)) return;
+              add("炔烃烷基化倒推（端炔 + 烷基卤）", function (h) {
+                h.unbond(sp.id, n.atom.id);
+                h.a(sp.id).h += 1;
+                h.capHalogen(n.atom.id, "Br");
+              });
+            });
+          });
+        }
+        if (b.order === 3 && ((x.el === "C" && y.el === "N") || (x.el === "N" && y.el === "C"))) {
+          var nitrileC = x.el === "C" ? x : y, nitrileN = x.el === "N" ? x : y;
+          nbrs(nitrileC.id).forEach(function (n) {
+            if (n.order !== 1 || n.atom.el !== "C") return;
+            ["Br", "Cl"].forEach(function (hal) {
+              add("腈倒回烷基卤（氰根 SN2 的逆，碳接 " + hal + "）", function (h) {
+                h.remove(nitrileC.id);
+                h.remove(nitrileN.id);
+                if (isSp3C(n.atom)) h.capHalogen(n.atom.id, hal);
+                else h.a(n.atom.id).h += 1;
+              });
+            });
+          });
+          add("腈倒回酰胺（脱水的逆）", function (h) {
+            h.bond(nitrileC.id, nitrileN.id, 1);
+            h.a(nitrileN.id).h = 2;
+            h.bond(nitrileC.id, h.addAtom("O", 0, 0), 2);
+          });
+        }
+        if (b.order === 2 && !aromaticBond[b.a + "|" + b.b] &&
+            ((x.el === "C" && y.el === "N") || (x.el === "N" && y.el === "C"))) {
+          var imineC = x.el === "C" ? x : y, imineN = x.el === "N" ? x : y;
+          if (imineN.charge) return;
+          add("亚胺倒推（醛/酮 + 胺）", function (h) {
+            h.unbond(imineC.id, imineN.id);
+            h.bond(imineC.id, h.addAtom("O", 0, 0), 2);
+            h.a(imineN.id).h += 2;
+          });
+        }
+      });
+      /* 6) 缩醛 / 半缩醛（糖的环状半缩醛倒回开链羟基醛）、
+         环氧化物倒回烯烃、磺酸酯倒回醇 */
+      g0.atoms.forEach(function (c) {
+        if (!isSp3C(c)) return;
+        var oxygens = nbrs(c.id).filter(function (n) {
+          return n.atom.el === "O" && n.order === 1 && !n.atom.charge;
+        });
+        if (oxygens.length < 2) return;
+        var oh = oxygens.filter(function (n) { return n.atom.h === 1; })[0];
+        if (oh) {
+          oxygens.filter(function (n) { return n !== oh; }).forEach(function (n) {
+            add("半缩醛倒推（羰基 + 醇）", function (h) {
+              h.unbond(c.id, n.atom.id);
+              h.a(n.atom.id).h += 1;
+              h.a(oh.atom.id).h = 0;
+              h.bond(c.id, oh.atom.id, 2);
+            });
+          });
+        } else {
+          add("缩醛倒推（羰基 + 醇）", function (h) {
+            oxygens.forEach(function (n) {
+              h.unbond(c.id, n.atom.id);
+              h.a(n.atom.id).h += 1;
+            });
+            h.bond(c.id, h.addAtom("O", 0, 0), 2);
+          });
+        }
+      });
+      rings.forEach(function (ring) {
+        if (ring.length === 3) {
+          var oxy = ring.map(atom).filter(function (a) { return a && a.el === "O"; })[0];
+          var carbons = ring.map(atom).filter(function (a) { return a && a.el === "C"; });
+          if (oxy && carbons.length === 2) {
+            add("环氧化物倒回烯烃", function (h) {
+              h.remove(oxy.id);
+              h.bond(carbons[0].id, carbons[1].id, 2);
+            });
+          }
+        }
+        /* Diels–Alder：六元环里正好一根 C=C、其余全是单键，
+           断成环时新形成的那两根键，回到二烯 + 亲二烯体 */
+        if (ring.length !== 6) return;
+        if (ring.some(function (id) { return aromaticAtom[id]; })) return;
+        var seq = ring.map(atom);
+        if (seq.some(function (a) { return !a || a.el !== "C"; })) return;
+        var orders = seq.map(function (a, i) {
+          var b = graphBond(g0, a.id, seq[(i + 1) % 6].id);
+          return b ? b.order : 0;
+        });
+        var doubles = orders.map(function (o, i) { return o === 2 ? i : -1; })
+          .filter(function (i) { return i >= 0; });
+        if (doubles.length !== 1 || orders.some(function (o) { return o < 1 || o > 2; })) return;
+        var i = doubles[0];
+        /* 双键在 i-(i+1)：二烯是 (i-1)=i-(i+1)=(i+2)，
+           亲二烯体是 (i+3)=(i+4)，断 (i+2)-(i+3) 和 (i+4)-(i-1) */
+        function at(k) { return seq[((k % 6) + 6) % 6]; }
+        add("Diels–Alder 倒推（二烯 + 亲二烯体）", function (h) {
+          h.unbond(at(i + 2).id, at(i + 3).id);
+          h.unbond(at(i + 4).id, at(i - 1).id);
+          h.bond(at(i).id, at(i + 1).id, 1);
+          h.bond(at(i - 1).id, at(i).id, 2);
+          h.bond(at(i + 1).id, at(i + 2).id, 2);
+          h.bond(at(i + 3).id, at(i + 4).id, 2);
+        });
+      });
+      bonds.forEach(function (b) {
+        var x = atom(b.a), y = atom(b.b);
+        if (b.order !== 1 || !x || !y) return;
+        var o = x.el === "O" ? x : y.el === "O" ? y : null;
+        var s = x.el === "S" ? x : y.el === "S" ? y : null;
+        if (!o || !s || o.h) return;
+        if (!nbrs(o.id).some(function (n) { return isSp3C(n.atom); })) return;
+        add("磺酸酯倒回醇", function (h) {
+          h.unbond(o.id, s.id);
+          h.a(o.id).h = 1;
+        });
+      });
+      /* 7) 芳香取代：硝基/卤素/磺酸基摘掉回原芳环，烷基断傅-克
+         烷基化，苯胺倒回硝基苯，苯甲酸倒回甲苯 */
+      g0.atoms.filter(isArylC).forEach(function (c) {
+        nbrs(c.id).forEach(function (n) {
+          if (n.order !== 1 || aromaticAtom[n.atom.id]) return;
+          var a = n.atom;
+          if (isHalogen(a)) {
+            add("芳香卤代倒推（原芳环）", function (h) {
+              h.remove(a.id);
+              h.a(c.id).h += 1;
+            });
+          } else if (a.el === "N" && a.charge > 0) {
+            add("硝化倒推（原芳环）", function (h) {
+              nbrs(a.id).forEach(function (m) {
+                if (m.atom.id !== c.id) h.remove(m.atom.id);
+              });
+              h.remove(a.id);
+              h.a(c.id).h += 1;
+            });
+          } else if (a.el === "S" && nbrs(a.id).some(function (m) { return m.order === 2; })) {
+            add("磺化倒推（原芳环）", function (h) {
+              h.unbond(c.id, a.id);
+              h.a(c.id).h += 1;
+            });
+          } else if (a.el === "N" && !a.charge && a.h >= 1 &&
+                     !nbrs(a.id).some(function (m) { return isCarbonyl(m.atom); })) {
+            add("苯胺倒回硝基苯（还原的逆）", function (h) {
+              var hn = h.a(a.id);
+              hn.h = 0;
+              hn.charge = 1;
+              h.bond(a.id, h.addAtom("O", 0, 0), 2);
+              h.bond(a.id, h.addAtom("O", 0, -1), 1);
+            });
+          } else if (isSp3C(a)) {
+            add("傅-克烷基化倒推（芳环 + 烷基氯）", function (h) {
+              h.unbond(c.id, a.id);
+              h.a(c.id).h += 1;
+              h.capHalogen(a.id, "Cl");
+            });
+          } else if (isCarbonyl(a) &&
+                     nbrs(a.id).some(function (m) {
+                       return m.atom.el === "O" && m.atom.h === 1;
+                     })) {
+            add("苯甲酸倒回甲苯（侧链氧化的逆）", function (h) {
+              nbrs(a.id).forEach(function (m) {
+                if (m.atom.el === "O") h.remove(m.atom.id);
+              });
+              h.a(a.id).h = 3;
+            });
+          }
+        });
+      });
+      return sets;
+    }
+    /* 同一个结构认亲：严格指纹对上直接算，对不上再走放宽同构
+       （芳香/Kekulé、共振式、电荷位置不算差异），和给定产物
+       比对共用一份口径，免得倒推对了还因为写法判没对上 */
+    function retroSameStructure(aSmiles, bSmiles) {
+      var a = retroParsed(aSmiles), b = retroParsed(bSmiles);
+      if (!a.st || !b.st) return false;
+      if (a.fp && a.fp === b.fp) return true;
+      return relaxedGraphsMatch(a.relaxed, b.relaxed);
+    }
+    function retroHits(predicted, list) {
+      var hits = [];
+      (predicted || []).forEach(function (smiles) {
+        (list || []).forEach(function (x) {
+          if (!x.smiles || !retroSameStructure(smiles, x.smiles)) return;
+          var label = x.label || smiles;
+          if (!hits.some(function (hit) { return hit.label === label; })) {
+            var parsed = retroParsed(smiles).st;
+            var heavy = parsed ? parsed.atoms.filter(function (a) {
+              return a.el !== "H";
+            }).length : 0;
+            hits.push({ label: label, smiles: smiles, heavy: heavy });
+          }
+        });
+      });
+      return hits;
+    }
+    function retroSmilesList(list) {
+      return '<span class="retro-smiles">' + list.map(function (s) {
+        return "<code>" + esc(s) + "</code>";
+      }).join(" ") + "</span>";
+    }
+    /* 规则版结果：先在起始物里找对上的候选（对上的片段越大、
+       对上的越多越优先），没有再看机理前体；都没有就明说规则
+       没覆盖或没倒推到，不判机理错。模型卡在哪一步一并写清。 */
+    function paintRuleRetrosynthesis(host, check, modelReason) {
+      var candidates = retroRuleCandidates(check.product.smiles);
+      var note = '<p class="muted small">' + esc(modelReason) +
+        "。这一项是本页课本断键规则版的核验（只看产物倒推，不是模型版），" +
+        "模型部署到 Space 以后会自动改用模型。</p>";
+      if (!candidates.length) {
+        host.innerHTML = '<div class="retro-box"><b>逆合成核验没覆盖这题。</b>' +
+          "<p>产物的结构里没有规则表认得的常见断键（重排、偶联这类反应规则版倒推不出来），" +
+          "这一项没有核验，上面的机理不受影响。</p>" + note + "</div>";
+        return;
+      }
+      function bestFor(list) {
+        var best = null;
+        candidates.forEach(function (cand) {
+          var hits = retroHits(cand.precursors, list);
+          if (!hits.length) return;
+          var score = hits.reduce(function (t, hit) { return t + hit.heavy; }, 0) +
+            hits.length * 100;
+          if (!best || score > best.score) best = { cand: cand, hits: hits, score: score };
+        });
+        return best;
+      }
+      var start = bestFor(check.starting);
+      var precursor = start ? null : bestFor(check.precursors || []);
+      var found = start || precursor;
+      if (found) {
+        host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上' +
+          (start ? "" : "机理前体") + "</span>" +
+          "<p>只看产物、按课本断键规则倒推（共试了 " + candidates.length + " 种断键），" +
+          "其中「" + esc(found.cand.rule) + "」倒推出的前体里有" +
+          (start ? "题目起始物" : "机理里的前体") + "（" +
+          esc(found.hits.map(function (hit) { return hit.label; }).join("、")) +
+          "）。倒推前体：" + retroSmilesList(found.cand.precursors) +
+          "</p>" + note + "</div>";
+        return;
+      }
+      host.innerHTML = '<div class="retro-box"><b>逆合成核验没倒推到题目起始物。</b>' +
+        "<p>按课本断键规则试了 " + candidates.length + " 种断键，候选前体和题目起始物、" +
+        "机理前体都没对上——多步题单步倒推本来就可能停在别的中间体，这题的反应也可能不在" +
+        "规则表里，所以这一项不判机理错；上面的守恒、价态和给定结构校验照常算数。</p>" +
+        note + "</div>";
     }
     function retroCheckOf(data) {
-    if (data._retro && data._retro.product) return data._retro;
-    var products = structureList(data, "products").filter(function (x) {
-    return smilesIdentity(speciesItemSmiles(x));
-    });
-    if (!products.length) return null;
-    var main = products.slice().sort(function (a, b) {
-    function heavy(x) {
-    var st = parseSpeciesQuiet(x);
-    return st? st.atoms.filter(function (t) { return t.el!== "H";}).length: 0;
-    }
-    return heavy(b) - heavy(a);
-    })[0];
-    return {
-    product: { label: speciesItemLabel(main), smiles: speciesItemSmiles(main)},
-    starting: structureList(data, "reactants").map(function (x) {
-    return { label: speciesItemLabel(x), smiles: speciesItemSmiles(x)};
-    }).filter(function (x) { return x.smiles;}),
-    precursors: []
-    };
+      if (data._retro && data._retro.product) return data._retro;
+      var products = structureList(data, "products").filter(function (x) {
+        return smilesIdentity(speciesItemSmiles(x));
+      });
+      if (!products.length) return null;
+      var main = products.slice().sort(function (a, b) {
+        function heavy(x) {
+          var st = parseSpeciesQuiet(x);
+          return st ? st.atoms.filter(function (t) { return t.el !== "H"; }).length : 0;
+        }
+        return heavy(b) - heavy(a);
+      })[0];
+      return {
+        product: { label: speciesItemLabel(main), smiles: speciesItemSmiles(main) },
+        starting: structureList(data, "reactants").map(function (x) {
+          return { label: speciesItemLabel(x), smiles: speciesItemSmiles(x) };
+        }).filter(function (x) { return x.smiles; }),
+        precursors: []
+      };
     }
     function mountRetrosynthesis(host, data) {
-    var check = host && retroCheckOf(data);
-    if (!check ||!check.starting.length) return;
-    host.innerHTML = '<p class="muted small" role="status">逆合成核验进行中：' +
-    "把产物交 Hugging Face 逆合成模型倒推原料，再和题目起始物比对…</p>";
-    callRetrosynthesis(check.product.smiles, 0).then(function (payload) {
-    var predicted = retroPrecursors(payload, check.product.smiles);
-    if (!predicted.length) throw new Error("没有可解析的倒推原料");
-    function matches(list) {
-    var hits = [];
-    predicted.forEach(function (smiles) {
-    var fp = smilesIdentity(smiles);
-    list.forEach(function (x) {
-    if (smilesIdentity(x.smiles) === fp && hits.indexOf(x.label || smiles) < 0) {
-    hits.push(x.label || smiles);
-    }
-    });
-    });
-    return hits;
-    }
-    var startHits = matches(check.starting);
-    var precursorHits = startHits.length? []: matches(check.precursors || []);
-    var list = '<span class="retro-smiles">' + predicted.map(function (s) {
-    return "<code>" + esc(s) + "</code>";
-    }).join(" ") + "</span>";
-    if (startHits.length) {
-    host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上</span>' +
-    "<p>模型从产物倒推出的原料里有题目起始物（" + esc(startHits.join("、")) +
-    "）。倒推原料：" + list + "</p></div>";
-    } else if (precursorHits.length) {
-    host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上机理前体</span>' +
-    "<p>逆合成是单步预测，这次倒推到的是机理里的前体（" +
-    esc(precursorHits.join("、")) + "），不是最开始的起始物。倒推原料：" +
-    list + "</p></div>";
-    } else {
-    host.innerHTML = '<div class="notice retro-box"><b>逆合成核验不确定。</b>' +
-    "模型从产物倒推出的原料和题目起始物没对上——多步题它可能只倒推到别的中间体，" +
-    "也可能是机理位点或产物有错，对课本再核一遍。倒推原料：" + list + "</div>";
-    }
-    }).catch(function () {
-    host.innerHTML = '<p class="muted small">逆合成核验未完成：Hugging Face 模型（' +
-    esc(RETRO_MODEL) + "）无响应或没回可解析的原料。这一项没有核验，" +
-    "上面的机理不受影响。</p>";
-    });
+      var check = host && retroCheckOf(data);
+      if (!check || !check.starting.length) return;
+      host.innerHTML = '<p class="muted small" role="status">逆合成核验进行中：' +
+        "把产物倒推原料，再和题目起始物比对…</p>";
+      callRetrosynthesis(check.product.smiles, 0).then(function (payload) {
+        var predicted = retroPrecursors(payload, check.product.smiles);
+        if (!predicted.length) throw retroError("unparseable", 0, "");
+        var startHits = retroHits(predicted, check.starting);
+        var precursorHits = startHits.length ? [] : retroHits(predicted, check.precursors || []);
+        var list = retroSmilesList(predicted);
+        if (startHits.length) {
+          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上</span>' +
+            "<p>模型（" + esc(RETRO_MODEL) + "）从产物倒推出的原料里有题目起始物（" +
+            esc(startHits.map(function (hit) { return hit.label; }).join("、")) +
+            "）。倒推原料：" + list + "</p></div>";
+        } else if (precursorHits.length) {
+          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上机理前体</span>' +
+            "<p>逆合成是单步预测，这次倒推到的是机理里的前体（" +
+            esc(precursorHits.map(function (hit) { return hit.label; }).join("、")) +
+            "），不是最开始的起始物。倒推原料：" + list + "</p></div>";
+        } else {
+          host.innerHTML = '<div class="notice retro-box"><b>逆合成核验不确定。</b>' +
+            "模型从产物倒推出的原料和题目起始物没对上——多步题它可能只倒推到别的中间体，" +
+            "也可能是机理位点或产物有错，对课本再核一遍。倒推原料：" + list + "</div>";
+        }
+      }).catch(function (err) {
+        /* 模型那条路不管卡在哪，都带着具体原因降级到规则版，
+           不再只剩一句「无响应」；规则版自己出错也不能挡机理 */
+        try {
+          paintRuleRetrosynthesis(host, check, retroReasonText(err));
+        } catch (e) {
+          host.innerHTML = '<p class="muted small">逆合成核验未完成：' +
+            esc(retroReasonText(err)) + "；本页规则版也出错了（" +
+            esc(String((e && e.message) || e).slice(0, 80)) +
+            "）。这一项没有核验，上面的机理不受影响。</p>";
+        }
+      });
     }
 
     /* 拍照解题结果的平面机理图：优先用 AI 的 mechanism_diagram（分步、
