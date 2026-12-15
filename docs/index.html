@@ -5459,8 +5459,25 @@
             (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : "") + (a.charge > 0 ? "+" : "−") + "</text>";
         }
         if (isRadicalAtom(sp.st, i)) {
-          out += '<circle cx="' + mechNum(p.x + (sp.labels[i] ? 19 : 11)) + '" cy="' + mechNum(p.y - 11) +
-            '" r="3.2" fill="#d81e1e"/>';
+          /* 自由基点画在原子外侧：方向背离相邻原子重心。旧版固定
+             右上偏移，ipso 碳在环底部时点落进环内边上（Sandmeyer
+             芳基自由基实测）；背离邻居则沿原取代基方向落在环外 */
+          var nbrPts = [];
+          sp.st.bonds.forEach(function (b) {
+            if (b.a === i) nbrPts.push(sp.global[b.b]);
+            else if (b.b === i) nbrPts.push(sp.global[b.a]);
+          });
+          var dx = 0.7, dy = -0.7;
+          if (nbrPts.length) {
+            var mx = nbrPts.reduce(function (t, q) { return t + q.x; }, 0) / nbrPts.length;
+            var my = nbrPts.reduce(function (t, q) { return t + q.y; }, 0) / nbrPts.length;
+            dx = p.x - mx; dy = p.y - my;
+            var dl = Math.hypot(dx, dy);
+            if (dl < 1) { dx = 0.7; dy = -0.7; } else { dx /= dl; dy /= dl; }
+          }
+          var dist = sp.labels[i] ? 20 : 15;
+          out += '<circle cx="' + mechNum(p.x + dx * dist) + '" cy="' +
+            mechNum(p.y + dy * dist) + '" r="3.2" fill="#d81e1e"/>';
         }
       });
       return out;
@@ -6431,7 +6448,7 @@
         if (!(exactLp || exactFrom || exactFromBond) || !(exactTo || exactToBond)) return null;
         return { lp: exactLp, fromAtom: exactFrom, fromBond: exactFromBond,
           toAtom: exactTo, toBond: exactToBond, auto: false, half: half,
-          surface: !!a.surface,
+          surface: !!a.surface, side: a.side || 0,
           atoms: [exactLp, exactFrom, exactTo].filter(Boolean)
             .concat(exactFromBond ? exactFromBond.atoms : [],
               exactToBond ? exactToBond.atoms : []) };
@@ -6916,7 +6933,8 @@
         return best.p;
       }
       var best = null;
-      [1, -1].forEach(function (side) {
+      /* 均裂两支鱼钩由模板指定相反侧，免得同侧绕圈方向乱 */
+      (r.side ? [r.side] : [1, -1]).forEach(function (side) {
         var S = startFor(side);
         var D = Math.hypot(T.x - S.x, T.y - S.y) || 1;
         var u = norm(T.x - S.x, T.y - S.y);
@@ -6924,7 +6942,7 @@
         /* 弓高下限是这条修复的核心：短弦照样拱起 23（单电子半
            箭头课本上画得小些，17，不然均裂两支扭成麻花），长弦才
            随距离慢慢加高，和旧版长箭头的样子接得上 */
-        var apexBase = r.half ? Math.max(17, Math.min(36, D * 0.15 + 6))
+        var apexBase = r.half ? Math.max(11, Math.min(34, D * 0.28 + 5))
           : Math.max(23, Math.min(44, D * 0.16 + 7));
         [[1, 0], [1.28, 34], [0.86, 20]].forEach(function (sc) {
           [[0.5, 0], [0.38, 26], [0.62, 26]].forEach(function (sh) {
@@ -6994,7 +7012,8 @@
       /* 表面键变化不是电子对流向：灰色虚线、无孤对红点，和红色
          弯箭头一眼分开，图下说明也写明 */
       var ink = r.surface ? "#5b6b7f" : "#d81e1e";
-      if (!r.surface && (lp || (fromAtom && half))) {
+      /* 自由基原子本身已画红点，箭头起点不再叠第二个点 */
+      if (!r.surface && (lp || (fromAtom && half && !fromAtom.radical))) {
         var head0 = norm(best.C.x - S.x, best.C.y - S.y);
         (lp ? [-5.5, 5.5] : [0]).forEach(function (o) {
           out += '<circle cx="' + mechNum(S.x - head0.y * o) + '" cy="' +
@@ -8742,7 +8761,22 @@
     }
     } else {
     charge(arrow.toAtom, -2);
-    if (half && atom(arrow.toAtom)) atom(arrow.toAtom).radical = true;
+    if (half && atom(arrow.toAtom)) {
+    /* 半箭头终点记账：电子落到带正电原子上先中和电荷、不留自由基
+       点（重氮近端氮 N+ 接 Cu 的电子 + C-N 均裂电子成 N≡N 孤对，
+       中性氮气）；落到金属上是氧化态降一价（Cu(II)-Cl 夺氯后回
+       Cu(I)），不画自由基点；三键氮/双键氧这类价层已满的原子接
+       电子成孤对。旧版一律标自由基，N2 画成 N+ = N- 带点、CuCl
+       带红点（Sandmeyer 实测） */
+    var dest = atom(arrow.toAtom);
+    var destBondSum = g.bonds.reduce(function (t, b) {
+    return t + ((b.a === dest.id || b.b === dest.id) && b.order > 0 ? b.order : 0);
+    }, 0);
+    if (dest.charge > 0) { dest.charge -= 1; dest.radical = false; }
+    else if (METALS[dest.el] || (dest.el === "N" && destBondSum >= 3) ||
+    (dest.el === "O" && destBondSum >= 2)) dest.radical = false;
+    else dest.radical = true;
+    }
     }
     }
     function splitGraph(g) {
@@ -9158,6 +9192,8 @@
           ["PYRH", "吡啶鎓", "c1cc[nH+]cc1"],
           ["ET3NH", "三乙胺盐", "CC[NH+](CC)CC"],
           ["N2GAS", "氮气", "N#N"], ["KPLUS", "钾离子", "[K+]"],
+          ["CUCLPLUS", "Cu(II) 氯物种（配体略）", "[Cu+]Cl"],
+          ["CUBRPLUS", "Cu(II) 溴物种（配体略）", "[Cu+]Br"],
           ["TBUOH2", "叔丁醇", "CC(C)(C)O"]
         ]).forEach(function (r) {
           var fp = smilesIdentity(r[2]);
@@ -15664,9 +15700,11 @@
                   return e.order <= 1 && e.atom.el === "C";
                 })[0];
                 if (!term || !ipso) return;
-                add([halfFrom(d.a.id, term.atom.id, "transfer"),
-                  bondArrowTo(ipso.atom.id, near.id, ipso.atom.id, 1),
-                  bondArrowTo(ipso.atom.id, near.id, near.id, 1)],
+                var setArrow = halfFrom(d.a.id, near.id, "transfer");
+                var hom1 = bondArrowTo(ipso.atom.id, near.id, ipso.atom.id, 1);
+                var hom2 = bondArrowTo(ipso.atom.id, near.id, near.id, 1);
+                hom1.side = 1; hom2.side = -1;
+                add([setArrow, hom1, hom2],
                   620 + hint(d.g) + hint(g),
                   "氯化亚铜 Cu(I) 单电子转移给重氮盐，芳基碳-氮键均裂放出氮气，生成芳基自由基和 Cu(II) 氯物种（Sandmeyer；铜的配体与氯络合简化，只画铜中心）。",
                   "芳基自由基");
@@ -17139,8 +17177,13 @@
                   (x.el === "Pb" || y.el === "Pb")) s += 160;
               if (/氮氯|N\s*[-–—]\s*Cl/i.test(text) &&
                   ((x.el === "N" && y.el === "Cl") || (y.el === "N" && x.el === "Cl"))) s += 160;
-              if (s) add([bondArrowTo(b.a, b.b, b.a, 1), bondArrowTo(b.a, b.b, b.b, 1)],
-                s + hint(g), "这根键均裂，两支半箭头各带一个电子跟一个原子走。");
+              if (s) {
+                var h1 = bondArrowTo(b.a, b.b, b.a, 1);
+                var h2 = bondArrowTo(b.a, b.b, b.b, 1);
+                h1.side = 1; h2.side = -1;
+                add([h1, h2], s + hint(g),
+                  "这根键均裂，两支半箭头各带一个电子跟一个原子走。");
+              }
             });
           });
         } else {
@@ -17586,6 +17629,7 @@
             var out = { electrons: a.electrons };
             if (a.surface) out.surface = true;
             if (a.noBond) out.no_bond = a.noBond;
+            if (a.side) out.side = a.side;
             if (a.fromBond) out.from_bond = [maps[a.fromBond[0].id], maps[a.fromBond[1].id]];
             else if (a.lone) out.from_lone_pair = maps[a.lone.id];
             else if (a.fromAtom) out.from_atom = maps[a.fromAtom.id];
@@ -20898,6 +20942,9 @@
     /* 宽松清理版（只裁页面+抹蓝笔）：主图清理后认图噪声占绝大
        多数时自动换它重试一次，防清理误伤印刷结构 */
     var photoDecimerFallbackBlob = null;
+    /* 放大+白边版与原图宽高比：宽幅反应式漏认产物时重认合并用 */
+    var photoDecimerVariantBlob = null;
+    var photoAspect = 1;
 
     /* ============ 拍照自动旋转校正 ============
        横拍/倒拍的题目图，DECIMER 分割和认图会全错（2026-12-14 对照
@@ -21522,7 +21569,8 @@
           var big = render(2048);
           if (!big.toBlob) {
             resolve({ dataUrl: dataUrl, decimerBlob: null,
-                      fallbackBlob: null, rotation: rotation, cleanStats: null });
+                      fallbackBlob: null, variantBlob: null, aspect: 1,
+                      rotation: rotation, cleanStats: null });
             return;
           }
           /* 送 DECIMER 的图先自动裁切+手写抑制（主图强清理、
@@ -21545,19 +21593,42 @@
           var mainClean = cleanedCanvas(false);
           var looseClean = cleanedCanvas(true);
           var mainCanvas = mainClean ? mainClean.canvas : big;
+          var aspect = mainCanvas.width / Math.max(1, mainCanvas.height);
+          function variantBlob(done) {
+            try {
+              var src = looseClean ? looseClean.canvas : mainCanvas;
+              var scale = Math.min(2, 2048 / Math.max(src.width, src.height));
+              if (scale <= 1.05) scale = 1;
+              var pad = 48;
+              var cv = document.createElement("canvas");
+              cv.width = Math.round(src.width * scale) + pad * 2;
+              cv.height = Math.round(src.height * scale) + pad * 2;
+              var vCtx = cv.getContext("2d");
+              vCtx.fillStyle = "#ffffff";
+              vCtx.fillRect(0, 0, cv.width, cv.height);
+              vCtx.imageSmoothingEnabled = true;
+              vCtx.drawImage(src, pad, pad,
+                Math.round(src.width * scale), Math.round(src.height * scale));
+              cv.toBlob(function (b) { done(b || null); }, "image/jpeg", 0.92);
+            } catch (err) { done(null); }
+          }
           mainCanvas.toBlob(function (blob) {
-            if (!looseClean || !looseClean.canvas.toBlob) {
-              resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
-                        fallbackBlob: null, rotation: rotation,
-                        cleanStats: mainClean ? mainClean.stats : null });
-              return;
-            }
-            looseClean.canvas.toBlob(function (fallbackBlob) {
-              resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
-                        fallbackBlob: fallbackBlob || null,
-                        rotation: rotation,
-                        cleanStats: mainClean ? mainClean.stats : null });
-            }, "image/jpeg", 0.92);
+            variantBlob(function (vBlob) {
+              if (!looseClean || !looseClean.canvas.toBlob) {
+                resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
+                          fallbackBlob: null, variantBlob: vBlob,
+                          aspect: aspect, rotation: rotation,
+                          cleanStats: mainClean ? mainClean.stats : null });
+                return;
+              }
+              looseClean.canvas.toBlob(function (fallbackBlob) {
+                resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
+                          fallbackBlob: fallbackBlob || null,
+                          variantBlob: vBlob, aspect: aspect,
+                          rotation: rotation,
+                          cleanStats: mainClean ? mainClean.stats : null });
+              }, "image/jpeg", 0.92);
+            });
           }, "image/jpeg", 0.92);
         };
         img.onerror = function () {
@@ -21579,6 +21650,8 @@
         photoDataUrl = photo.dataUrl;
         photoDecimerBlob = photo.decimerBlob;
         photoDecimerFallbackBlob = photo.fallbackBlob || null;
+        photoDecimerVariantBlob = photo.variantBlob || null;
+        photoAspect = photo.aspect || 1;
         $("#photoReview").innerHTML = "";
         $("#photoResult").innerHTML = "";
         var img = $("#photoPreview");
@@ -21599,6 +21672,8 @@
         photoDataUrl = "";
         photoDecimerBlob = null;
         photoDecimerFallbackBlob = null;
+        photoDecimerVariantBlob = null;
+        photoAspect = 1;
         $("#photoSolveBtn").disabled = true;
         status.textContent = err.message;
       });
@@ -21615,6 +21690,8 @@
       photoDataUrl = "";
       photoDecimerBlob = null;
       photoDecimerFallbackBlob = null;
+      photoDecimerVariantBlob = null;
+      photoAspect = 1;
       $("#photoPreview").hidden = true;
       $("#photoPreview").removeAttribute("src");
       $("#photoSolveBtn").disabled = true;
@@ -21692,6 +21769,19 @@
       }
       return pump();
     }
+    /* 两轮识别合并：宽幅反应式只认出一个结构时多半漏了产物，
+       放大版重认后把新结构并进来（同构去重、保首轮顺序在前，
+       产物追加在后），不弹窗让用户选 */
+    function mergeRecognizedStructures(first, retry) {
+      var seen = {}, out = [];
+      (first || []).concat(retry || []).forEach(function (smi) {
+        var key = smilesIdentity(smi) || String(smi || "").trim();
+        if (!key || seen[key]) return;
+        seen[key] = 1;
+        out.push(smi);
+      });
+      return out;
+    }
     function recognizeWithDecimer(control, onState, blobOverride, isRetry) {
       function opts(extra) {
         if (control.controller) extra.signal = control.controller.signal;
@@ -21747,6 +21837,32 @@
           result._noiseCount = noiseCount;
           result._usable = usable;
           var noiseRatio = list.length ? noiseCount / list.length : 1;
+          /* 产物漏认兜底（Sandmeyer 实测：宽幅反应式只认出重氮盐、
+             氯苯漏掉）：宽高比像反应式却只认出至多一个可用结构时，
+             换放大+白边版重认一次并合并新结构。单结构题多半不宽，
+             不为它多等一轮 */
+          if (!isRetry && photoDecimerVariantBlob && usable <= 1 &&
+              photoAspect >= 1.8) {
+            onState("DECIMER：反应式只认出一个结构，放大重认一次防漏产物…");
+            return recognizeWithDecimer(control, onState,
+              photoDecimerVariantBlob, true).then(function (retry) {
+              var merged = mergeRecognizedStructures(
+                result.structures, retry.structures);
+              if (window.console && console.info) {
+                console.info("[recognize] wide-scheme retry: first=" +
+                  result.structures.length + " retry=" +
+                  retry.structures.length + " merged=" + merged.length);
+              }
+              if (merged.length > result.structures.length) {
+                result.structures = merged;
+                result._usable = merged.length;
+                result.dualCheck = { status: "merged", checked: 0,
+                  agreed: 0, disagreed: 0, rescued: 0, allAgree: false,
+                  bothInvalid: [], items: [] };
+              }
+              return result;
+            }).catch(function () { return result; });
+          }
           if (!isRetry && photoDecimerFallbackBlob &&
               (usable <= 0 || noiseRatio >= 0.67)) {
             onState("DECIMER：清理版认出的结构噪声偏多，换宽松版重试一次…");
