@@ -7791,7 +7791,9 @@
        质量数；13C/18O/2H 真标记不动。 */
     function repairDiazoniumArtifacts(s) {
     var out = String(s || "");
-    out = out.replace(/\[13N\]=\[13CH2\]/g, "[N+]#N")
+    out = out.replace(/O\[(?:2H|3H)\]/g, "O")
+      .replace(/\[O\+\]\[(?:2H|3H)\]/g, "[O+]")
+      .replace(/\[13N\]=\[13CH2\]/g, "[N+]#N")
       .replace(/\[13N([^\]]*)\]/g, function (m, rest) {
         return rest ? "[N" + rest + "]" : "N";
       })
@@ -7869,7 +7871,19 @@
       }
       var carbons = (str.match(/C(?![a-z])/g) || []).length +
         (str.match(/c/g) || []).length;
-      return carbons > 90;
+      if (carbons > 45) return true;
+      if (/^(?:C|\[CH4\]|\[(?:HH|14CH4|2H2)\])$/.test(str.trim())) return true;
+      /* 多硼/硼硅碘混杂是手写笔画噪声（葡萄糖醛酸整图实测
+         认出含 5 个 B、Si、I 的怪结构）；单个硼酸/硅烷仍放行 */
+      var borons = (str.match(/\[?B(?![a-z])/g) || []).length;
+      if (borons >= 3) return true;
+      if (borons >= 1 && /\[?Si/.test(str) && /\[?I(?![a-z])/.test(str))
+        return true;
+      /* 无环无支链的超长直链酯/酸多为文字行分割噪声（烯二醇
+         整图认出 C18 直链酯）；带环或支链的长链分子不拦 */
+      if (carbons >= 16 && !/\d/.test(str.replace(/\[\d+/g, "")) &&
+          (str.match(/\(/g) || []).length <= 2) return true;
+      return false;
     }
     function dualCandidateInfo(raw, serverValid, reportedFormula) {
       var info = { raw: String(raw || "").trim(), smiles: "", valid: false,
@@ -7905,6 +7919,20 @@
       var heavyAtoms = st.atoms.filter(function (a) { return a.el !== "H"; });
       if (heavyAtoms.length > 90 ||
           heavyAtoms.some(function (a) { return !plausibleEls[a.el]; })) {
+        info.reason = "implausible-noise"; return info;
+      }
+      /* 网上机理图批量实测(2026-12-15): DECIMER 把文字/箭头团块
+         认成多硅氧烷 C[Si](O[SiH3])3、=[Os]、[Zr+3] 等合法但
+         课本机理不可能的结构。单个 Si(硅醚保护基)保留; 两个以上
+         Si、[SiH3]、Os/Zr/Ir/Ru 等重金属出现在小分子骨架里判噪声,
+         让裁决走救回/重试, 不进骨架锁定。 */
+      var siCount = heavyAtoms.filter(function (a) {
+        return a.el === "Si"; }).length;
+      var exoticMetal = heavyAtoms.some(function (a) {
+        return /^(Os|Zr|Ir|Ru|Rh|Pd|Pt|Au|Hg|Pb|Sn|Se|Cr|Mn|Co|Ni|Ti|W|Mo)$/
+          .test(a.el); });
+      if (siCount >= 2 || /\[SiH3\]/.test(info.smiles) ||
+          (exoticMetal && heavyAtoms.length <= 12)) {
         info.reason = "implausible-noise"; return info;
       }
       info.valid = true;
@@ -7967,23 +7995,28 @@
       var entries = [], n = Math.max(list.length, molscribe.length), i;
       for (i = 0; i < n; i++) {
         var decItem = list[i], molItem = molscribe[i];
+        var decVal = decItem && typeof decItem === "object"
+          ? (decItem.validated || decItem) : {};
         var dec = dualCandidateInfo(decimerItemSmiles(decItem),
-          decItem && typeof decItem === "object" ? decItem.valid : undefined,
-          decItem && typeof decItem === "object" ? decItem.formula : "");
+          decVal.valid, decVal.formula || "");
         var mol;
         if (molItem && typeof molItem === "object" && molItem.error) {
           mol = dualCandidateInfo("");
           mol.reason = "error";
         } else if (molItem && typeof molItem === "object") {
-          /* canonical 是 RDKit 规范化串，优先拿它比对；它过不了
+          /* 服务端实际回 {smiles, validated:{valid,canonical,formula}}
+             (2026-12-15 网上机理图批量实测发现页面按扁平字段读,
+             canonical/valid/formula 一直静默失效); 两种形状都认。
+             canonical 是 RDKit 规范化串，优先拿它比对；它过不了
              本地校验而原串能过时退回原串，不因字段问题误杀 */
+          var molVal = molItem.validated || molItem;
           mol = dualCandidateInfo(
-            molItem.canonical || molItem.smiles || molItem.SMILES || molItem.smi,
-            molItem.valid, molItem.formula);
-          if (!mol.valid && molItem.canonical && molItem.smiles &&
-              String(molItem.canonical).trim() !== String(molItem.smiles).trim()) {
+            molVal.canonical || molItem.smiles || molItem.SMILES || molItem.smi,
+            molVal.valid, molVal.formula);
+          if (!mol.valid && molVal.canonical && molItem.smiles &&
+              String(molVal.canonical).trim() !== String(molItem.smiles).trim()) {
             var retry = dualCandidateInfo(molItem.smiles,
-              molItem.valid, molItem.formula);
+              molVal.valid, molVal.formula);
             if (retry.valid) mol = retry;
           }
         } else {
@@ -20944,6 +20977,12 @@
     var photoDecimerFallbackBlob = null;
     /* 放大+白边版与原图宽高比：宽幅反应式漏认产物时重认合并用 */
     var photoDecimerVariantBlob = null;
+    /* 质量兜底备图: alt=换方向版(判转了给未转版/没判转给倒置版),
+       orig=未清理原图(彩色印刷标签被蓝笔/手写抑制误抹时用)。
+       网上机理图 53 张实测正图误转 17 张、彩色图清理误伤普遍,
+       主认图质量低时自动换备图重认内部选优, 不弹窗。 */
+    var photoDecimerAltBlob = null;
+    var photoDecimerOrigBlob = null;
     var photoAspect = 1;
 
     /* ============ 拍照自动旋转校正 ============
@@ -21152,10 +21191,17 @@
           tinyVotes = offs.length;
         }
       }
-      return aspect * 1.2 - bandOff * 3 +
-        sub * (subVotes >= 3 ? 0.4 : 0.1) -
+      /* 下标证据只有 1 票时不用：Sandmeyer 正图 N2+ 上标等
+         让单票下标偏移反向，曾把正图误转 180 度只剩 1 结构 */
+      var total = aspect * 1.2 - bandOff * 3 +
+        sub * (subVotes >= 3 ? 0.4 : 0) -
         tinyOff * (tinyVotes >= 8 ? 2 : 0) +
         Math.log(Math.max(medHW, 0.2)) * 0.5;
+      orientationScore.lastEvidence = { aspect: aspect, bandOff: bandOff,
+        sub: sub, subVotes: subVotes, tinyOff: tinyOff,
+        tinyVotes: tinyVotes, medHW: medHW, letters: letters.length,
+        total: total };
+      return total;
     }
     function rotateGray(gray, w, h, deg) {
       if (!deg) return { gray: gray, w: w, h: h };
@@ -21408,7 +21454,11 @@
           data[i * 4 + 3] = 255;
         }
       }
-      if (!loose) {
+      /* 区域裁切只在真抹掉手写后才做：阿司匹林反应式无手写
+         可抹（blue/black 均为 0），仅靠「可疑团块」证据曾把
+         阿司匹林乙酰基下半截裁掉，产物认成水杨酸酚氧负离子；
+         宽松版不裁则四结构全对。无抹除证据不裁。 */
+      if (!loose && stats.blueRemoved + stats.blackRemoved > 200) {
         /* 3b. 区域裁切：空白带外手写证据占优的尾部裁掉 */
         var ink3 = new Uint8Array(w * h);
         for (i = 0; i < w * h; i++) ink3[i] = ink[i] && !removed[i] ? 1 : 0;
@@ -21587,6 +21637,22 @@
               var outData = cCtx.createImageData(cleaned.w, cleaned.h);
               outData.data.set(cleaned.data);
               cCtx.putImageData(outData, 0, 0);
+              /* 送 DECIMER 前长边压到 1600：烯二醇整图 2048 宽时
+                 左结构 R 被读成醛基氘、右结构成直链噪声，1600 时
+                 左结构认对（羟基丙酮）、右噪声可被噪声拦截丢弃。
+                 清理仍在 2048 上做，阈值不变，只缩送认图的那份。 */
+              if (Math.max(cv.width, cv.height) > 1600) {
+                var sc = 1600 / Math.max(cv.width, cv.height);
+                var small = document.createElement("canvas");
+                small.width = Math.max(1, Math.round(cv.width * sc));
+                small.height = Math.max(1, Math.round(cv.height * sc));
+                var sCtx = small.getContext("2d");
+                sCtx.fillStyle = "#ffffff";
+                sCtx.fillRect(0, 0, small.width, small.height);
+                sCtx.imageSmoothingEnabled = true;
+                sCtx.drawImage(cv, 0, 0, small.width, small.height);
+                cv = small;
+              }
               return { canvas: cv, stats: cleaned.stats };
             } catch (err) { return null; }
           }
@@ -21612,22 +21678,47 @@
               cv.toBlob(function (b) { done(b || null); }, "image/jpeg", 0.92);
             } catch (err) { done(null); }
           }
+          function altCanvas() {
+            try {
+              var src = looseClean ? looseClean.canvas : mainCanvas;
+              var deg = rotation ? (360 - rotation) % 360 : 180;
+              var sideways = deg === 90 || deg === 270;
+              var cv = document.createElement("canvas");
+              cv.width = sideways ? src.height : src.width;
+              cv.height = sideways ? src.width : src.height;
+              var aCtx = cv.getContext("2d");
+              aCtx.fillStyle = "#ffffff";
+              aCtx.fillRect(0, 0, cv.width, cv.height);
+              aCtx.translate(cv.width / 2, cv.height / 2);
+              aCtx.rotate(deg * Math.PI / 180);
+              aCtx.drawImage(src, -src.width / 2, -src.height / 2);
+              return cv;
+            } catch (err) { return null; }
+          }
           mainCanvas.toBlob(function (blob) {
             variantBlob(function (vBlob) {
-              if (!looseClean || !looseClean.canvas.toBlob) {
-                resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
-                          fallbackBlob: null, variantBlob: vBlob,
-                          aspect: aspect, rotation: rotation,
-                          cleanStats: mainClean ? mainClean.stats : null });
-                return;
-              }
-              looseClean.canvas.toBlob(function (fallbackBlob) {
+              var alt = altCanvas();
+              var finish = function (fallbackBlob, altBlob, origBlob) {
                 resolve({ dataUrl: dataUrl, decimerBlob: blob || null,
                           fallbackBlob: fallbackBlob || null,
-                          variantBlob: vBlob, aspect: aspect,
-                          rotation: rotation,
+                          variantBlob: vBlob, altBlob: altBlob || null,
+                          origBlob: origBlob || null,
+                          aspect: aspect, rotation: rotation,
                           cleanStats: mainClean ? mainClean.stats : null });
-              }, "image/jpeg", 0.92);
+              };
+              var withAlt = function (fallbackBlob) {
+                if (!alt || !alt.toBlob) { finish(fallbackBlob, null, null); return; }
+                alt.toBlob(function (altBlob) {
+                  if (!big.toBlob) { finish(fallbackBlob, altBlob, null); return; }
+                  big.toBlob(function (origBlob) {
+                    finish(fallbackBlob, altBlob, origBlob);
+                  }, "image/jpeg", 0.92);
+                }, "image/jpeg", 0.92);
+              };
+              if (!looseClean || !looseClean.canvas.toBlob) {
+                withAlt(null); return;
+              }
+              looseClean.canvas.toBlob(withAlt, "image/jpeg", 0.92);
             });
           }, "image/jpeg", 0.92);
         };
@@ -21651,6 +21742,8 @@
         photoDecimerBlob = photo.decimerBlob;
         photoDecimerFallbackBlob = photo.fallbackBlob || null;
         photoDecimerVariantBlob = photo.variantBlob || null;
+        photoDecimerAltBlob = photo.altBlob || null;
+        photoDecimerOrigBlob = photo.origBlob || null;
         photoAspect = photo.aspect || 1;
         $("#photoReview").innerHTML = "";
         $("#photoResult").innerHTML = "";
@@ -21673,6 +21766,10 @@
         photoDecimerBlob = null;
         photoDecimerFallbackBlob = null;
         photoDecimerVariantBlob = null;
+      photoDecimerAltBlob = null;
+      photoDecimerOrigBlob = null;
+        photoDecimerAltBlob = null;
+        photoDecimerOrigBlob = null;
         photoAspect = 1;
         $("#photoSolveBtn").disabled = true;
         status.textContent = err.message;
@@ -21691,6 +21788,8 @@
       photoDecimerBlob = null;
       photoDecimerFallbackBlob = null;
       photoDecimerVariantBlob = null;
+      photoDecimerAltBlob = null;
+      photoDecimerOrigBlob = null;
       photoAspect = 1;
       $("#photoPreview").hidden = true;
       $("#photoPreview").removeAttribute("src");
@@ -21782,6 +21881,32 @@
       });
       return out;
     }
+    /* 认图质量分: 合法但可疑(同位素假象/冷门元素/重复/怪电荷)
+       的结构越多分越低。网上机理图实测清理版常把彩色印刷标签
+       抹掉认出一串合法怪结构, usable 计数看不出来; 质量分低时
+       换未清理原图重认一次内部选优, 不弹窗。 */
+    function recognitionQuality(structures) {
+      var score = 0, seen = {};
+      (structures || []).forEach(function (smi) {
+        var s = String(smi || "");
+        if (!s) return;
+        score += 10;
+        if (/\[(?:2H|3H|18O|13C|15N)\]/.test(s)) score -= 6;
+        if (/\[(?:Si|Os|Zr|Ge|Te|In|Y|U|La)\b/.test(s)) score -= 8;
+        if (/\[C-\]|\[O\+\]|\[CH\]/.test(s)) score -= 4;
+        if (s.length > 80) score -= 8;
+        try {
+          var heavy = parseSMILES(s).atoms.filter(function (a) {
+            return a.el !== "H"; }).length;
+          if (heavy > 30) score -= 8;
+          if (heavy <= 2) score -= 7;
+        } catch (e) { score -= 6; }
+        var key = "";
+        try { key = smilesIdentity(s); } catch (e) { key = s; }
+        if (seen[key]) score -= 5; else seen[key] = 1;
+      });
+      return score;
+    }
     function recognizeWithDecimer(control, onState, blobOverride, isRetry) {
       function opts(extra) {
         if (control.controller) extra.signal = control.controller.signal;
@@ -21821,6 +21946,11 @@
           var out = Array.isArray(payload) ? payload[0] : payload;
           if (!out || out.error) throw new Error("DECIMER 识别出错");
           var list = Array.isArray(out.structures) ? out.structures : [];
+          if (Array.isArray(out.validated)) {
+            list = list.map(function (smiles, i) {
+              return { smiles: smiles, validated: out.validated[i] };
+            });
+          }
           /* 双模型裁决：molscribe 在场时两份过校验、规范化比对、
              分歧自动裁决；缺失/失败静默降级，行为与旧版一致
              （RDKit 清洗字段优先，前端同口径兜一遍，清洗不了的
@@ -21862,6 +21992,33 @@
               }
               return result;
             }).catch(function () { return result; });
+          }
+          result._quality = recognitionQuality(result.structures);
+          var suspicious = !result.structures.length ||
+            result._quality < 9 * result.structures.length;
+          if (!isRetry && suspicious &&
+              (photoDecimerAltBlob || photoDecimerOrigBlob)) {
+            onState("DECIMER：认图结果可疑，换方向/原图重认一次内部选优…");
+            var candidates = [photoDecimerAltBlob, photoDecimerOrigBlob]
+              .filter(Boolean);
+            var tryNext = function (idx, best) {
+              if (idx >= candidates.length) return Promise.resolve(best);
+              return recognizeWithDecimer(control, onState,
+                candidates[idx], true).then(function (retry) {
+                retry._quality = recognitionQuality(retry.structures);
+                if (window.console && console.info) {
+                  console.info("[recognize] quality retry " + idx +
+                    ": main q=" + best._quality + " n=" +
+                    best.structures.length + " retry q=" + retry._quality +
+                    " n=" + retry.structures.length);
+                }
+                var better = retry._quality > best._quality ||
+                  (retry._quality === best._quality &&
+                   retry.structures.length > best.structures.length);
+                return tryNext(idx + 1, better ? retry : best);
+              }).catch(function () { return tryNext(idx + 1, best); });
+            };
+            return tryNext(0, result);
           }
           if (!isRetry && photoDecimerFallbackBlob &&
               (usable <= 0 || noiseRatio >= 0.67)) {
