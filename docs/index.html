@@ -3284,9 +3284,9 @@
     var VALENCE = { H:1, C:4, N:3, O:2, S:2, P:5, F:1, Cl:1, Br:1, I:1, B:3, Se:2, Si:4 };
     var METALS = { Na:1, K:1, Ca:1, Fe:1, Cu:1, Zn:1, Ag:1, Mg:1, Li:1, Al:1,
       Ni:1, Pd:1, Pt:1, Rh:1, Ir:1, Ru:1, Au:1, Hg:1, Sn:1, Mn:1, Cr:1,
-      Ti:1, Os:1, Mo:1, W:1, Co:1 };
+      Ti:1, Os:1, Mo:1, W:1, Co:1, Ce:1, Sm:1 };
     var KNOWN = {};
-    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl K Ca Fe Cu Zn Br Ag I Ba Pb Sn Mn Cr Ni Se Pd Pt Rh Ir Ru Au Hg As Co Ti Os Mo W".split(" ")
+    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl K Ca Fe Cu Zn Br Ag I Ba Pb Sn Mn Cr Ni Se Pd Pt Rh Ir Ru Au Hg As Co Ti Os Mo W Ce Sm".split(" ")
       .forEach(function (e) { KNOWN[e] = 1; });
 
     function bondSum(s, i) {
@@ -7821,7 +7821,8 @@
       var plausible = { H:1, B:1, C:1, N:1, O:1, F:1, Si:1, P:1, S:1,
         Cl:1, Br:1, I:1, Li:1, Na:1, K:1, Mg:1, Ca:1, Al:1, Fe:1,
         Cu:1, Zn:1, Se:1, Sn:1, Hg:1, Pb:1, Cr:1, Mn:1, Ni:1,
-        Pd:1, Pt:1, Ti:1, Ru:1, Mo:1, W:1, Rh:1, Ir:1, Co:1, Os:1, Au:1, Ag:1, R:1 };
+        Pd:1, Pt:1, Ti:1, Ru:1, Mo:1, W:1, Rh:1, Ir:1, Co:1, Os:1, Au:1, Ag:1,
+        Ce:1, Sm:1, R:1 };
       var m, re = /\[(\d*)([A-Z][a-z]?)/g;
       while ((m = re.exec(str))) {
         if (!plausible[m[2]]) return true;
@@ -7859,7 +7860,8 @@
       var plausibleEls = { H:1, B:1, C:1, N:1, O:1, F:1, Si:1, P:1, S:1,
         Cl:1, Br:1, I:1, Li:1, Na:1, K:1, Mg:1, Ca:1, Al:1, Fe:1,
         Cu:1, Zn:1, Se:1, Sn:1, Hg:1, Pb:1, Cr:1, Mn:1, Ni:1,
-        Pd:1, Pt:1, Ti:1, Ru:1, Mo:1, W:1, Rh:1, Ir:1, Co:1, Os:1, Au:1, Ag:1, R:1 };
+        Pd:1, Pt:1, Ti:1, Ru:1, Mo:1, W:1, Rh:1, Ir:1, Co:1, Os:1, Au:1, Ag:1,
+        Ce:1, Sm:1, R:1 };
       var heavyAtoms = st.atoms.filter(function (a) { return a.el !== "H"; });
       if (heavyAtoms.length > 90 ||
           heavyAtoms.some(function (a) { return !plausibleEls[a.el]; })) {
@@ -8416,19 +8418,61 @@
     }
     /* 候选对上给定结构的程度：完整对上（标记位置都对）最高，
        只差标记氢位置次之，骨架已成形、还差一步质子去留再次。
-       严格永远压过放宽，能把氘放对位置的位点不会被放宽版抢走 */
+       严格永远压过放宽，能把氘放对位置的位点不会被放宽版抢走。
+       还没成形的中间体（或给定产物本身是同分异构的错题）以前
+       一律 0 分，位点只能靠模板分和顺序分胜负：Weiss–Cook 第
+       二次 Michael 前夺错 α-H、Hosomi 收尾水去夺硅甲基氢、
+       复分解开环回退到原料，都是候选和给定产物「像不像」没被
+       算进去。现在再加一层部分相似分：浅层原子签名（元素/氢
+       数/连接数 + 邻居签名）的多重集重叠，封顶 300 分压在骨
+       架分之下。深层 WL 颜色太苛刻（差一个位点、六键内颜色全
+       变，重叠直接归零），浅层签名才能把「离给定产物更近的位
+       点」和「把骨架拆坏的位点」分开；它只作位点排序的依据，
+       最后核对仍走上面的完整同构，不会把像当成对上。 */
+    function givenPartialCounts(relaxed) {
+      var base = {}, neigh = {};
+      relaxed.atoms.forEach(function (a) {
+        var key = a.el + "|" + a.h + "|" + a.nbrs.length;
+        base[key] = (base[key] || 0) + 1;
+        var nkey = key + ">" + a.nbrs.map(function (j) {
+          var b = relaxed.atoms[j];
+          return b.el + "|" + b.h + "|" + b.nbrs.length;
+        }).sort().join(",");
+        neigh[nkey] = (neigh[nkey] || 0) + 1;
+      });
+      return { base: base, neigh: neigh, n: relaxed.atoms.length };
+    }
     function givenStructureScore(list, st) {
       if (!list || !list.length || !st) return 0;
       if (matchesGivenStructure(list, st)) return 650;
       if (matchesGivenStructure(list, st, true)) return 540;
       var relaxed = relaxedGraphOf(st);
+      if (!relaxed) return 0;
       /* 候选打分允许总键级差一根：质子化酮 C+(OH) 和酮产物
          骨架连接一模一样、只差 C=O 那根 π 键和一个质子，
          频哪醇迁移选哪个基团靠它在迁移步就分清，不必等
          收尾对不上再靠组合重试。双模型裁决仍走严格版。 */
-      return list.some(function (g) {
+      if (list.some(function (g) {
         return relaxedSkeletonMatch(relaxed, g.relaxed, 1);
-      }) ? 360 : 0;
+      })) return 360;
+      var mine = givenPartialCounts(relaxed), best = 0;
+      list.forEach(function (g) {
+        if (!g.relaxed) return;
+        if (!g._partialCounts) g._partialCounts = givenPartialCounts(g.relaxed);
+        var theirs = g._partialCounts;
+        function overlap(a, b) {
+          var common = 0;
+          Object.keys(a).forEach(function (k) {
+            common += Math.min(a[k], b[k] || 0);
+          });
+          return common / Math.max(mine.n, theirs.n);
+        }
+        var score = Math.round(300 * (0.35 * overlap(mine.base, theirs.base) +
+          0.65 * overlap(mine.neigh, theirs.neigh))) -
+          Math.min(40, Math.abs(relaxed.charge - g.relaxed.charge) * 20);
+        if (score > best) best = score;
+      });
+      return Math.max(0, best);
     }
     /* 程序自备的常用试剂（确切 SMILES 写死在这里，AI 只能按编号点名，
     不能自己写试剂结构）。图上画了的试剂用 DECIMER 的那串，不用这里的。 */
@@ -8476,6 +8520,7 @@
     ["KOH", "氢氧化钾", "[OH-][K+]"],
     ["CUI", "碘化亚铜", "[Cu]I"],
     ["GRUBBS", "Grubbs 金属卡宾（配体略，只画 Ru=CHPh 中心）", "[Ru]=Cc1ccccc1"],
+    ["GRUBBS_ME", "Grubbs Ru 亚甲基卡宾（传播物种，配体略，只画 Ru=CH2 中心）", "[Ru]=C"],
     ["TBHP", "叔丁基过氧化氢", "CC(C)(C)OO"],
     ["OSO4", "四氧化锇", "O=[Os](=O)(=O)=O"],
     ["HWE", "HWE 膦酸酯（磷酰基乙酸乙酯）", "CCOC(=O)CP(=O)(OCC)OCC"],
@@ -8849,7 +8894,7 @@
       if (/二氮烯负离子塌陷|重氮负离子碎裂放氮气|diazene/i.test(t)) return "diazene_fragmentation";
       if (/铵叶立德[^。]{0,14}迁移|迁移从氮到叶立德碳|Stevens/i.test(t)) return "ylide_12_migration";
       if (/迁移到卡宾碳|卡宾[^。]{0,10}1\s*,\s*2[^。]{0,8}迁移|亚乙烯基卡宾[^。]{0,12}迁移/i.test(t)) return "carbene_12_migration";
-      if (/呋喃环远端碳|呋喃碳氧键[^。]{0,8}开环|Piancatelli/i.test(t)) return "furan_rearrangement";
+      if (/呋喃[^。]{0,8}(?:远端碳|5\s*位)|呋喃[^。]{0,8}开环|Piancatelli/i.test(t)) return "furan_rearrangement";
       if (/酰胺氧分子内[^。]{0,12}进攻[^。]{0,8}酮|Robinson[-– ]?Gabriel/i.test(t)) return "carbonyl_addition";
       if (/磷进攻二硫键硫|二硫键硫[^。]{0,8}磷鎓/i.test(t)) return "coordination";
       if (/胺氧化物[^。]{0,16}α[-– ]?H[^。]{0,10}消除|α[-– ]?H[^。]{0,10}消除生成亚胺盐|Polonovski/i.test(t)) return "e2";
@@ -9295,6 +9340,32 @@
         });
         return s;
       }
+      /* 分子内 Michael 前瞻：这个 α-碳成烯醇负离子后，能不能
+         够到同分子烯酮/烯酸酯的 β-碳关 5–6 元环。Weiss–Cook
+         第二次关环前，环上 β-酮酯 CH 和侧链剩余 CH2 酸性接近，
+         旧版夺环上 CH，下一步只能攻酯羰基、骨架拆坏；真正供
+         体是侧链 CH2，它到环烯酮 β-碳正好五元环距离。Robinson
+         分子内 Michael 的供体同理。只作加分，不够到的位点仍留
+         在候选表里靠给定产物重试。 */
+      function michaelRingBonus(g, host) {
+        var best = 0;
+        g.bonds.forEach(function (b) {
+          if (b.order !== 2 || isAromaticRingBond(g, b)) return;
+          [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+            var beta = graphAtom(g, ends[0]), alpha = graphAtom(g, ends[1]);
+            if (!beta || !alpha || beta.el !== "C" || alpha.el !== "C" ||
+                beta.id === host.id || alpha.id === host.id) return;
+            var activated = graphNbrs(g, alpha.id).some(function (e) {
+              return e.order <= 1 && isCarbonyl(g, e.atom);
+            });
+            if (!activated) return;
+            var size = graphDistance(g, host.id, beta.id) + 1;
+            if (size === 5) best = Math.max(best, 72);
+            else if (size === 6) best = Math.max(best, 54);
+          });
+        });
+        return best;
+      }
       /* 亲核试剂：酰胺氮、吡咯 NH、羰基氧的孤对都锁着，排不上号 */
       function nucleophileScore(g, a) {
         if (a.charge > 0) return 0;
@@ -9315,6 +9386,15 @@
              再叠五元环加成就能抢过同分子里的碳负离子。 */
           if (n.some(function (e) { return e.order >= 3; })) return 18;
           if (n.some(function (e) { return isCarbonyl(g, e.atom); })) return 0;
+          /* 硫代酰胺氮孤对进 C=S 共轭，亲核性远弱于同分子的硫
+             （Hantzsch 先 S-烷基化）：旧版按普通胺 90 分压过硫
+             82 分、误选 N-烷基化。降到仍可作候选（N 先缩合酮
+             羰基的顺序靠给定产物重试），不一刀切 0。 */
+          if (n.some(function (e) {
+                return e.atom.el === "C" && graphNbrs(g, e.atom.id).some(function (f) {
+                  return f.order >= 2 && f.atom.el === "S";
+                });
+              })) return 62 + tagged;
           /* 碳二亚胺的氮不作亲核试剂去攻羧酸羰基（Steglich 第一步
              是羧酸氧攻碳二亚胺碳）；它的孤对只接质子，碱性另算。 */
           if (n.some(function (e) {
@@ -9372,6 +9452,14 @@
           if (oxygens.some(function (e) { return e.order >= 2; })) {
             return oxygens.length === 1 ? 38 : 0;
           }
+          /* 硫代酰胺/硫脲的硫（C=S 且碳还连氮）是软亲核位点，
+             烷基化先走硫（Hantzsch）；普通硫酮/硫醚不享受。 */
+          if (n.some(function (e) {
+                return e.order >= 2 && e.atom.el === "C" &&
+                  graphNbrs(g, e.atom.id).some(function (f) {
+                    return f.atom.el === "N";
+                  });
+              })) return 98 + tagged;
           return 82 + tagged;
         }
         if (a.el === "P") {
@@ -12110,7 +12198,7 @@
       }
       /* --- 缩醛开环（Hanessian-Hullar） --- */
       if (type === "heterolysis" || type === "acetal_ring_opening" ||
-          type === "sn1_ionization") {
+          type === "sn1_ionization" || type === "furan_rearrangement") {
         pool.forEach(function (g) {
           g.atoms.filter(function (c) {
             return c.el === "C" && !c.charge &&
@@ -12951,17 +13039,25 @@
              烷氧–BF3 络合物）：烷氧氧接过硅醇氧鎓/水的质子成
              羟基的同时 O–B 键电子对回到氧上放出 BF3。只做普通
              质子转移会停在 O–BF3 络合物、产物对不上游离 β-羟
-             基酮。只认连碳又连 B/Al/Fe 的烷氧氧和带正电的质子
-             供体（硅醇氧鎓、水合氢），普通醚氧不走这条。 */
+             基酮。只认连碳又连 B/Al/Fe 的烷氧氧，普通醚氧不走
+             这条。质子供体带正电（硅醇氧鎓、水合氢）直接认；
+             中性水/醇也认，但只限 C–O 单键的烷氧络合物且标题
+             明说水质子化/后处理——Hosomi–Sakurai 收尾就是水质
+             子化烷氧–BF3 络合物，旧版只认带正电供体，水只能去
+             夺三甲基硅正离子的甲基氢、生成硅叶立德和水合氢，
+             再靠程序补步脱络合，机理画错。羰基氧–BF3 络合物
+             （进攻前）是 C=O 双键，不许水提前把它拆掉。 */
           pool.forEach(function (g) {
             g.atoms.filter(function (a) { return a.el === "O" && !a.charge; })
             .forEach(function (oxy) {
               var lewis = graphNbrs(g, oxy.id).filter(function (e) {
-                return ["B", "Al", "Fe"].indexOf(e.atom.el) >= 0;
+                /* Ce/Sm 烷氧络合物后处理同样脱络合（Luche 收尾） */
+                return ["B", "Al", "Fe", "Ce", "Sm"].indexOf(e.atom.el) >= 0;
               })[0];
-              if (!lewis || !graphNbrs(g, oxy.id).some(function (e) {
+              var carbon = graphNbrs(g, oxy.id).filter(function (e) {
                 return e.atom.el === "C";
-              })) return;
+              })[0];
+              if (!lewis || !carbon) return;
               if (!/脱络合|后处理质子化/.test(text) &&
                   graphNbrs(g, lewis.atom.id).filter(function (e) {
                     return isHalogenEl(e.atom.el);
@@ -12970,12 +13066,15 @@
                 if (dg === g) return;
                 dg.atoms.forEach(function (host) {
                   var h = (host.el === "O" || host.el === "N") &&
-                    host.charge > 0 && graphHydrogenId(dg, host);
+                    host.charge >= 0 && graphHydrogenId(dg, host);
                   if (!h) return;
+                  if (!host.charge &&
+                      (carbon.order > 1 ||
+                       !/水|醇|质子化|后处理|脱络合/.test(text))) return;
                   add([loneArrowTo(oxy.id, h),
                     bondArrowTo(host.id, h, host.id),
                     bondArrowTo(lewis.atom.id, oxy.id, oxy.id)],
-                    580 + hint(g) + hint(dg),
+                    (host.charge > 0 ? 580 : 560) + hint(g) + hint(dg),
                     "后处理质子化脱络合：烷氧–" + lewis.atom.el +
                       " 络合物的氧接过质子成羟基，O–" + lewis.atom.el +
                       " 键电子对回到氧上放出路易斯酸，生成游离羟基产物（质子转移与脱络合的净结果画成一步）。");
@@ -13019,6 +13118,7 @@
                        是这一类，旧版一律选甲基侧。 */
                     score + 80 + graphProtonCount(ag, host) * 24 +
                       carbonAcidActivation(ag, host) +
+                      michaelRingBonus(ag, host) +
                       graphNbrs(ag, host.id).filter(function (e) {
                         return e.atom.el === "C" && e.atom.id !== carb.atom.id;
                       }).length * 14 +
@@ -13522,6 +13622,11 @@
                   isAromaticRingBond(g, e.bond)) return;
               var n = graphNbrs(g, c.id), s = 96;
               if (e.atom.charge > 0) s = 155;
+              /* 硫代酰胺 S-烷基化后的硫代亚胺盐 C=S+ 碳不是
+                 羰基活化目标：氯离子反攻它只是逆反应，分子内
+                 氮攻酮羰基关环（Hantzsch S 先行）才是正路 */
+              if (e.atom.el === "S" && e.atom.charge > 0 &&
+                  n.some(function (f) { return f.atom.el === "N"; })) s = 36;
               if (e.atom.el === "N" && e.order === 2 &&
                   n.some(function (f) {
                     return f.atom.el === "C" && graphNbrs(g, f.atom.id).some(function (x) {
@@ -13553,7 +13658,9 @@
           /* 分子里已有被质子化活化的羰基，亲核试剂就攻它，不许绕去
              攻另一个中性羰基硬凑两性离子——质子化错了位点会让整条
              路对不上产物，重试就换对的质子化位点 */
-          var activated = out.filter(function (t) { return t.hetero.charge > 0; });
+          var activated = out.filter(function (t) {
+            return t.hetero.charge > 0 && t.hetero.el !== "S";
+          });
           return activated.length ? activated : out;
         }
         /* 说明按实际位点写：分子内羟基攻质子化醛是关半缩醛环
@@ -14103,7 +14210,7 @@
           /* 配位不只 AlCl3：Wittig 烷氧负离子关到磷上、配体上金属、
              羰基配 BF3 都走这条；活化仍只认强路易斯酸 */
           var centers = type === "coordination"
-            ? ["Al", "Fe", "B", "P", "S", "Si", "Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu", "Zn", "Mg", "Pb", "Ti", "Ag", "Cr", "Mn", "Co", "Sn", "Hg"]
+            ? ["Al", "Fe", "B", "P", "S", "Si", "Ni", "Pd", "Pt", "Rh", "Ir", "Ru", "Cu", "Zn", "Mg", "Pb", "Ti", "Ag", "Cr", "Mn", "Co", "Sn", "Hg", "Ce", "Sm"]
             : ["Al", "Fe", "B"];
           if (centers.indexOf(m.a.el) < 0 || m.a.charge < 0 ||
               (m.a.el === "S" && m.a.charge <= 0) ||
@@ -14129,9 +14236,28 @@
                      (isHalogenEl(a.el) || a.el === "C"))) && a.charge <= 0 &&
                   a.id !== m.a.id && !graphBond(g, a.id, m.a.id) &&
                   (g !== m.g || approachScore(g, a.id, m.a.id) > -100)) {
+                /* 酰胺氧（DMF 这类 C(=O)N）是强路易斯碱供体，
+                   磺酰氧 S(=O)2 孤对被两个 S=O 锁住、极弱：
+                   旧版同为 105 分，Vilsmeier 里底物磺酰氧抢过
+                   DMF 氧配位 POCl3（OCR-7641）。 */
+                var donorBonus = 0;
+                if (a.el === "O") {
+                  var dblN = graphNbrs(g, a.id).filter(function (e) {
+                    return e.order >= 2;
+                  })[0];
+                  if (dblN && dblN.atom.el === "C" &&
+                      graphNbrs(g, dblN.atom.id).some(function (e) {
+                        return e.atom.el === "N";
+                      })) donorBonus = 75;
+                  else if (dblN && dblN.atom.el === "S" &&
+                      graphNbrs(g, dblN.atom.id).filter(function (e) {
+                        return e.atom.el === "O";
+                      }).length >= 2) donorBonus = -65;
+                }
                 add([loneArrowTo(a.id, m.a.id)],
                   (a.charge < 0 ? 180 :
                     graphNbrs(g, a.id).some(function (e) { return e.order >= 2; }) ? 105 : 70) +
+                    donorBonus +
                     (g === m.g ? approachScore(g, a.id, m.a.id) : 0) + hint(g) + hint(m.g),
                   a.el + " 的孤对电子配位到 " + m.a.el + "。");
               }
@@ -14629,7 +14755,14 @@
                                inUnsaturatedRing(g, f.atom);
                            }) ? -260 :
                            lg.atom.el === "O" ? 170 :
+                           /* β-磷鎓/锍鎓/铵鎓是极好的离去基团（Rauhut–
+                              Currier 挤膦再生催化剂、MBH 挤叔胺）：旧版
+                              0 分，β 位同时有羟基/卤素时被抢走消除 */
+                           (lg.atom.el === "P" && lg.atom.charge > 0) ? 215 :
+                           ((lg.atom.el === "S" || lg.atom.el === "N") &&
+                             lg.atom.charge > 0) ? 200 :
                            isHalogenEl(lg.atom.el) ? 90 : 0) +
+                          (/膦|磷鎓/.test(text) && lg.atom.el === "P" ? 80 : 0) +
                           (/羟基|脱水|氢氧根/.test(text) && lg.atom.el === "O" ? 140 : 0) +
                           (/卤|氟|氯|溴|碘/.test(text) && isHalogenEl(lg.atom.el) ? 140 : 0),
                         "烯醇负离子的氧孤对恢复 C=O，C=C 电子对形成 α,β 双键，β 位 C–" +
@@ -14652,7 +14785,11 @@
                       (lg.atom.el === "O" && (isCarbonyl(g, beta.atom) ||
                          graphNbrs(g, lg.atom.id).some(function (f) {
                            return f.atom.id !== beta.atom.id && isCarbonyl(g, f.atom);
-                         })) ? -300 : lg.atom.el === "O" ? 150 : 0),
+                         })) ? -300 : lg.atom.el === "O" ? 150 :
+                       (lg.atom.el === "P" && lg.atom.charge > 0) ? 215 :
+                       ((lg.atom.el === "S" || lg.atom.el === "N") &&
+                         lg.atom.charge > 0) ? 200 :
+                       isHalogenEl(lg.atom.el) ? 90 : 0),
                     "碳负离子的孤对形成 C=C 双键，β 位 C–" + lg.atom.el +
                       " 键的电子对跟离去基团走。");
                 });
@@ -14960,6 +15097,16 @@
                     return f.atom.id !== center.id &&
                       (f.atom.el === "N" || isCarbonyl(g, f.atom));
                   })) return true;
+              /* 硫醇盐型离去基团：Corey–Nicolaou 羧酸根攻硫代
+                 磷鎓的磷、顶掉 2-吡啶硫负离子；二硫键交换是
+                 硫负离子攻硫顶掉另一硫负离子。只认磷鎓/二价硫
+                 中心上连碳的中性硫，普通硫醚碳上的硫不走这条 */
+              if (e.atom.el === "S" && !e.atom.charge &&
+                  ((center.el === "P" && center.charge > 0) ||
+                   center.el === "S") &&
+                  graphNbrs(g, e.atom.id).some(function (f) {
+                    return f.atom.id !== center.id && f.atom.el === "C";
+                  })) return true;
               return false;
             }).forEach(function (lg) {
               entries().forEach(function (nu) {
@@ -14985,7 +15132,8 @@
                   ns + (carboxylOH ? 34 : 0) +
                     (isHalogenEl(lg.atom.el) ? 90 :
                      lg.atom.el === "N" && lg.atom.charge > 0 ? 100 :
-                     lg.atom.el === "N" || lg.atom.el === "O" ? 85 : 40) +
+                     lg.atom.el === "N" || lg.atom.el === "O" ||
+                     lg.atom.el === "S" ? 85 : 40) +
                     (iminoHydrolysis ? 120 : 0) + hint(nu.g) + hint(g) +
                     /* Mukaiyama 后处理水攻硅氧鎓的硅脱保护，压过水
                        攻池里 BF3 络合物的硼挤氟；硅–氧鎓键断裂后
@@ -16466,7 +16614,35 @@
                   "", function (sim) {
                     /* 分子内金属环丁烷只有生产性开环会拆成环烯烃和
                        新卡宾两块；回退方向仍是一整块。 */
-                    return sim.right.length > 1 ? 180 : 0;
+                    var bonus = sim.right.length > 1 ? 180 : 0;
+                    /* 生产性开环的另一标志：新卡宾和另一根 C=C 还
+                       在同一块里、距离正好关 5–7 元环（RCM 的系
+                       链烷叉卡宾）。回退开环回到二烯 + 苄叉卡宾，
+                       卡宾和烯烃分在两块，下一轮分子内关环无从谈
+                       起；旧版两组对边只差 1 分靠顺序选，回退方向
+                       排第一，靠组合重试才纠正。 */
+                    sim.right.forEach(function (f) {
+                      f.atoms.forEach(function (m) {
+                        if (["Ru", "Mo", "W"].indexOf(m.el) < 0) return;
+                        graphNbrs(f, m.id).filter(function (e) {
+                          return e.order >= 2 && e.atom.el === "C";
+                        }).forEach(function (carb) {
+                          f.bonds.forEach(function (b) {
+                            var x = graphAtom(f, b.a), y = graphAtom(f, b.b);
+                            if (b.order !== 2 || x.el !== "C" || y.el !== "C" ||
+                                b.a === carb.atom.id || b.b === carb.atom.id ||
+                                isAromaticRingBond(f, b)) return;
+                            var size = Math.min(
+                              graphDistance(f, carb.atom.id, b.a),
+                              graphDistance(f, carb.atom.id, b.b)) + 1;
+                            if (size >= 5 && size <= 7) {
+                              bonus = Math.max(bonus, 320);
+                            }
+                          });
+                        });
+                      });
+                    });
+                    return bonus;
                   }, function (f) {
                     return graphAtom(f, m) ? "金属卡宾（新一轮）" : "烯烃（产物）";
                   });
@@ -17104,7 +17280,8 @@
     function executeLockedAnswerOnce(ai, ctx, choices) {
       choices = choices || [];
       var issues = [], score = 0;
-      var candidateCounts = [], candidateTypes = [], chosenTypes = [], givenChecks = [];
+      var candidateCounts = [], candidateTypes = [], candidateScores = [],
+        chosenTypes = [], givenChecks = [];
       function issue(message, weight) { issues.push(message); score += weight || 10; }
       var roles = {}, labels = {};
       (Array.isArray(ai.structure_roles) ? ai.structure_roles : []).forEach(function (r) {
@@ -17275,6 +17452,8 @@
         });
         candidateCounts[si] = candidates.length;
         candidateTypes[si] = candidates.map(function (c) { return c.type; });
+        candidateScores[si] = candidates.map(function (c) { return c.score; })
+          .sort(function (a, b) { return b - a; });
         /* 重试的选择写成「哪一类基元步的第几个位点」，不写拼接表里
            的绝对下标：上游换了位点，前面那类的候选数就变了，绝对
            下标会漂到另一类去，正确组合明明在表里也试不到 */
@@ -17440,6 +17619,7 @@
     };
     return { data: data, issues: issues, score: score, givenChecks: givenChecks,
     candidateCounts: candidateCounts, candidateTypes: candidateTypes,
+    candidateScores: candidateScores,
     stepTypes: chosenTypes,
     executedSteps: steps.length};
     }
@@ -17456,6 +17636,40 @@
        明有对得上 S4 的位点也直接挂不确定提示。 */
     function executeLockedAnswerSearch(ai, ctx) {
       function cloneAI() { return JSON.parse(JSON.stringify(ai)); }
+      /* 给定产物的部分相似分：完整命中之外，整稿之间也要分高下。
+         旧版质量只数命中个数，大分子每稿几秒、重试预算只够试
+         几个组合时，化学上对的那稿和拆坏骨架的那稿同分，先来
+         的留着。现在最终产物离给定产物越近质量越高（同分异构
+         的数据集错题也一样，经典机理产物比芳环进攻产物近）。 */
+      var givenList = [];
+      (function buildGivenList() {
+        var roles = {};
+        (Array.isArray(ai.structure_roles) ? ai.structure_roles : [])
+        .forEach(function (r) {
+          if (r && r.id) roles[String(r.id).toUpperCase()] =
+            String(r.role || "").toLowerCase();
+        });
+        ctx.structures.forEach(function (x) {
+          if (roles[x.id] !== "product" &&
+              roles[x.id] !== "given_intermediate") return;
+          try {
+            var st = parseSMILES(x.smiles);
+            givenList.push({ id: x.id, role: roles[x.id],
+              fp: identityFingerprint(st), relaxed: relaxedGraphOf(st),
+              requiredMarks: [] });
+          } catch (e) { /* 解析不了的给定结构不参与部分相似 */ }
+        });
+      })();
+      function partialOf(r) {
+        var best = 0;
+        ((r.data && r.data.products) || []).forEach(function (p) {
+          try {
+            best = Math.max(best,
+              givenStructureScore(givenList, parseSMILES(p.smiles)));
+          } catch (e) { /* 生成物串解析不了就不给分 */ }
+        });
+        return best;
+      }
       function stateOf(r) {
         var given = r.givenChecks || [];
         var products = given.filter(function (g) { return g.role === "product"; });
@@ -17463,7 +17677,9 @@
           matched: products.filter(function (g) { return g.matched; }).length,
           givenMatched: given.filter(function (g) { return g.matched; }).length,
           strictMatched: given.filter(function (g) { return g.strict; }).length,
-          givenTotal: given.length };
+          givenTotal: given.length,
+          executedSteps: r.executedSteps || 0,
+          partial: partialOf(r) };
       }
       var first = executeLockedAnswerOnce(cloneAI(), ctx, []);
       var firstState = stateOf(first);
@@ -17488,7 +17704,8 @@
         var r = executeLockedAnswerOnce(cloneAI(), ctx, choices);
         var s = stateOf(r);
         function quality(x) {
-          return x.strictMatched * 1000 + x.matched * 100 + x.givenMatched * 10;
+          return x.strictMatched * 100000 + x.matched * 10000 +
+            x.givenMatched * 1000 + x.executedSteps * 100 + x.partial;
         }
         if (quality(s) > quality(bestState) ||
             (quality(s) === quality(bestState) && r.score < best.score)) {
@@ -17551,11 +17768,21 @@
         }).length;
       }
       function indexesOf(run) {
+        /* 重试顺序先看候选分差：第一名只领先几分的步最可能选
+           错（Weiss 第二次烯醇化只差 4–6 分），大分子每稿几秒、
+           预算只够试几个组合时，先试这种步；分差接近再按步类
+           型重要性和靠后优先排。旧版只按步类型排，烯醇化排在
+           共轭加成之后，正确组合还没轮到就撞上时限。 */
+        function gap(si) {
+          var scores = (run.candidateScores || [])[si] || [];
+          return scores.length > 1 ? scores[0] - scores[1] : 9999;
+        }
         return (run.candidateCounts || []).map(function (n, i) { return i; })
           .filter(function (i) { return run.candidateCounts[i] > 0; })
           .sort(function (a, b) {
             var pa = priority[run.stepTypes[a]], pb = priority[run.stepTypes[b]];
-            return (pa == null ? 19 : pa) - (pb == null ? 19 : pb) || b - a;
+            return gap(a) - gap(b) ||
+              (pa == null ? 19 : pa) - (pb == null ? 19 : pb) || b - a;
           });
       }
       /* 先试步类型组合，再换位点。旧版按拼接表下标逐个单步换：
@@ -20557,9 +20784,9 @@
     "\"key_points\":[\"要点\"],\"common_mistake\":\"这题最常见的错误\"," +
     "\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null}。" +
     "角色规则：structure_roles 把锁定表里每个结构都定一个 role——substrate（所问范围的起始物）、reagent（图上画了的试剂，如酰氯）、given_intermediate（图上给定的中间体或前一步产物）、product（图上给定的最终产物）、out_of_scope（所问范围之外的步骤结构）、unrelated（无关或重复）。given_intermediate 和 product 是答案钥匙，程序拿它们反推位点和核对，绝对不许把它们写进任何一步的 species 当底物，中间体要从起始物一步步生成。题目只问后面某一步（如只画 Step 2）时，那一步的起始结构就是 substrate、更早的结构填 out_of_scope；指定 Step 1 和 Step 2 就只答这两步内部的基元步，后面的水解等不要答。label 用不超过 12 个字的短名，含 R 的结构程序已把 R 换成甲基，短名里可注明 R 以甲基代替。锁定表里的 [18O]、[2H]、[13C]、[O*] 是同位素/星号标记，不是 R 也不是新官能团：化学性质按普通原子算，程序会让标记跟着原子走并核对它最后落在哪，讲解里要说清标记原子来自哪、到哪去了（如标记羟基氧成为内酯环氧），步序不要因为标记另加步。" +
-    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，顶掉离去基团的分子内关环也算；羟基攻羰基关半缩醛环不是 SN2，是 carbonyl_addition）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子、丙炔基正离子的联烯基远端或硫鎓碳；Ritter 腈氮捕获碳正离子也算，label 写明腈氮捕获）、carbonyl_addition（亲核试剂或烯醇负离子/烯醇 α 碳进攻羰基/亚胺/腈，Dieckmann、Robinson 分子内关环也算；Mukaiyama 硅烯醇醚 β-碳进攻活化羰基、Thorpe 碳负离子进攻腈碳关环也算）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除，Cope 胺氧化物/硒氧化物分子内 Ei 也算）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质，烯醇负离子/烯醇 α-卤化也算）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物；Houben–Hoesch 酚环进攻质子化腈碳、Fries 芳环进攻酰基正离子也算）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子，Hofmann N-卤酰胺负离子基团迁移到氮也算）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C，分子内环化也算）、coordination（孤对或卤离子配位到路易斯酸/金属/磷/带正电硫；三价膦孤对攻偶氮二甲酸酯氮或叠氮末端氮生成两性离子也算，label 写明膦进攻偶氮/叠氮氮）、enolization（夺质子化羰基的 α-H 生成烯醇；反过来烯醇互变回酮/醛也用它，label 写明「烯醇互变生成酮」，Nazarov 环戊二烯醇收尾与 Meyer-Schuster 无环烯醇转酮都可写 enolization 或 proton_transfer，程序按溶剂介导净步画）、conjugate_addition（Michael 1,4-加成攻 β 碳）、snar_addition（SNAr 攻连离去基团的环碳生成 Meisenheimer 负离子；Smiles 分子内负离子攻连氧 ipso 碳生成螺环 Meisenheimer 负离子也算）、snar_elimination（Meisenheimer 负离子挤走离去基团）、e1cb_elimination（负离子挤走 β 位离去基团，羟醛脱水）、decarboxylation（脱羧，β-酮酸协同或羧酸根）、halonium_formation（烯烃加溴/氯生成三元环卤鎓离子）、heterolysis（重氮掉 N2、缩醛掉醇成氧鎓离子、S–Cl/P–Cl 异裂、硫叶立德塌陷成硫鎓、氨基甲酸根脱羧、Fries 酯酰氧键异裂成酰基正离子、Staudinger 膦叠氮放 N2 成亚氨基膦、Appel 烷氧基磷鎓 C–O 异裂成碳正离子和氧化膦等）、heteroatom_substitution（攻 S/P/Si/B，SOCl2、PBr3、TsCl、硅醚、磷酰基转移；HVZ 羧酸羟基氧攻 PBr3 成酰溴、Mukaiyama 水攻硅脱保护也算；磺酰氯/磷酰氯可协同一步，也可加成与塌陷两步都用这一类；离去基团不只卤素：Burgess 醇氧攻硫顶掉三乙胺、Mitsunobu 醇氧攻磷顶掉肼氮、Staudinger 水攻磷顶掉亚氨基氮、亚磷酸酯攻硫次酸酯硫顶掉烷氧负离子都算）、hydride_transfer（Cannizzaro/MPV 氢负离子转移）、organometallic_addition（格氏/有机锂/有机锌攻羰基、腈或 CO2）、hydroboration（硼氢化协同加成）、ozonolysis_addition（臭氧环加成生成初级臭氧化物）、alpha_elimination（α-消除生成卡宾）、sigmatropic_33（Cope/Claisen 重排 [3,3]）、sigmatropic_23（[2,3] σ 键迁移五原子链：Evans-Mislow 烯丙基亚砜、[2,3]-Wittig 醚 α 碳负离子、烯丙基胺氧化物，label 写明 [2,3]）、meisenheimer_12（Meisenheimer [1,2] 胺氧化物基团 N→O 迁移，label 必须写 [1,2] 或胺氧化物迁移，免得和 SNAr 的 Meisenheimer 负离子混）、electrocyclization（4π/6π 电环化）、cycloreversion（逆 Diels–Alder/逆 [2+2]）、cycloaddition_22（光照 [2+2]）、wittig_collapse（氧磷杂环丁烷塌陷成烯烃）、cheletropic_extrusion（环丁砜或 Ramberg–Bäcklund thiirane dioxide 挤出 SO2）、dipolar_cycloaddition（1,3-偶极环加成，叠氮–炔、腈氧化物、重氮）、radical_coupling（自由基偶联/链终止）、radical_beta_scission（自由基 β-断裂）、single_electron_transfer（碱金属/低价金属单电子转移，Birch、羰基自由基负离子）、oxidative_addition（金属插进 C–X）、transmetalation（转金属化）、reductive_elimination（还原消除）、beta_hydride_elimination（β-氢消除）、ligand_dissociation（配体解离）、borane_oxidation（氢过氧负离子攻硼、烷基迁移到氧，硼氢化-氧化的氧化步）、ozonide_cleavage（初级臭氧化物碎裂成羰基和羰基氧化物）、ozonide_reduction（二甲硫醚还原二级臭氧化物成两分子羰基化合物，species 写 DMS）、peracid_epoxidation（过氧酸/mCPBA 环氧化协同一步，species 写底物和 MCPBA）、surface_dissociation（H2 在金属表面解离吸附，species 写 H2 和 PDSURF/PTSURF/NISURF）、surface_adsorption（烯烃/炔烃吸附到金属表面）、surface_hydrogen_transfer（表面氢转移，第二个氢转移同时产物脱附；催化氢化是表面机理，程序画灰色虚线表表面键变化，不要改成电子对弯箭头步）、chromate_ester_formation（醇攻 PCC 氯铬酸根成铬酸酯，species 写底物和 PCC）、chromate_ester_elimination（碱夺铬酸酯连氧碳氢成羰基，species 写底物和 PYRIDINE_2）、swern_alkoxysulfonium（醇攻氯锍盐成烷氧基锍盐，species 写底物和 SWERN_SALT）、swern_ylide（三乙胺夺锍甲基氢成硫叶立德，species 写底物和 ET3N_2）、swern_elimination（硫叶立德分子内夺氢成羰基并放出二甲硫醚）、suzuki_base_activation（Suzuki 碱活化：label 写明「碱活化生成 Pd-OH」走氧钯路径或「碱活化生成硼酸盐」走硼酸盐路径，species 写参与结构和 OH，K2CO3/NaOH 这类碱以 OH 或 KOH 代表，写 KOH 程序会把 K+ 一起画出来）、dess_martin_exchange（Dess-Martin 配体交换，species 写底物和 DMP）、dess_martin_elimination（碱夺高价碘烷氧基连氧碳氢成羰基）、swern_activation（DMSO 氧攻草酰氯，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation（氯离子攻硫成氯锍盐、草酰碎片碎裂放 CO 和 CO2，两步都用这一类）、migratory_insertion（Heck 烯烃迁移插入）、catalyst_regeneration（碱夺 Pd-H 再生低价钯）、copper_acetylide（末端炔加 CuI 加胺成炔铜）、metathesis_cycloaddition（金属卡宾和烯烃成金属环丁烷，species 写底物和 GRUBBS）、metathesis_cycloreversion（金属环丁烷开环放新烯烃）、beckmann_rearrangement（肟羟基质子化和基团迁移到氮，两步都用这一类）、curtius_rearrangement（酰基叠氮迁移放 N2 成异氰酸酯）、criegee_formation（过氧酸攻酮成 Criegee 中间体）、bv_migration（Baeyer-Villiger 基团迁移到氧）、benzoin_collapse（安息香缩合收尾氰根离去）、iminium_formation（甲醇胺酸促脱水成亚胺盐，species 写甲醇胺来历和 H3O）、hwe_elimination（HWE 烷氧负离子消除成烯烃和磷酸酯）、sharpless_epoxidation（烯丙醇 Sharpless 环氧化概念层，species 写底物和 TBHP，Ti 络合物不画骨架）、osmate_formation（OsO4 双羟化成锇酸酯，species 写底物和 OSO4）、osmate_hydrolysis（锇酸酯水解，两根 Os-O 各一步）、norrish_cleavage（Norrish I 型光解 α 键均裂）、norrish_hydrogen_transfer（Norrish II 型激发羰基夺 γ-H 成双自由基）、peterson_elimination（Peterson 消除：β-羟基硅烷酸式 C–Si 键电子对成烯烃硅基离去，或碱式烷氧负离子氧攻硅成烯烃和硅氧负离子）、nitro_reduction（硝基还原链：Zn 两电子还原净结果与酸质子化穿插，Leimgruber–Batcho 简化明示）、diazo_decomposition（重氮放 N2 生成卡宾/乙烯基卡宾）、diazo_migration（重氮烷氧负离子 1,2-迁移同时放 N2，Büchner–Curtius–Schlotterbeck）、carbene_cyclopropanation（卡宾对 C=C/芳环环丙烷化生成环丙烷或降卡二烯）、julia_fragmentation（Julia–Kociensky 螺环/开链亚磺酸盐碎裂挤 SO2 成烯烃）、van_leusen_fragmentation（Van Leusen 噁唑啉碎裂排亚磺酸根成腈，净结果简化）、sommelet_opening（Sommelet 六亚甲基四胺盐开笼成亚胺盐）、zincke_opening（Zincke 吡啶鎓开环保留共轭二烯）、willgerodt_sulfur_insertion（Willgerodt–Kindler 烯胺硫插入与重排成硫代酰胺，净结果简化）、azide_decomposition（乙烯基叠氮放 N2 生成氮宾）、nitrene_cyclization（氮宾电环化生成氮杂环丙烯）、metal_oxo_fragmentation（氧金属杂环丁烷碎裂成烯烃和金属氧物种，配体/氧化态简化）、periodate_cleavage（邻二醇高碘酸 C–C 断裂成两分子羰基，species 写二醇和 PERIODATE）、rubottom_rearrangement（硅氧基环氧化物开环成两性离子、硅基从羰基氧迁移到烷氧负离子氧，label 写明开环或硅基迁移）、alkoxyammonium_fragmentation（碱夺连氧碳氢、C=O 形成、N–O 断裂放出胺，Ganem/Hass–Bender 碎裂）、pinacol_deoxygenation（频哪醇盐低价钛脱氧成烯烃，species 写频哪醇盐和 TI，配体/氧化态简化）、nitronate_formation（碱夺硝基 α-H 生成氮酸盐 C=N+(O−)(O−)，label 写明氮酸盐）、azo_coupling（烯醇负离子 α 碳进攻重氮盐末端氮生成偶氮中间体，Japp–Klingemann）、acetal_ring_opening（α-溴缩醛开环塌陷成苯甲酸酯和碳正离子，Hanessian–Hullar）、carbene_12_migration（卡宾 1,2-迁移：Wolff 成烯酮、亚乙烯基卡宾成炔、Bamford 成烯烃）、ylide_12_migration（铵叶立德 [1,2]-迁移，Stevens，label 写明铵叶立德）、tosylhydrazone_fragmentation（对甲苯磺酰腙负离子排对甲苯亚磺酸根生成重氮，Bamford–Stevens）、diazene_fragmentation（二氮烯/腙负离子碎裂放 N2，Wolff–Kishner/Wharton）、diazotization（伯胺进攻亚硝酸氮生成 N-亚硝基铵，species 写胺和 HONO，Tiffeneau–Demjanov）、semipinacol_rearrangement（邻羟基重氮盐基团迁移、N2 离去、羟基成羰基）、furan_rearrangement（呋喃甲基正离子水捕获呋喃 5 位、呋喃开环，Piancatelli，label 写明呋喃）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
+    "step_type 只能从这张表里选（选错程序就找不到位点、会打回来重答）：proton_transfer（夺质子/质子化/质子转移）、enolate_formation（夺 α-H 生成烯醇负离子）、sn2（亲核取代，顶掉离去基团的分子内关环也算；羟基攻羰基关半缩醛环不是 SN2，是 carbonyl_addition）、sn1_ionization（离去基团离去生成碳正离子）、nucleophilic_capture（亲核试剂捕获碳正离子、丙炔基正离子的联烯基远端或硫鎓碳；Ritter 腈氮捕获碳正离子也算，label 写明腈氮捕获）、carbonyl_addition（亲核试剂或烯醇负离子/烯醇 α 碳进攻羰基/亚胺/腈，Dieckmann、Robinson 分子内关环也算；Mukaiyama 硅烯醇醚 β-碳进攻活化羰基、Thorpe 碳负离子进攻腈碳关环也算）、tetrahedral_collapse（四面体中间体塌陷、重新形成 C=O 并放出离去基团）、e2（碱夺 β-H 同时消除，Cope 胺氧化物/硒氧化物分子内 Ei 也算）、e1_deprotonation（夺碳正离子相邻碳的氢成烯烃）、electrophilic_addition（C=C 进攻质子或卤素单质，烯醇负离子/烯醇 α-卤化也算）、lewis_acid_activation（AlCl3/FeBr3/BF3 活化酰氯、卤代烷或卤素单质，生成亲电体）、aromatic_attack（芳香环双键进攻亲电体生成 σ 络合物；Houben–Hoesch 酚环进攻质子化腈碳、Fries 芳环进攻酰基正离子也算）、rearomatization（碱夺 σ 络合物 sp3 环碳的氢恢复芳香性）、rearrangement（氢/烷基迁移到碳正离子，Hofmann N-卤酰胺负离子基团迁移到氮也算）、diels_alder（环加成）、radical_homolysis（均裂）、radical_abstraction（自由基夺氢或夺卤素）、radical_addition（自由基进攻 C=C，分子内环化也算）、coordination（孤对或卤离子配位到路易斯酸/金属/磷/带正电硫；三价膦孤对攻偶氮二甲酸酯氮或叠氮末端氮生成两性离子也算，label 写明膦进攻偶氮/叠氮氮）、enolization（夺质子化羰基的 α-H 生成烯醇；反过来烯醇互变回酮/醛也用它，label 写明「烯醇互变生成酮」，Nazarov 环戊二烯醇收尾与 Meyer-Schuster 无环烯醇转酮都可写 enolization 或 proton_transfer，程序按溶剂介导净步画）、conjugate_addition（Michael 1,4-加成攻 β 碳）、snar_addition（SNAr 攻连离去基团的环碳生成 Meisenheimer 负离子；Smiles 分子内负离子攻连氧 ipso 碳生成螺环 Meisenheimer 负离子也算）、snar_elimination（Meisenheimer 负离子挤走离去基团）、e1cb_elimination（负离子挤走 β 位离去基团，羟醛脱水）、decarboxylation（脱羧，β-酮酸协同或羧酸根）、halonium_formation（烯烃加溴/氯生成三元环卤鎓离子）、heterolysis（重氮掉 N2、缩醛掉醇成氧鎓离子、S–Cl/P–Cl 异裂、硫叶立德塌陷成硫鎓、氨基甲酸根脱羧、Fries 酯酰氧键异裂成酰基正离子、Staudinger 膦叠氮放 N2 成亚氨基膦、Appel 烷氧基磷鎓 C–O 异裂成碳正离子和氧化膦等）、heteroatom_substitution（攻 S/P/Si/B，SOCl2、PBr3、TsCl、硅醚、磷酰基转移；HVZ 羧酸羟基氧攻 PBr3 成酰溴、Mukaiyama 水攻硅脱保护也算；磺酰氯/磷酰氯可协同一步，也可加成与塌陷两步都用这一类；离去基团不只卤素：Burgess 醇氧攻硫顶掉三乙胺、Mitsunobu 醇氧攻磷顶掉肼氮、Staudinger 水攻磷顶掉亚氨基氮、亚磷酸酯攻硫次酸酯硫顶掉烷氧负离子、Corey–Nicolaou 羧酸根攻硫代磷鎓磷顶掉吡啶硫负离子都算）、hydride_transfer（Cannizzaro/MPV 氢负离子转移）、organometallic_addition（格氏/有机锂/有机锌攻羰基、腈或 CO2）、hydroboration（硼氢化协同加成）、ozonolysis_addition（臭氧环加成生成初级臭氧化物）、alpha_elimination（α-消除生成卡宾）、sigmatropic_33（Cope/Claisen 重排 [3,3]）、sigmatropic_23（[2,3] σ 键迁移五原子链：Evans-Mislow 烯丙基亚砜、[2,3]-Wittig 醚 α 碳负离子、烯丙基胺氧化物，label 写明 [2,3]）、meisenheimer_12（Meisenheimer [1,2] 胺氧化物基团 N→O 迁移，label 必须写 [1,2] 或胺氧化物迁移，免得和 SNAr 的 Meisenheimer 负离子混）、electrocyclization（4π/6π 电环化）、cycloreversion（逆 Diels–Alder/逆 [2+2]）、cycloaddition_22（光照 [2+2]）、wittig_collapse（氧磷杂环丁烷塌陷成烯烃）、cheletropic_extrusion（环丁砜或 Ramberg–Bäcklund thiirane dioxide 挤出 SO2）、dipolar_cycloaddition（1,3-偶极环加成，叠氮–炔、腈氧化物、重氮）、radical_coupling（自由基偶联/链终止）、radical_beta_scission（自由基 β-断裂）、single_electron_transfer（碱金属/低价金属单电子转移，Birch、羰基自由基负离子）、oxidative_addition（金属插进 C–X）、transmetalation（转金属化）、reductive_elimination（还原消除）、beta_hydride_elimination（β-氢消除）、ligand_dissociation（配体解离）、borane_oxidation（氢过氧负离子攻硼、烷基迁移到氧，硼氢化-氧化的氧化步）、ozonide_cleavage（初级臭氧化物碎裂成羰基和羰基氧化物）、ozonide_reduction（二甲硫醚还原二级臭氧化物成两分子羰基化合物，species 写 DMS）、peracid_epoxidation（过氧酸/mCPBA 环氧化协同一步，species 写底物和 MCPBA）、surface_dissociation（H2 在金属表面解离吸附，species 写 H2 和 PDSURF/PTSURF/NISURF）、surface_adsorption（烯烃/炔烃吸附到金属表面）、surface_hydrogen_transfer（表面氢转移，第二个氢转移同时产物脱附；催化氢化是表面机理，程序画灰色虚线表表面键变化，不要改成电子对弯箭头步）、chromate_ester_formation（醇攻 PCC 氯铬酸根成铬酸酯，species 写底物和 PCC）、chromate_ester_elimination（碱夺铬酸酯连氧碳氢成羰基，species 写底物和 PYRIDINE_2）、swern_alkoxysulfonium（醇攻氯锍盐成烷氧基锍盐，species 写底物和 SWERN_SALT）、swern_ylide（三乙胺夺锍甲基氢成硫叶立德，species 写底物和 ET3N_2）、swern_elimination（硫叶立德分子内夺氢成羰基并放出二甲硫醚）、suzuki_base_activation（Suzuki 碱活化：label 写明「碱活化生成 Pd-OH」走氧钯路径或「碱活化生成硼酸盐」走硼酸盐路径，species 写参与结构和 OH，K2CO3/NaOH 这类碱以 OH 或 KOH 代表，写 KOH 程序会把 K+ 一起画出来）、dess_martin_exchange（Dess-Martin 配体交换，species 写底物和 DMP）、dess_martin_elimination（碱夺高价碘烷氧基连氧碳氢成羰基）、swern_activation（DMSO 氧攻草酰氯，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation（氯离子攻硫成氯锍盐、草酰碎片碎裂放 CO 和 CO2，两步都用这一类）、migratory_insertion（Heck 烯烃迁移插入）、catalyst_regeneration（碱夺 Pd-H 再生低价钯）、copper_acetylide（末端炔加 CuI 加胺成炔铜）、metathesis_cycloaddition（金属卡宾和烯烃成金属环丁烷，species 写底物和 GRUBBS）、metathesis_cycloreversion（金属环丁烷开环放新烯烃）、beckmann_rearrangement（肟羟基质子化和基团迁移到氮，两步都用这一类）、curtius_rearrangement（酰基叠氮迁移放 N2 成异氰酸酯）、criegee_formation（过氧酸攻酮成 Criegee 中间体）、bv_migration（Baeyer-Villiger 基团迁移到氧）、benzoin_collapse（安息香缩合收尾氰根离去）、iminium_formation（甲醇胺酸促脱水成亚胺盐，species 写甲醇胺来历和 H3O）、hwe_elimination（HWE 烷氧负离子消除成烯烃和磷酸酯）、sharpless_epoxidation（烯丙醇 Sharpless 环氧化概念层，species 写底物和 TBHP，Ti 络合物不画骨架）、osmate_formation（OsO4 双羟化成锇酸酯，species 写底物和 OSO4）、osmate_hydrolysis（锇酸酯水解，两根 Os-O 各一步）、norrish_cleavage（Norrish I 型光解 α 键均裂）、norrish_hydrogen_transfer（Norrish II 型激发羰基夺 γ-H 成双自由基）、peterson_elimination（Peterson 消除：β-羟基硅烷酸式 C–Si 键电子对成烯烃硅基离去，或碱式烷氧负离子氧攻硅成烯烃和硅氧负离子）、nitro_reduction（硝基还原链：Zn 两电子还原净结果与酸质子化穿插，Leimgruber–Batcho 简化明示）、diazo_decomposition（重氮放 N2 生成卡宾/乙烯基卡宾）、diazo_migration（重氮烷氧负离子 1,2-迁移同时放 N2，Büchner–Curtius–Schlotterbeck）、carbene_cyclopropanation（卡宾对 C=C/芳环环丙烷化生成环丙烷或降卡二烯）、julia_fragmentation（Julia–Kociensky 螺环/开链亚磺酸盐碎裂挤 SO2 成烯烃）、van_leusen_fragmentation（Van Leusen 噁唑啉碎裂排亚磺酸根成腈，净结果简化）、sommelet_opening（Sommelet 六亚甲基四胺盐开笼成亚胺盐）、zincke_opening（Zincke 吡啶鎓开环保留共轭二烯）、willgerodt_sulfur_insertion（Willgerodt–Kindler 烯胺硫插入与重排成硫代酰胺，净结果简化）、azide_decomposition（乙烯基叠氮放 N2 生成氮宾）、nitrene_cyclization（氮宾电环化生成氮杂环丙烯）、metal_oxo_fragmentation（氧金属杂环丁烷碎裂成烯烃和金属氧物种，配体/氧化态简化）、periodate_cleavage（邻二醇高碘酸 C–C 断裂成两分子羰基，species 写二醇和 PERIODATE）、rubottom_rearrangement（硅氧基环氧化物开环成两性离子、硅基从羰基氧迁移到烷氧负离子氧，label 写明开环或硅基迁移）、alkoxyammonium_fragmentation（碱夺连氧碳氢、C=O 形成、N–O 断裂放出胺，Ganem/Hass–Bender 碎裂）、pinacol_deoxygenation（频哪醇盐低价钛脱氧成烯烃，species 写频哪醇盐和 TI，配体/氧化态简化）、nitronate_formation（碱夺硝基 α-H 生成氮酸盐 C=N+(O−)(O−)，label 写明氮酸盐）、azo_coupling（烯醇负离子 α 碳进攻重氮盐末端氮生成偶氮中间体，Japp–Klingemann）、acetal_ring_opening（α-溴缩醛开环塌陷成苯甲酸酯和碳正离子，Hanessian–Hullar）、carbene_12_migration（卡宾 1,2-迁移：Wolff 成烯酮、亚乙烯基卡宾成炔、Bamford 成烯烃）、ylide_12_migration（铵叶立德 [1,2]-迁移，Stevens，label 写明铵叶立德）、tosylhydrazone_fragmentation（对甲苯磺酰腙负离子排对甲苯亚磺酸根生成重氮，Bamford–Stevens）、diazene_fragmentation（二氮烯/腙负离子碎裂放 N2，Wolff–Kishner/Wharton）、diazotization（伯胺进攻亚硝酸氮生成 N-亚硝基铵，species 写胺和 HONO，Tiffeneau–Demjanov）、semipinacol_rearrangement（邻羟基重氮盐基团迁移、N2 离去、羟基成羰基）、furan_rearrangement（呋喃甲基正离子水捕获呋喃 5 位、呋喃开环，Piancatelli，label 写明呋喃）。label 要把这一步的化学写明（如「分子内 SN2 关环」「AlCl3 活化苯甲酰氯」「吡咯环亲电进攻」「去质子恢复芳香性」），和 step_type 一致。" +
     "species 规则：只列这一步键在变的结构 id，通常 1 到 2 个。中间体用它来历的 id 指代：S1 关环生成的并合双环还是写 S1，酰氯 S3 活化成的酰基正离子还是写 S3，ALCL3 活化后变成的 AlCl4- 还是写 ALCL3，H3O 捐出质子后变成的水还是写 H3O。旁观物、反离子、上一步副产物不要列（去质子生成的叔丁醇不进关环步，等着反应的底物不进活化步）。图上没画的试剂只能从程序试剂表按 id 点名（t-BuOK 用 TBUO，NaOH/KOH 用 OH，NaH/LiAlH4/NaBH4 用 HYDRIDE，酸催化用 H3O，硝化的亲电体直接用 NO2PLUS、不要另拆混酸生成硝酰正离子那一步，磺化用 SO3），需要第二分子同一试剂写如 H2O_2；试剂表和结构表里都没有的底物不许凭空编。" +
-    "拆步规则：arrow_steps 按基元步给 1 到 16 步，有中间体就单独一步，质子转移单独一步，SN2、E2、周环反应就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。硝化直接拿 NO2PLUS 当亲电体拆 aromatic_attack、rearomatization（第二步 species 写底物和 H2O），不要画混酸生成硝酰正离子的质子转移；SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；常见机理照固定配方拆，不要自创步序：Fischer 酯化/内酯化/酸性酯水解五步——proton_transfer 质子化羧基或酯的羰基氧（label 必须写明「羧基羰基氧质子化」或「酯羰基氧质子化」，分子里同时有醛基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 羟基或水进攻羰基碳（内酯化只写底物本身）、proton_transfer 质子转移（只写底物，程序把质子从进攻氧转到离去羟基上）、tetrahedral_collapse 塌陷脱水或脱醇、proton_transfer 去质子还回催化剂；皂化拆 OH 的 carbonyl_addition、tetrahedral_collapse、proton_transfer；酰氯氨解/醇解拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；酸酐酰化（如水杨酸酚羟基加乙酸酐制阿司匹林）拆 carbonyl_addition 酚/醇羟基氧进攻酸酐羰基碳、tetrahedral_collapse 塌陷排出乙酸根、proton_transfer 乙酸根夺酚氧质子得产物和乙酸，不许省塌陷步、不许让羧基羟基抢攻；亚胺生成拆 carbonyl_addition、proton_transfer（两性离子质子从氮转到氧）、tetrahedral_collapse、proton_transfer 去质子，烯胺最后一步改 proton_transfer 夺亚胺盐 α-H；酸催化半缩醛/半缩酮生成（糖环化、羟基醛第二次环化成内酯醇这类）三步——proton_transfer 质子化醛或酮的羰基氧（label 必须写明「醛羰基氧质子化」或「酮羰基氧质子化」，分子里同时有内酯/酯羰基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 分子内羟基氧进攻质子化醛碳关半缩醛环（label 写「分子内羟基氧进攻质子化醛碳」，这是羰基加成不是 SN2，species 只写底物本身，哪个羟基关几元环程序按给定产物反推）、proton_transfer 去质子化（label 写「水夺氧鎓质子去质子化」，species 写底物和 H3O——H3O 捐出质子后变成的水还是写 H3O，它夺回环氧鎓的质子生成中性半缩醛并还回催化剂；不要再加分子内质子转移把正电转给旁边的羟基）；碱催化或中性半缩醛拆 carbonyl_addition、proton_transfer；缩醛生成在半缩醛后拆 proton_transfer、heterolysis 生成氧鎓离子、nucleophilic_capture、proton_transfer，缩醛水解反过来；羟醛拆 enolate_formation、carbonyl_addition、proton_transfer，脱水再加 enolate_formation 和 e1cb_elimination；Claisen 缩合拆 enolate_formation、carbonyl_addition、tetrahedral_collapse、proton_transfer；Michael 拆 enolate_formation（或直接亲核试剂）、conjugate_addition、proton_transfer，Robinson 环化在 Michael 后接羟醛配方；SNAr 拆 snar_addition、snar_elimination；烯烃加溴/卤代醇拆 halonium_formation、sn2 开环（需要时再 proton_transfer）；环氧化物酸开环拆 proton_transfer、sn2，碱开环只 sn2；醇加 SOCl2 拆 heteroatom_substitution、sn2（氯离子直接背面进攻，不要插去质子步），TsCl 活化用 heteroatom_substitution 后接 sn2；Wittig 拆 proton_transfer 生成叶立德、carbonyl_addition、coordination 关氧磷杂环丁烷、wittig_collapse；格氏试剂拆 organometallic_addition、proton_transfer 水解；Cannizzaro 拆 carbonyl_addition、hydride_transfer、proton_transfer；β-酮酸加热只 decarboxylation 一步（烯醇互变可再加 proton_transfer）；频哪醇重排拆 proton_transfer、heterolysis 或 sn1_ionization、rearrangement、proton_transfer；重氮盐水解拆 heterolysis、nucleophilic_capture、proton_transfer；自由基链拆 radical_homolysis、radical_abstraction、radical_abstraction 或 radical_addition，终止用 radical_coupling；硼氢化-氧化拆 hydroboration、borane_oxidation（species 写底物和 HOO）、heteroatom_substitution 水解烷氧基硼烷、proton_transfer 得醇；臭氧化拆 ozonolysis_addition、ozonide_cleavage，再 dipolar_cycloaddition 重组二级臭氧化物、ozonide_reduction 还原后处理（species 写底物和 DMS，Zn/AcOH 也用 DMS 代表还原剂并在讲解里说明）；Cope/Claisen 重排、电环化、Diels–Alder、逆 Diels–Alder、[2+2]、1,3-偶极环加成各一步；交叉偶联拆 oxidative_addition、transmetalation、reductive_elimination；Heck 拆 oxidative_addition、migratory_insertion（label 写「烯烃迁移插入」）、beta_hydride_elimination、catalyst_regeneration（label 写「碱夺钯氢催化剂再生」，species 写卤代芳烃来历和 OH）；Sonogashira 拆 oxidative_addition、copper_acetylide（species 写炔来历、CUI、ET3N）、transmetalation、reductive_elimination；烯烃复分解拆 metathesis_cycloaddition（species 写底物和 GRUBBS，讲解注明配体略去只画卡宾中心）、metathesis_cycloreversion（label 写「金属环丁烷开环放出新烯烃」），环关闭复分解同理一轮；Beckmann 拆 beckmann_rearrangement 肟羟基质子化（species 写底物和 H3O）、beckmann_rearrangement 基团迁移、carbonyl_addition 水攻腈鎓碳（label 写「水亲核加成进攻腈鎓碳」，species 写底物和 H3O）、proton_transfer 去质子、proton_transfer 亚胺酸互变，讲解写明迁移的是与羟基反式的基团、构型保持；Curtius 只拆 curtius_rearrangement 一步到异氰酸酯（水解成胺再接 carbonyl_addition 等通用步）；Baeyer-Villiger 拆 criegee_formation（species 写底物和 MCPBA）、proton_transfer、bv_migration（label 写「Criegee 基团迁移到氧」）、proton_transfer 去质子；Cannizzaro 第二分子醛写底物 id 加 _2（如 S1_2）；安息香缩合拆 carbonyl_addition 氰根攻醛（CYANIDE）、proton_transfer 水质子化、proton_transfer 氢氧根夺苄位碳上的氢、carbonyl_addition 攻第二分子醛（底物 _2）、proton_transfer 水质子化、benzoin_collapse（label 写「安息香收尾氰根离去再生」），NHC 催化讲解注明卡宾碳顶替氰根、图按氰根骨架画；Strecker 拆 carbonyl_addition 氨攻羰基、proton_transfer、tetrahedral_collapse 成亚胺、proton_transfer、carbonyl_addition 氰根攻亚胺（CYANIDE）、proton_transfer；Mannich 拆 carbonyl_addition 胺攻甲醛（FORMALDEHYDE 和 DIMETHYLAMINE 或图上结构）、proton_transfer、iminium_formation（species 写甲醛来历和 H3O）、proton_transfer 酮羰基氧质子化（H3O_2）、enolization（H2O）、carbonyl_addition 烯醇攻亚胺盐（label 写「烯醇亲核加成进攻亚胺盐」）、proton_transfer 去质子；HWE 拆 proton_transfer 氢负离子夺膦酸酯碳上的氢（species 写 HWE 和 HYDRIDE，不要写 α-H）、carbonyl_addition、hwe_elimination（label 写「HWE 消除成烯烃」），讲解写明反式为主；Sharpless 环氧化只拆 sharpless_epoxidation 一步（species 写烯丙醇和 TBHP，讲解写明 Ti-酒石酸酯络合物不画骨架、面选择性由酒石酸酯构型定，这是概念层）；Sharpless 双羟化拆 osmate_formation（OSO4）、osmate_hydrolysis 两次（H2O 和 H2O_2），讲解写明手性配体不画骨架、顺式二醇；光化学 [2+2] 一步 cycloaddition_22，Norrish I 型一步 norrish_cleavage，Norrish II 型拆 norrish_hydrogen_transfer 再 radical_coupling 成环丁醇或 radical_beta_scission 断裂，讲解写明光激发本身不是弯箭头、图只画键的变化；Stork 烯胺烷基化拆 sn2 烯胺 β-碳亲核取代进攻卤代烷（label 写明 β-碳，不是氮进攻）、nucleophilic_capture 水捕获亚胺鎓碳、tetrahedral_collapse 塌陷吡咯烷离去、proton_transfer 水夺氧上质子得 α-烷基化酮；Peterson 消除酸式拆 proton_transfer 羟基氧质子化、sn1_ionization 水离去生成 β-硅基碳正离子、peterson_elimination（label 写「C-Si 键电子成双键、硅基离去」），碱式只拆 peterson_elimination 一步（species 写底物和 OH，label 写「碱夺羟基质子、氧攻硅 Peterson 消除」）；Dakin 氧化拆 proton_transfer 氢氧根夺过氧化氢质子、carbonyl_addition 氢过氧负离子进攻醛羰基碳、bv_migration 芳基迁移到过氧氧成芳基甲酸酯、carbonyl_addition 氢氧根进攻甲酸酯羰基碳水解、tetrahedral_collapse 酚氧负离子离去、proton_transfer 水质子化酚氧负离子得酚。Reformatsky 拆 single_electron_transfer 锌单电子转移还原碳溴键生成 α-碳自由基（species 写 α-溴酯和 ZN）、single_electron_transfer 锌再单电子转移使自由基变烯醇负离子（species 写底物和 ZN_2）、carbonyl_addition 烯醇负离子碳进攻酮羰基碳、proton_transfer 水质子化烷氧负离子；Ritter 拆 proton_transfer 浓硫酸质子化醇羟基氧（H2SO4）、sn1_ionization 离去基团水离去生成碳正离子、nucleophilic_capture 腈氮捕获碳正离子（species 写腈和醇来历，水不抢攻）、carbonyl_addition 水进攻腈鎓碳、proton_transfer 水夺氧上质子去质子化（H2O_2）、proton_transfer 羟基氧上质子转移到氮上互变异构成酰胺；Houben–Hoesch 拆 proton_transfer 腈氮质子化活化腈碳（HCL）、aromatic_attack 酚芳环进攻质子化腈碳正离子生成 σ-络合物、rearomatization 水夺芳环质子恢复芳香性、carbonyl_addition 水进攻亚胺碳（H2O_2）、tetrahedral_collapse 四面体中间体塌陷重新形成羰基；Fries 拆 coordination 三氯化铝配位酯羰基氧活化（ALCL3）、heterolysis 酰氧键异裂生成酰基正离子和酚氧负离子、aromatic_attack 芳环进攻酰基正离子邻位酰化、rearomatization 四氯铝酸根夺芳环质子恢复芳香性（species 写底物和 ALCL3）、proton_transfer 水质子化酚氧得邻羟基酮（H2O_2）；HVZ（Hell–Volhard–Zelinsky）拆 heteroatom_substitution 羧酸羟基氧进攻 PBr3 的磷、溴离去成酰溴（species 写羧酸和 PBR3）、enolization 酰溴烯醇化生成烯醇、electrophilic_addition 烯醇进攻溴分子 α-溴化（BR2），水解成 α-溴酸再加水解步；Mukaiyama 羟醛拆 coordination 三氟化硼配位酮羰基氧活化（BF3）、carbonyl_addition 烯醇醚双键碳进攻活化酮羰基碳（species 写硅烯醇醚和酮）、heteroatom_substitution 水进攻硅原子脱硅保护、proton_transfer 水夺氧上质子去质子化（H2O_2）；Thorpe–Ziegler 拆 proton_transfer 叔丁氧负离子夺 α-H 生成碳负离子（TBUO）、carbonyl_addition 碳负离子进攻腈碳形成碳碳键成环状亚胺负离子（只写二腈来历）、proton_transfer 叔丁醇质子化亚胺负离子（TBUOH）、proton_transfer 亚胺氮夺 α-碳氢分子内质子转移成烯胺。Suzuki 必须在转金属化前加 suzuki_base_activation（默认氧化加成后 label 写「碱活化生成 Pd-OH」、species 写卤代芳烃来历和 OH；题目讲硼酸盐时 label 写「碱活化生成硼酸盐」、species 写硼酸来历和 OH），讲解写清碱为什么必需；题目讲膦配体时催化剂写 PDPPH3 并先加 ligand_dissociation（PPh3 以 PMe3 简化示意，讲解写明富电子膦推快氧化加成、大位阻膦推快还原消除），讲碱阳离子时碱写 KOH 让 K+ 一起画。mCPBA/过氧酸环氧化只拆 peracid_epoxidation 一步（协同、蝴蝶形过渡态、顺式立体专一，不要拆碳正离子或质子转移）。催化氢化拆四步表面机理：surface_dissociation（label 写「H2 在钯表面解离吸附」，species 写 H2 和 PDSURF，Pt/Ni 换 PTSURF/NISURF）、surface_adsorption（label 写「烯烃吸附到表面」，species 写底物和表面来历）、surface_hydrogen_transfer 两次（第二次 label 写「第二个表面氢转移、产物脱附」），讲解说明顺式加成、表面只画两个位点示意、虚线箭头不是电子对弯箭头，不要画成 H2 亲电加成或自由基。PCC 醇氧化拆三步：chromate_ester_formation（species 写底物和 PCC）、proton_transfer 吡啶夺氧上质子（species 写底物和 PYRIDINE）、chromate_ester_elimination（species 写底物和 PYRIDINE_2），伯醇醛、仲醇酮、叔醇没有连氧碳氢不反应就不要编机理，讲解注明吡啶鎓略去。Jones 氧化同三步但第一步 species 写底物和 JONES（质子化铬酸）、夺质子和消除的碱写 H2O 和 H2O_2，讲解写明水溶液酸性条件、伯醇醛成水合物可继续氧化成羧酸。Lindlar 氢化表面写 LINDLAR，程序只让炔吸附、停在顺式烯烃，讲解写明铅和喹啉毒化。Swern 题目问活化过程就拆全程七步：swern_activation（label 写「DMSO 进攻草酰氯活化」，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation 氯离子进攻硫（species 写 DMSO）、swern_fragmentation 草酰碎片碎裂放出 CO 和 CO2（species 写 OXALYL_CL）、swern_alkoxysulfonium（species 写底物和 DMSO）、proton_transfer 三乙胺夺氧上质子（species 写底物和 ET3N）、swern_ylide（species 写底物和 ET3N_2）、swern_elimination（只写底物）；只问氧化本身可以从 swern_alkoxysulfonium 开始、氯锍盐写 SWERN_SALT。Dess-Martin 拆三步：dess_martin_exchange（species 写底物和 DMP，讲解注明试剂只画 I(V) 氧化中心、芳环骨架简化）、proton_transfer 乙酸根夺氧上质子、dess_martin_elimination（species 写底物和 PYRIDINE），不要拿 PCC 模板冒充。Pummerer 拆 carbonyl_addition 亚砜氧攻乙酸酐、tetrahedral_collapse、proton_transfer 乙酸根夺锍旁碳上的氢生成硫叶立德（label 不要只写夺 α-H）、heterolysis 硫叶立德塌陷成硫鎓、nucleophilic_capture 乙酸根捕获硫鎓碳，不要压成 SN2。Steglich 拆羧酸攻碳二亚胺、分子内质子转移、DMAP 吡啶氮 carbonyl_addition 攻酰基碳、tetrahedral_collapse、醇 carbonyl_addition、tetrahedral_collapse、proton_transfer，不要把酰基取代写成 SN2。Haloform 每轮 enolate_formation + electrophilic_addition，三卤化后 OH carbonyl_addition、tetrahedral_collapse 放三卤甲基负离子、proton_transfer。Dieckmann 用 enolate_formation、分子内 carbonyl_addition、tetrahedral_collapse；Nazarov 用羰基氧质子化、electrocyclization、e1_deprotonation 去质子得环戊二烯醇、enolization 烯醇互变生成环戊烯酮（环状二烯醇转酮，溶剂介导净步，不要停在烯醇）；Ramberg–Bäcklund 关 thiirane dioxide 后用 cheletropic_extrusion。Michaelis-Arbuzov 拆 sn2 亚磷酸酯磷背面进攻卤代碳生成磷鎓盐、sn2 卤离子背面进攻烷氧基碳脱烷基（C–O 电子对形成 P=O 得膦酸酯，label 写明脱烷基）。Burgess 脱水拆 heteroatom_substitution 醇氧进攻 Burgess 试剂硫顶掉三乙胺生成氨基磺酸酯、proton_transfer 三乙胺夺氧上质子、e2 氨基甲酸根分子内夺 β-H 消除成烯烃（label 写明分子内 Ei）。Mitsunobu 拆 coordination 三苯基膦磷进攻偶氮氮生成两性离子、proton_transfer 羧酸质子转移给肼负离子、heteroatom_substitution 醇氧进攻磷顶掉肼氮生成烷氧基磷鎓、sn2 羧酸根背面进攻连氧碳（构型翻转，副产物三苯基氧膦和肼二甲酸酯）。Appel 拆 sn2 三苯基膦进攻溴分子生成溴代磷鎓、heteroatom_substitution 醇氧进攻磷生成烷氧基磷鎓、sn2 溴离子背面进攻连氧碳（叔醇改 heterolysis C–O 异裂 + nucleophilic_capture 溴离子捕获）。Staudinger 拆 coordination 膦进攻叠氮末端氮生成膦叠氮两性离子、heterolysis 放氮气生成亚氨基膦、heteroatom_substitution 水氧进攻磷水解亚氨基膦、proton_transfer 水质子穿梭给氮生成胺和氧化膦。Evans-Mislow 拆 sigmatropic_23 烯丙基亚砜 [2,3] 迁移生成烯丙基硫次酸酯、heteroatom_substitution 亚磷酸酯磷进攻硫顶掉烷氧负离子、proton_transfer 水质子化烷氧负离子得烯丙醇。[2,3]-Wittig 拆 proton_transfer 强碱夺醚氧 α 碳氢生成碳负离子（species 写 LDA，label 必须写醚氧 α）、sigmatropic_23 [2,3] 迁移生成高烯丙醇烷氧负离子、proton_transfer 水质子化得高烯丙醇。Smiles 拆 proton_transfer 碱夺酰胺氮氢生成酰胺负离子、snar_addition 酰胺氮负离子分子内进攻连氧芳环 ipso 碳生成螺环 Meisenheimer 负离子、snar_elimination 挤走烷氧负离子恢复芳香性、proton_transfer 醇质子化烷氧负离子。Meisenheimer [1,2] 只拆 meisenheimer_12 一步（label 写「Meisenheimer [1,2] 迁移：基团从氮迁移到氧」），讲解写明真实机理是自由基对解离–重组、图上是净迁移。Corey–Seebach 拆 proton_transfer 强碱夺二硫缩醛碳氢（species 写二硫缩醛和 LDA，讲解注明 LDA 代表 n-BuLi）、carbonyl_addition 碳负离子进攻酮、proton_transfer 水质子化；Prins 拆 proton_transfer 酮羰基氧质子化、carbonyl_addition 烯烃双键碳进攻质子化酮羰基碳（label 写明烯烃双键，贫电子烯烃不要硬套）、nucleophilic_capture 水捕获碳正离子、proton_transfer 去质子化；Rauhut–Currier 拆 conjugate_addition 膦进攻供体烯酮 β 碳、conjugate_addition 烯醇负离子 Michael 进攻受体烯酮 β 碳、enolate_formation 氢氧根夺供体 α 碳氢、e1cb_elimination 烯醇负离子挤走 β 位膦、proton_transfer 水质子化受体烯醇负离子；Weinreb 拆 organometallic_addition 格氏碳进攻 Weinreb 酰胺羰基、proton_transfer 水质子化烷氧负离子、tetrahedral_collapse 塌陷放出胺、proton_transfer 得酮，讲解注明螯合四面体中间体不继续加成。Vilsmeier–Haack 拆 coordination DMF 氧配位 POCl3 磷、heterolysis 磷氯键异裂、carbonyl_addition 氯离子进攻活化 DMF 碳、tetrahedral_collapse 氮孤对形成碳氮双键氯离去生成亚胺盐、aromatic_attack 芳环进攻氯亚胺盐碳、rearomatization、heterolysis 碳氯键异裂氮孤对形成亚胺盐、carbonyl_addition 水进攻亚胺盐碳、tetrahedral_collapse 二甲胺离去、proton_transfer 得芳醛，讲解注明磷酰氧基亚胺盐是氯亚胺盐等价亲电体；Reimer–Tiemann 拆 proton_transfer 酚氧负离子生成、alpha_elimination 氢氧根夺氯仿氢生成二氯卡宾、aromatic_attack 酚氧负离子芳环邻位碳进攻二氯卡宾碳、rearomatization、proton_transfer、sn1_ionization、nucleophilic_capture、proton_transfer、tetrahedral_collapse、proton_transfer 得邻羟基苯甲醛。Leimgruber–Batcho 拆 nitro_reduction 锌还原硝基、proton_transfer 酸质子化硝基氧、single_electron_transfer 锌再还原、proton_transfer 酸质子化亚硝基氧、single_electron_transfer 锌再还原、carbonyl_addition 羟胺氮分子内进攻烯胺碳关环、tetrahedral_collapse 二烷基胺离去芳构化，讲解必须注明 Zn 每步按两电子还原净结果画、真实经亚硝基/羟胺；Madelung 拆 proton_transfer 强碱夺酰胺氮氢、proton_transfer 强碱夺邻位苄基碳氢（species 写 LDA 代表 n-BuLi）、carbonyl_addition 苄位碳负离子分子内进攻酰胺羰基、proton_transfer 水质子化烷氧负离子、proton_transfer 水质子化氮负离子、proton_transfer 酸质子化叔醇羟基氧、sn1_ionization 水离去、e1_deprotonation 碱夺相邻碳氢形成碳碳双键生成吲哚；Hemetsberger–Knittel 拆 azide_decomposition 乙烯基叠氮放氮气生成氮宾、nitrene_cyclization 氮宾电环化生成氮杂环丙烯、aromatic_attack 氮杂环丙烯开环关环、rearomatization、proton_transfer 得吲哚。Pechmann 拆 proton_transfer 酮羰基氧质子化、carbonyl_addition 酚芳环邻位碳进攻质子化酮羰基碳、rearomatization、proton_transfer 叔醇羟基氧质子化、sn1_ionization、e1_deprotonation 水夺 α-碳氢形成碳碳双键、carbonyl_addition 酚羟基氧分子内进攻酯羰基关内酯环、proton_transfer、tetrahedral_collapse 得香豆素；Knorr 喹啉酮同理把酚换成酰苯胺、最后 e1_deprotonation 得喹啉酮，不加内酯关环。Julia–Kociensky 拆 proton_transfer 强碱夺苯并噻唑砜邻位碳氢、carbonyl_addition 碳负离子进攻醛、carbonyl_addition 烷氧负离子分子内进攻苯并噻唑环碳 Smiles 重排、julia_fragmentation 螺环中间体碎裂挤出二氧化硫生成烯烃；Seyferth–Gilbert 拆 proton_transfer 叔丁氧负离子夺重氮甲基膦酸酯碳氢、carbonyl_addition 碳负离子进攻醛、hwe_elimination 生成乙烯基重氮、diazo_decomposition 乙烯基重氮放氮气生成乙烯基卡宾、rearrangement 1,2-氢迁移得末端炔；Johnson–Corey–Chaykovsky 拆 proton_transfer 强碱夺锍盐邻位碳氢、carbonyl_addition 碳负离子进攻酮、sn2 烷氧负离子分子内进攻邻碳硫醚离去关环氧乙烷环。Lombardo/Tebbe/Takai 金属亚甲基路线讲解必须注明配体、氧化态和金属氧物种简化：Lombardo 拆 oxidative_addition 锌插入二溴甲烷、organometallic_addition 溴甲基锌加成到酮、metathesis_cycloreversion 氧钛杂环丁烷开环得末端烯烃；Tebbe–Petasis 拆 alpha_elimination 放甲烷生成钛亚甲基、metathesis_cycloaddition 钛亚甲基与羰基 [2+2]、metathesis_cycloreversion 开环得烯烃；Takai 拆 oxidative_addition 铬插入碘仿、organometallic_addition 二碘甲基铬加成到醛、e1cb_elimination β-碘烷氧铬消除得乙烯基碘。Corey–Fuchs 拆 sn2 三苯基膦进攻四溴化碳、heterolysis 三溴甲基膦盐碳溴键异裂生成二溴亚甲基叶立德、carbonyl_addition 叶立德碳进攻醛、coordination 烷氧负离子配位磷关四元环、wittig_collapse 得二溴烯烃、transmetalation 丁基锂溴锂交换、proton_transfer 丁基锂夺乙烯基氢、e1cb_elimination 乙烯基碳负离子挤走溴得炔基锂、proton_transfer 水质子化得末端炔。Buchner 拆 diazo_decomposition 重氮放氮气生成卡宾、carbene_cyclopropanation 卡宾对芳环环丙烷化生成降卡二烯、electrocyclization 降卡二烯开环扩环得环庚三烯；Büchner–Curtius–Schlotterbeck 拆 carbonyl_addition 重氮碳进攻酮、diazo_migration 氮气离去同时相邻基团 1,2-迁移得增碳酮，迁移基团由给定产物决定不要自创；Van Leusen 拆 carbonyl_addition TosMIC 阴离子碳进攻酮、carbonyl_addition 烷氧负离子关环进攻异氰碳生成噁唑啉、proton_transfer 叔丁氧负离子夺噁唑啉磺酰甲基氢、van_leusen_fragmentation 噁唑啉碎裂排出亚磺酸根、proton_transfer 叔丁醇质子化得腈，讲解注明 TosMIC 阴离子表示和碎裂为净结果简化；Sommelet 拆 sn2 乌洛托品氮进攻苄位碳、sommelet_opening 氢氧根夺苄位氢笼开环生成亚胺盐、carbonyl_addition 水进攻亚胺碳、proton_transfer、tetrahedral_collapse 得醛/酮；Zincke 拆 zincke_opening 仲胺进攻吡啶鎓 2 位碳开环、proton_transfer 酸质子化烯胺生成亚胺盐、carbonyl_addition 水进攻亚胺碳、proton_transfer、tetrahedral_collapse 排出二硝基苯胺得 Zincke 醛；Willgerodt–Kindler 拆 carbonyl_addition 胺氮进攻酮、proton_transfer、iminium_formation、proton_transfer 氢氧根夺甲基氢生成烯胺、willgerodt_sulfur_insertion 烯胺碳进攻硫环插入硫、willgerodt_sulfur_insertion 重排生成硫代酰胺、proton_transfer 收尾，讲解注明硫插入后重排为多步净结果简化。Payne 环氧化拆 proton_transfer 过氧酸/腈水合生成过氧亚胺酸、peracid_epoxidation 过氧亚胺酸环氧化烯烃（label 写明过氧亚胺酸）；Lemieux–Johnson 拆 osmate_formation、osmate_hydrolysis 两次、periodate_cleavage（species 写二醇来历和 PERIODATE），不要用臭氧化冒充高碘酸断裂；Tollens 拆 carbonyl_addition 氢氧根进攻醛、hydride_transfer 氢负离子转移给银氨离子（species 写醛来历和 TOLLENS，讲解注明银镜生成和第二当量简化）；Rubottom 拆 peracid_epoxidation 硅烯醇醚环氧化、rubottom_rearrangement 硅氧基环氧化物开环、rubottom_rearrangement 硅基迁移（或水解后 proton_transfer）；Ganem 拆 sn2 胺氧化物氧进攻卤代烷、alkoxyammonium_fragmentation 碱夺连氧碳氢碎裂（species 写卤代烷来历和 OH）；Hass–Bender 拆 nitronate_formation、sn2 硝基氧端进攻卤代烷（label 写明硝基氧端）、alkoxyammonium_fragmentation；Kochi 拆 proton_transfer 羧酸去质子、coordination 羧酸根配位四乙酸铅（PB_OAC4）、radical_homolysis Pb–O 均裂、radical_beta_scission 脱羧、radical_abstraction 氯原子转移（讲解注明氯源为铅氯物种、图为净简化）；McMurry 拆 single_electron_transfer 低价钛还原酮羰基（TI）、single_electron_transfer 再还原、radical_coupling 频哪醇盐偶联、pinacol_deoxygenation 两次（TI 和 TI_2），讲解注明钛配体/氧化态简化；Ullmann/Tsuji–Trost 氧化加成位点按 C–I>C–Br>C–Cl>>C–F、烯丙位 C–O 离去基团优先，CF3/芳基 C–F 不氧化加成，还原消除成 C–C/C–O/C–N 不成 C–卤；Hanessian–Hullar 拆 radical_homolysis、radical_abstraction 缩醛苄位氢、radical_coupling 溴原子转移、acetal_ring_opening、nucleophilic_capture 溴离子捕获；Nef 拆 nitronate_formation、proton_transfer 氮酸盐氧质子化、proton_transfer 羟基氧质子化、carbonyl_addition 水进攻 C=N 碳、proton_transfer、tetrahedral_collapse 塌陷放氮氧化物碎片、proton_transfer，讲解注明氮碎片后续成 N2O 为净简化；Japp–Klingemann 拆 enolate_formation、azo_coupling、carbonyl_addition 氢氧根进攻酮羰基、tetrahedral_collapse C–C 断裂塌陷排出腙负离子（label 写明 C–C 断裂）、proton_transfer；Wolff 拆 diazo_decomposition α-重氮酮放 N2 成酰基卡宾、carbene_12_migration 1,2-迁移生成烯酮；Stevens 拆 proton_transfer 强碱夺铵盐 α-H 生成铵叶立德（label 写明铵叶立德）、ylide_12_migration；Bamford–Stevens 拆 proton_transfer 碱夺对甲苯磺酰腙氮氢、tosylhydrazone_fragmentation、diazo_decomposition、carbene_12_migration；Wolff–Kishner 拆 carbonyl_addition 肼进攻酮、proton_transfer、tetrahedral_collapse、proton_transfer、proton_transfer 碱夺腙氮氢（label 写明腙 N–H）、proton_transfer 碳质子化生成二氮烯负离子、diazene_fragmentation、proton_transfer；Polonovski–Potier 拆 carbonyl_addition 胺氧化物氧进攻酸酐、tetrahedral_collapse 排出羧酸根、e2 碱夺氮 α-H 消除生成亚胺盐（label 写明 α-H-C-N+ 消除），CF3 不是三卤甲基离去基团；Wharton 拆 carbonyl_addition 肼进攻环氧酮、proton_transfer、tetrahedral_collapse 成腙、proton_transfer、diazene_fragmentation 腙负离子碎裂、e1cb_elimination 环氧开环放 N2 成烯丙醇盐、proton_transfer；Fritsch–Buttenberg–Wiechell 拆 proton_transfer 强碱夺乙烯基氢、e1cb_elimination 乙烯基负离子 α-消除溴成亚乙烯基卡宾、carbene_12_migration 成炔；Tiffeneau–Demjanov 拆 diazotization（species 写胺和 HONO）、proton_transfer 生成重氮氢氧化物、heterolysis 脱水成重氮盐、semipinacol_rearrangement、proton_transfer；Robinson–Gabriel 拆 proton_transfer 酮羰基氧质子化、carbonyl_addition 酰胺氧分子内进攻酮羰基关环（label 写明酰胺氧）、proton_transfer、heterolysis 脱水、proton_transfer 芳构化成噁唑；Ugi/Passerini 收尾亚胺酸互变用 proton_transfer（label 写明亚胺酸互变生成酰胺）；Lobry de Bruyn 碱路线烯二醇负离子远端碳质子化用 proton_transfer（label 写明烯二醇负离子远端碳质子化）；炔拉链拆 proton_transfer 强碱夺炔丙位氢（label 写明炔丙位）、proton_transfer 联烯基负离子远端质子化，重复至末端炔；Piancatelli 拆 proton_transfer 羟基氧质子化、sn1_ionization 水离去、furan_rearrangement 水捕获呋喃 5 位、proton_transfer、furan_rearrangement 呋喃开环、electrocyclization Nazarov 关环、proton_transfer 烯醇互变；Weiss–Cook 按羟醛缩合两次、分子内 Michael 两次拆，脱水用 e1cb_elimination 排出氢氧根、不要排酯烷氧基，收尾 proton_transfer 烯醇负离子氧质子化生成双环二醇（label 写明双环二醇）；Corey–Nicolaou 三苯基膦进攻二硫键用 coordination（label 写明膦进攻二硫键硫，不要攻吡啶氮）。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
+    "拆步规则：arrow_steps 按基元步给 1 到 16 步，有中间体就单独一步，质子转移单独一步，SN2、E2、周环反应就是一步。傅-克/溴代这类芳香亲电取代必须拆成三步：先 lewis_acid_activation 生成亲电体（中性酰氯不是亲电体，没活化程序不会让环进攻它），再 aromatic_attack 生成 σ 络合物，最后 rearomatization（species 写底物来历和 ALCL3 或 FEBR3，程序会用 AlCl4-/FeBr4- 的卤素夺氢并放出路易斯酸）。硝化直接拿 NO2PLUS 当亲电体拆 aromatic_attack、rearomatization（第二步 species 写底物和 H2O），不要画混酸生成硝酰正离子的质子转移；SN1 拆电离、捕获、去质子；烯烃加 HX 拆 electrophilic_addition 和 nucleophilic_capture；常见机理照固定配方拆，不要自创步序：Fischer 酯化/内酯化/酸性酯水解五步——proton_transfer 质子化羧基或酯的羰基氧（label 必须写明「羧基羰基氧质子化」或「酯羰基氧质子化」，分子里同时有醛基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 羟基或水进攻羰基碳（内酯化只写底物本身）、proton_transfer 质子转移（只写底物，程序把质子从进攻氧转到离去羟基上）、tetrahedral_collapse 塌陷脱水或脱醇、proton_transfer 去质子还回催化剂；皂化拆 OH 的 carbonyl_addition、tetrahedral_collapse、proton_transfer；酰氯氨解/醇解拆 carbonyl_addition、proton_transfer、tetrahedral_collapse；酸酐酰化（如水杨酸酚羟基加乙酸酐制阿司匹林）拆 carbonyl_addition 酚/醇羟基氧进攻酸酐羰基碳、tetrahedral_collapse 塌陷排出乙酸根、proton_transfer 乙酸根夺酚氧质子得产物和乙酸，不许省塌陷步、不许让羧基羟基抢攻；亚胺生成拆 carbonyl_addition、proton_transfer（两性离子质子从氮转到氧）、tetrahedral_collapse、proton_transfer 去质子，烯胺最后一步改 proton_transfer 夺亚胺盐 α-H；酸催化半缩醛/半缩酮生成（糖环化、羟基醛第二次环化成内酯醇这类）三步——proton_transfer 质子化醛或酮的羰基氧（label 必须写明「醛羰基氧质子化」或「酮羰基氧质子化」，分子里同时有内酯/酯羰基时程序靠这句话认对碳，species 写底物和 H3O）、carbonyl_addition 分子内羟基氧进攻质子化醛碳关半缩醛环（label 写「分子内羟基氧进攻质子化醛碳」，这是羰基加成不是 SN2，species 只写底物本身，哪个羟基关几元环程序按给定产物反推）、proton_transfer 去质子化（label 写「水夺氧鎓质子去质子化」，species 写底物和 H3O——H3O 捐出质子后变成的水还是写 H3O，它夺回环氧鎓的质子生成中性半缩醛并还回催化剂；不要再加分子内质子转移把正电转给旁边的羟基）；碱催化或中性半缩醛拆 carbonyl_addition、proton_transfer；缩醛生成在半缩醛后拆 proton_transfer、heterolysis 生成氧鎓离子、nucleophilic_capture、proton_transfer，缩醛水解反过来；羟醛拆 enolate_formation、carbonyl_addition、proton_transfer，脱水再加 enolate_formation 和 e1cb_elimination；Claisen 缩合拆 enolate_formation、carbonyl_addition、tetrahedral_collapse、proton_transfer；Michael 拆 enolate_formation（或直接亲核试剂）、conjugate_addition、proton_transfer，Robinson 环化在 Michael 后接羟醛配方；SNAr 拆 snar_addition、snar_elimination；烯烃加溴/卤代醇拆 halonium_formation、sn2 开环（需要时再 proton_transfer）；环氧化物酸开环拆 proton_transfer、sn2，碱开环只 sn2；醇加 SOCl2 拆 heteroatom_substitution、sn2（氯离子直接背面进攻，不要插去质子步），TsCl 活化用 heteroatom_substitution 后接 sn2；Wittig 拆 proton_transfer 生成叶立德、carbonyl_addition、coordination 关氧磷杂环丁烷、wittig_collapse；格氏试剂拆 organometallic_addition、proton_transfer 水解；Cannizzaro 拆 carbonyl_addition、hydride_transfer、proton_transfer；β-酮酸加热只 decarboxylation 一步（烯醇互变可再加 proton_transfer）；频哪醇重排拆 proton_transfer、heterolysis 或 sn1_ionization、rearrangement、proton_transfer；重氮盐水解拆 heterolysis、nucleophilic_capture、proton_transfer；自由基链拆 radical_homolysis、radical_abstraction、radical_abstraction 或 radical_addition，终止用 radical_coupling；硼氢化-氧化拆 hydroboration、borane_oxidation（species 写底物和 HOO）、heteroatom_substitution 水解烷氧基硼烷、proton_transfer 得醇；臭氧化拆 ozonolysis_addition、ozonide_cleavage，再 dipolar_cycloaddition 重组二级臭氧化物、ozonide_reduction 还原后处理（species 写底物和 DMS，Zn/AcOH 也用 DMS 代表还原剂并在讲解里说明）；Cope/Claisen 重排、电环化、Diels–Alder、逆 Diels–Alder、[2+2]、1,3-偶极环加成各一步；交叉偶联拆 oxidative_addition、transmetalation、reductive_elimination；Heck 拆 oxidative_addition、migratory_insertion（label 写「烯烃迁移插入」）、beta_hydride_elimination、catalyst_regeneration（label 写「碱夺钯氢催化剂再生」，species 写卤代芳烃来历和 OH）；Sonogashira 拆 oxidative_addition、copper_acetylide（species 写炔来历、CUI、ET3N）、transmetalation、reductive_elimination；烯烃复分解拆 metathesis_cycloaddition（species 写底物和 GRUBBS，讲解注明配体略去只画卡宾中心）、metathesis_cycloreversion（label 写「金属环丁烷开环放出新烯烃」）；环关闭复分解（RCM）按传播循环拆两轮四步：第一步 species 写底物和 GRUBBS_ME（Ru 亚甲基卡宾是传播物种，苄叉 GRUBBS 只是引发剂、引发轮放苯乙烯不放乙烯，讲解注明这一点），开环放乙烯生成系链 Ru 烷叉卡宾，再分子内 metathesis_cycloaddition、metathesis_cycloreversion 放环烯烃并再生 Ru 亚甲基卡宾；Beckmann 拆 beckmann_rearrangement 肟羟基质子化（species 写底物和 H3O）、beckmann_rearrangement 基团迁移、carbonyl_addition 水攻腈鎓碳（label 写「水亲核加成进攻腈鎓碳」，species 写底物和 H3O）、proton_transfer 去质子、proton_transfer 亚胺酸互变，讲解写明迁移的是与羟基反式的基团、构型保持；Curtius 只拆 curtius_rearrangement 一步到异氰酸酯（水解成胺再接 carbonyl_addition 等通用步）；Baeyer-Villiger 拆 criegee_formation（species 写底物和 MCPBA）、proton_transfer、bv_migration（label 写「Criegee 基团迁移到氧」）、proton_transfer 去质子；Cannizzaro 第二分子醛写底物 id 加 _2（如 S1_2）；安息香缩合拆 carbonyl_addition 氰根攻醛（CYANIDE）、proton_transfer 水质子化、proton_transfer 氢氧根夺苄位碳上的氢、carbonyl_addition 攻第二分子醛（底物 _2）、proton_transfer 水质子化、benzoin_collapse（label 写「安息香收尾氰根离去再生」），NHC 催化讲解注明卡宾碳顶替氰根、图按氰根骨架画；Strecker 拆 carbonyl_addition 氨攻羰基、proton_transfer、tetrahedral_collapse 成亚胺、proton_transfer、carbonyl_addition 氰根攻亚胺（CYANIDE）、proton_transfer；Mannich 拆 carbonyl_addition 胺攻甲醛（FORMALDEHYDE 和 DIMETHYLAMINE 或图上结构）、proton_transfer、iminium_formation（species 写甲醛来历和 H3O）、proton_transfer 酮羰基氧质子化（H3O_2）、enolization（H2O）、carbonyl_addition 烯醇攻亚胺盐（label 写「烯醇亲核加成进攻亚胺盐」）、proton_transfer 去质子；HWE 拆 proton_transfer 氢负离子夺膦酸酯碳上的氢（species 写 HWE 和 HYDRIDE，不要写 α-H）、carbonyl_addition、hwe_elimination（label 写「HWE 消除成烯烃」），讲解写明反式为主；Sharpless 环氧化只拆 sharpless_epoxidation 一步（species 写烯丙醇和 TBHP，讲解写明 Ti-酒石酸酯络合物不画骨架、面选择性由酒石酸酯构型定，这是概念层）；Sharpless 双羟化拆 osmate_formation（OSO4）、osmate_hydrolysis 两次（H2O 和 H2O_2），讲解写明手性配体不画骨架、顺式二醇；光化学 [2+2] 一步 cycloaddition_22，Norrish I 型一步 norrish_cleavage，Norrish II 型拆 norrish_hydrogen_transfer 再 radical_coupling 成环丁醇或 radical_beta_scission 断裂，讲解写明光激发本身不是弯箭头、图只画键的变化；Stork 烯胺烷基化拆 sn2 烯胺 β-碳亲核取代进攻卤代烷（label 写明 β-碳，不是氮进攻）、nucleophilic_capture 水捕获亚胺鎓碳、tetrahedral_collapse 塌陷吡咯烷离去、proton_transfer 水夺氧上质子得 α-烷基化酮；Peterson 消除酸式拆 proton_transfer 羟基氧质子化、sn1_ionization 水离去生成 β-硅基碳正离子、peterson_elimination（label 写「C-Si 键电子成双键、硅基离去」），碱式只拆 peterson_elimination 一步（species 写底物和 OH，label 写「碱夺羟基质子、氧攻硅 Peterson 消除」）；Dakin 氧化拆 proton_transfer 氢氧根夺过氧化氢质子、carbonyl_addition 氢过氧负离子进攻醛羰基碳、bv_migration 芳基迁移到过氧氧成芳基甲酸酯、carbonyl_addition 氢氧根进攻甲酸酯羰基碳水解、tetrahedral_collapse 酚氧负离子离去、proton_transfer 水质子化酚氧负离子得酚。Reformatsky 拆 single_electron_transfer 锌单电子转移还原碳溴键生成 α-碳自由基（species 写 α-溴酯和 ZN）、single_electron_transfer 锌再单电子转移使自由基变烯醇负离子（species 写底物和 ZN_2）、carbonyl_addition 烯醇负离子碳进攻酮羰基碳、proton_transfer 水质子化烷氧负离子；Ritter 拆 proton_transfer 浓硫酸质子化醇羟基氧（H2SO4）、sn1_ionization 离去基团水离去生成碳正离子、nucleophilic_capture 腈氮捕获碳正离子（species 写腈和醇来历，水不抢攻）、carbonyl_addition 水进攻腈鎓碳、proton_transfer 水夺氧上质子去质子化（H2O_2）、proton_transfer 羟基氧上质子转移到氮上互变异构成酰胺；Houben–Hoesch 拆 proton_transfer 腈氮质子化活化腈碳（HCL）、aromatic_attack 酚芳环进攻质子化腈碳正离子生成 σ-络合物、rearomatization 水夺芳环质子恢复芳香性、carbonyl_addition 水进攻亚胺碳（H2O_2）、tetrahedral_collapse 四面体中间体塌陷重新形成羰基；Fries 拆 coordination 三氯化铝配位酯羰基氧活化（ALCL3）、heterolysis 酰氧键异裂生成酰基正离子和酚氧负离子、aromatic_attack 芳环进攻酰基正离子邻位酰化、rearomatization 四氯铝酸根夺芳环质子恢复芳香性（species 写底物和 ALCL3）、proton_transfer 水质子化酚氧得邻羟基酮（H2O_2）；HVZ（Hell–Volhard–Zelinsky）拆 heteroatom_substitution 羧酸羟基氧进攻 PBr3 的磷、溴离去成酰溴（species 写羧酸和 PBR3）、enolization 酰溴烯醇化生成烯醇、electrophilic_addition 烯醇进攻溴分子 α-溴化（BR2），水解成 α-溴酸再加水解步；Mukaiyama 羟醛拆 coordination 三氟化硼配位酮羰基氧活化（BF3）、carbonyl_addition 烯醇醚双键碳进攻活化酮羰基碳（species 写硅烯醇醚和酮）、heteroatom_substitution 水进攻硅原子脱硅保护、proton_transfer 水夺氧上质子去质子化（H2O_2）；Thorpe–Ziegler 拆 proton_transfer 叔丁氧负离子夺 α-H 生成碳负离子（TBUO）、carbonyl_addition 碳负离子进攻腈碳形成碳碳键成环状亚胺负离子（只写二腈来历）、proton_transfer 叔丁醇质子化亚胺负离子（TBUOH）、proton_transfer 亚胺氮夺 α-碳氢分子内质子转移成烯胺。Suzuki 必须在转金属化前加 suzuki_base_activation（默认氧化加成后 label 写「碱活化生成 Pd-OH」、species 写卤代芳烃来历和 OH；题目讲硼酸盐时 label 写「碱活化生成硼酸盐」、species 写硼酸来历和 OH），讲解写清碱为什么必需；题目讲膦配体时催化剂写 PDPPH3 并先加 ligand_dissociation（PPh3 以 PMe3 简化示意，讲解写明富电子膦推快氧化加成、大位阻膦推快还原消除），讲碱阳离子时碱写 KOH 让 K+ 一起画。mCPBA/过氧酸环氧化只拆 peracid_epoxidation 一步（协同、蝴蝶形过渡态、顺式立体专一，不要拆碳正离子或质子转移）。催化氢化拆四步表面机理：surface_dissociation（label 写「H2 在钯表面解离吸附」，species 写 H2 和 PDSURF，Pt/Ni 换 PTSURF/NISURF）、surface_adsorption（label 写「烯烃吸附到表面」，species 写底物和表面来历）、surface_hydrogen_transfer 两次（第二次 label 写「第二个表面氢转移、产物脱附」），讲解说明顺式加成、表面只画两个位点示意、虚线箭头不是电子对弯箭头，不要画成 H2 亲电加成或自由基。PCC 醇氧化拆三步：chromate_ester_formation（species 写底物和 PCC）、proton_transfer 吡啶夺氧上质子（species 写底物和 PYRIDINE）、chromate_ester_elimination（species 写底物和 PYRIDINE_2），伯醇醛、仲醇酮、叔醇没有连氧碳氢不反应就不要编机理，讲解注明吡啶鎓略去。Jones 氧化同三步但第一步 species 写底物和 JONES（质子化铬酸）、夺质子和消除的碱写 H2O 和 H2O_2，讲解写明水溶液酸性条件、伯醇醛成水合物可继续氧化成羧酸。Lindlar 氢化表面写 LINDLAR，程序只让炔吸附、停在顺式烯烃，讲解写明铅和喹啉毒化。Swern 题目问活化过程就拆全程七步：swern_activation（label 写「DMSO 进攻草酰氯活化」，species 写 DMSO 和 OXALYL_CL）、swern_fragmentation 氯离子进攻硫（species 写 DMSO）、swern_fragmentation 草酰碎片碎裂放出 CO 和 CO2（species 写 OXALYL_CL）、swern_alkoxysulfonium（species 写底物和 DMSO）、proton_transfer 三乙胺夺氧上质子（species 写底物和 ET3N）、swern_ylide（species 写底物和 ET3N_2）、swern_elimination（只写底物）；只问氧化本身可以从 swern_alkoxysulfonium 开始、氯锍盐写 SWERN_SALT。Dess-Martin 拆三步：dess_martin_exchange（species 写底物和 DMP，讲解注明试剂只画 I(V) 氧化中心、芳环骨架简化）、proton_transfer 乙酸根夺氧上质子、dess_martin_elimination（species 写底物和 PYRIDINE），不要拿 PCC 模板冒充。Pummerer 拆 carbonyl_addition 亚砜氧攻乙酸酐、tetrahedral_collapse、proton_transfer 乙酸根夺锍旁碳上的氢生成硫叶立德（label 不要只写夺 α-H）、heterolysis 硫叶立德塌陷成硫鎓、nucleophilic_capture 乙酸根捕获硫鎓碳，不要压成 SN2。Steglich 拆羧酸攻碳二亚胺、分子内质子转移、DMAP 吡啶氮 carbonyl_addition 攻酰基碳、tetrahedral_collapse、醇 carbonyl_addition、tetrahedral_collapse、proton_transfer，不要把酰基取代写成 SN2。Haloform 每轮 enolate_formation + electrophilic_addition，三卤化后 OH carbonyl_addition、tetrahedral_collapse 放三卤甲基负离子、proton_transfer。Dieckmann 用 enolate_formation、分子内 carbonyl_addition、tetrahedral_collapse；Nazarov 用羰基氧质子化、electrocyclization、e1_deprotonation 去质子得环戊二烯醇、enolization 烯醇互变生成环戊烯酮（环状二烯醇转酮，溶剂介导净步，不要停在烯醇）；Ramberg–Bäcklund 关 thiirane dioxide 后用 cheletropic_extrusion。Michaelis-Arbuzov 拆 sn2 亚磷酸酯磷背面进攻卤代碳生成磷鎓盐、sn2 卤离子背面进攻烷氧基碳脱烷基（C–O 电子对形成 P=O 得膦酸酯，label 写明脱烷基）。Burgess 脱水拆 heteroatom_substitution 醇氧进攻 Burgess 试剂硫顶掉三乙胺生成氨基磺酸酯、proton_transfer 三乙胺夺氧上质子、e2 氨基甲酸根分子内夺 β-H 消除成烯烃（label 写明分子内 Ei）。Mitsunobu 拆 coordination 三苯基膦磷进攻偶氮氮生成两性离子、proton_transfer 羧酸质子转移给肼负离子、heteroatom_substitution 醇氧进攻磷顶掉肼氮生成烷氧基磷鎓、sn2 羧酸根背面进攻连氧碳（构型翻转，副产物三苯基氧膦和肼二甲酸酯）。Appel 拆 sn2 三苯基膦进攻溴分子生成溴代磷鎓、heteroatom_substitution 醇氧进攻磷生成烷氧基磷鎓、sn2 溴离子背面进攻连氧碳（叔醇改 heterolysis C–O 异裂 + nucleophilic_capture 溴离子捕获）。Staudinger 拆 coordination 膦进攻叠氮末端氮生成膦叠氮两性离子、heterolysis 放氮气生成亚氨基膦、heteroatom_substitution 水氧进攻磷水解亚氨基膦、proton_transfer 水质子穿梭给氮生成胺和氧化膦。Evans-Mislow 拆 sigmatropic_23 烯丙基亚砜 [2,3] 迁移生成烯丙基硫次酸酯、heteroatom_substitution 亚磷酸酯磷进攻硫顶掉烷氧负离子、proton_transfer 水质子化烷氧负离子得烯丙醇。[2,3]-Wittig 拆 proton_transfer 强碱夺醚氧 α 碳氢生成碳负离子（species 写 LDA，label 必须写醚氧 α）、sigmatropic_23 [2,3] 迁移生成高烯丙醇烷氧负离子、proton_transfer 水质子化得高烯丙醇。Smiles 拆 proton_transfer 碱夺酰胺氮氢生成酰胺负离子、snar_addition 酰胺氮负离子分子内进攻连氧芳环 ipso 碳生成螺环 Meisenheimer 负离子、snar_elimination 挤走烷氧负离子恢复芳香性、proton_transfer 醇质子化烷氧负离子。Meisenheimer [1,2] 只拆 meisenheimer_12 一步（label 写「Meisenheimer [1,2] 迁移：基团从氮迁移到氧」），讲解写明真实机理是自由基对解离–重组、图上是净迁移。Corey–Seebach 拆 proton_transfer 强碱夺二硫缩醛碳氢（species 写二硫缩醛和 LDA，讲解注明 LDA 代表 n-BuLi）、carbonyl_addition 碳负离子进攻酮、proton_transfer 水质子化；Prins 拆 proton_transfer 酮羰基氧质子化、carbonyl_addition 烯烃双键碳进攻质子化酮羰基碳（label 写明烯烃双键，贫电子烯烃不要硬套）、nucleophilic_capture 水捕获碳正离子、proton_transfer 去质子化；Rauhut–Currier 拆 conjugate_addition 膦进攻供体烯酮 β 碳、conjugate_addition 烯醇负离子 Michael 进攻受体烯酮 β 碳、enolate_formation 氢氧根夺供体 α 碳氢、e1cb_elimination 烯醇负离子挤走 β 位膦、proton_transfer 水质子化受体烯醇负离子；Weinreb 拆 organometallic_addition 格氏碳进攻 Weinreb 酰胺羰基、proton_transfer 水质子化烷氧负离子、tetrahedral_collapse 塌陷放出胺、proton_transfer 得酮，讲解注明螯合四面体中间体不继续加成。Vilsmeier–Haack 拆 coordination DMF 氧配位 POCl3 磷、heterolysis 磷氯键异裂、carbonyl_addition 氯离子进攻活化 DMF 碳、tetrahedral_collapse 氮孤对形成碳氮双键氯离去生成亚胺盐、aromatic_attack 芳环进攻氯亚胺盐碳、rearomatization、heterolysis 碳氯键异裂氮孤对形成亚胺盐、carbonyl_addition 水进攻亚胺盐碳、tetrahedral_collapse 二甲胺离去、proton_transfer 得芳醛，讲解注明磷酰氧基亚胺盐是氯亚胺盐等价亲电体；Reimer–Tiemann 拆 proton_transfer 酚氧负离子生成、alpha_elimination 氢氧根夺氯仿氢生成二氯卡宾、aromatic_attack 酚氧负离子芳环邻位碳进攻二氯卡宾碳、rearomatization、proton_transfer、sn1_ionization、nucleophilic_capture、proton_transfer、tetrahedral_collapse、proton_transfer 得邻羟基苯甲醛。Leimgruber–Batcho 拆 nitro_reduction 锌还原硝基、proton_transfer 酸质子化硝基氧、single_electron_transfer 锌再还原、proton_transfer 酸质子化亚硝基氧、single_electron_transfer 锌再还原、carbonyl_addition 羟胺氮分子内进攻烯胺碳关环、tetrahedral_collapse 二烷基胺离去芳构化，讲解必须注明 Zn 每步按两电子还原净结果画、真实经亚硝基/羟胺；Madelung 拆 proton_transfer 强碱夺酰胺氮氢、proton_transfer 强碱夺邻位苄基碳氢（species 写 LDA 代表 n-BuLi）、carbonyl_addition 苄位碳负离子分子内进攻酰胺羰基、proton_transfer 水质子化烷氧负离子、proton_transfer 水质子化氮负离子、proton_transfer 酸质子化叔醇羟基氧、sn1_ionization 水离去、e1_deprotonation 碱夺相邻碳氢形成碳碳双键生成吲哚；Hemetsberger–Knittel 拆 azide_decomposition 乙烯基叠氮放氮气生成氮宾、nitrene_cyclization 氮宾电环化生成氮杂环丙烯、aromatic_attack 氮杂环丙烯开环关环、rearomatization、proton_transfer 得吲哚。Pechmann 拆 proton_transfer 酮羰基氧质子化、carbonyl_addition 酚芳环邻位碳进攻质子化酮羰基碳、rearomatization、proton_transfer 叔醇羟基氧质子化、sn1_ionization、e1_deprotonation 水夺 α-碳氢形成碳碳双键、carbonyl_addition 酚羟基氧分子内进攻酯羰基关内酯环、proton_transfer、tetrahedral_collapse 得香豆素；Knorr 喹啉酮同理把酚换成酰苯胺、最后 e1_deprotonation 得喹啉酮，不加内酯关环。Julia–Kociensky 拆 proton_transfer 强碱夺苯并噻唑砜邻位碳氢、carbonyl_addition 碳负离子进攻醛、carbonyl_addition 烷氧负离子分子内进攻苯并噻唑环碳 Smiles 重排、julia_fragmentation 螺环中间体碎裂挤出二氧化硫生成烯烃；Seyferth–Gilbert 拆 proton_transfer 叔丁氧负离子夺重氮甲基膦酸酯碳氢、carbonyl_addition 碳负离子进攻醛、hwe_elimination 生成乙烯基重氮、diazo_decomposition 乙烯基重氮放氮气生成乙烯基卡宾、rearrangement 1,2-氢迁移得末端炔；Johnson–Corey–Chaykovsky 拆 proton_transfer 强碱夺锍盐邻位碳氢、carbonyl_addition 碳负离子进攻酮、sn2 烷氧负离子分子内进攻邻碳硫醚离去关环氧乙烷环。Lombardo/Tebbe/Takai 金属亚甲基路线讲解必须注明配体、氧化态和金属氧物种简化：Lombardo 拆 oxidative_addition 锌插入二溴甲烷、organometallic_addition 溴甲基锌加成到酮、metathesis_cycloreversion 氧钛杂环丁烷开环得末端烯烃；Tebbe–Petasis 拆 alpha_elimination 放甲烷生成钛亚甲基、metathesis_cycloaddition 钛亚甲基与羰基 [2+2]、metathesis_cycloreversion 开环得烯烃；Takai 拆 oxidative_addition 铬插入碘仿、organometallic_addition 二碘甲基铬加成到醛、e1cb_elimination β-碘烷氧铬消除得乙烯基碘。Corey–Fuchs 拆 sn2 三苯基膦进攻四溴化碳、heterolysis 三溴甲基膦盐碳溴键异裂生成二溴亚甲基叶立德、carbonyl_addition 叶立德碳进攻醛、coordination 烷氧负离子配位磷关四元环、wittig_collapse 得二溴烯烃、transmetalation 丁基锂溴锂交换、proton_transfer 丁基锂夺乙烯基氢、e1cb_elimination 乙烯基碳负离子挤走溴得炔基锂、proton_transfer 水质子化得末端炔。Buchner 拆 diazo_decomposition 重氮放氮气生成卡宾、carbene_cyclopropanation 卡宾对芳环环丙烷化生成降卡二烯、electrocyclization 降卡二烯开环扩环得环庚三烯；Büchner–Curtius–Schlotterbeck 拆 carbonyl_addition 重氮碳进攻酮、diazo_migration 氮气离去同时相邻基团 1,2-迁移得增碳酮，迁移基团由给定产物决定不要自创；Van Leusen 拆 carbonyl_addition TosMIC 阴离子碳进攻酮、carbonyl_addition 烷氧负离子关环进攻异氰碳生成噁唑啉、proton_transfer 叔丁氧负离子夺噁唑啉磺酰甲基氢、van_leusen_fragmentation 噁唑啉碎裂排出亚磺酸根、proton_transfer 叔丁醇质子化得腈，讲解注明 TosMIC 阴离子表示和碎裂为净结果简化；Sommelet 拆 sn2 乌洛托品氮进攻苄位碳、sommelet_opening 氢氧根夺苄位氢笼开环生成亚胺盐、carbonyl_addition 水进攻亚胺碳、proton_transfer、tetrahedral_collapse 得醛/酮；Zincke 拆 zincke_opening 仲胺进攻吡啶鎓 2 位碳开环、proton_transfer 酸质子化烯胺生成亚胺盐、carbonyl_addition 水进攻亚胺碳、proton_transfer、tetrahedral_collapse 排出二硝基苯胺得 Zincke 醛；Willgerodt–Kindler 拆 carbonyl_addition 胺氮进攻酮、proton_transfer、iminium_formation、proton_transfer 氢氧根夺甲基氢生成烯胺、willgerodt_sulfur_insertion 烯胺碳进攻硫环插入硫、willgerodt_sulfur_insertion 重排生成硫代酰胺、proton_transfer 收尾，讲解注明硫插入后重排为多步净结果简化。Payne 环氧化拆 proton_transfer 过氧酸/腈水合生成过氧亚胺酸、peracid_epoxidation 过氧亚胺酸环氧化烯烃（label 写明过氧亚胺酸）；Lemieux–Johnson 拆 osmate_formation、osmate_hydrolysis 两次、periodate_cleavage（species 写二醇来历和 PERIODATE），不要用臭氧化冒充高碘酸断裂；Tollens 拆 carbonyl_addition 氢氧根进攻醛、hydride_transfer 氢负离子转移给银氨离子（species 写醛来历和 TOLLENS，讲解注明银镜生成和第二当量简化）；Rubottom 拆 peracid_epoxidation 硅烯醇醚环氧化、rubottom_rearrangement 硅氧基环氧化物开环、rubottom_rearrangement 硅基迁移（或水解后 proton_transfer）；Ganem 拆 sn2 胺氧化物氧进攻卤代烷、alkoxyammonium_fragmentation 碱夺连氧碳氢碎裂（species 写卤代烷来历和 OH）；Hass–Bender 拆 nitronate_formation、sn2 硝基氧端进攻卤代烷（label 写明硝基氧端）、alkoxyammonium_fragmentation；Kochi 拆 proton_transfer 羧酸去质子、coordination 羧酸根配位四乙酸铅（PB_OAC4）、radical_homolysis Pb–O 均裂、radical_beta_scission 脱羧、radical_abstraction 氯原子转移（讲解注明氯源为铅氯物种、图为净简化）；McMurry 拆 single_electron_transfer 低价钛还原酮羰基（TI）、single_electron_transfer 再还原、radical_coupling 频哪醇盐偶联、pinacol_deoxygenation 两次（TI 和 TI_2），讲解注明钛配体/氧化态简化；Ullmann/Tsuji–Trost 氧化加成位点按 C–I>C–Br>C–Cl>>C–F、烯丙位 C–O 离去基团优先，CF3/芳基 C–F 不氧化加成，还原消除成 C–C/C–O/C–N 不成 C–卤；Hanessian–Hullar 拆 radical_homolysis、radical_abstraction 缩醛苄位氢、radical_coupling 溴原子转移、acetal_ring_opening、nucleophilic_capture 溴离子捕获；Nef 拆 nitronate_formation、proton_transfer 氮酸盐氧质子化、proton_transfer 羟基氧质子化、carbonyl_addition 水进攻 C=N 碳、proton_transfer、tetrahedral_collapse 塌陷放氮氧化物碎片、proton_transfer，讲解注明氮碎片后续成 N2O 为净简化；Japp–Klingemann 拆 enolate_formation、azo_coupling、carbonyl_addition 氢氧根进攻酮羰基、tetrahedral_collapse C–C 断裂塌陷排出腙负离子（label 写明 C–C 断裂）、proton_transfer；Wolff 拆 diazo_decomposition α-重氮酮放 N2 成酰基卡宾、carbene_12_migration 1,2-迁移生成烯酮；Stevens 拆 proton_transfer 强碱夺铵盐 α-H 生成铵叶立德（label 写明铵叶立德）、ylide_12_migration；Bamford–Stevens 拆 proton_transfer 碱夺对甲苯磺酰腙氮氢、tosylhydrazone_fragmentation、diazo_decomposition、carbene_12_migration；Wolff–Kishner 拆 carbonyl_addition 肼进攻酮、proton_transfer、tetrahedral_collapse、proton_transfer、proton_transfer 碱夺腙氮氢（label 写明腙 N–H）、proton_transfer 碳质子化生成二氮烯负离子、diazene_fragmentation、proton_transfer；Polonovski–Potier 拆 carbonyl_addition 胺氧化物氧进攻酸酐、tetrahedral_collapse 排出羧酸根、e2 碱夺氮 α-H 消除生成亚胺盐（label 写明 α-H-C-N+ 消除），CF3 不是三卤甲基离去基团；Wharton 拆 carbonyl_addition 肼进攻环氧酮、proton_transfer、tetrahedral_collapse 成腙、proton_transfer、diazene_fragmentation 腙负离子碎裂、e1cb_elimination 环氧开环放 N2 成烯丙醇盐、proton_transfer；Fritsch–Buttenberg–Wiechell 拆 proton_transfer 强碱夺乙烯基氢、e1cb_elimination 乙烯基负离子 α-消除溴成亚乙烯基卡宾、carbene_12_migration 成炔；Tiffeneau–Demjanov 拆 diazotization（species 写胺和 HONO）、proton_transfer 生成重氮氢氧化物、heterolysis 脱水成重氮盐、semipinacol_rearrangement、proton_transfer；Robinson–Gabriel 拆 proton_transfer 酮羰基氧质子化、carbonyl_addition 酰胺氧分子内进攻酮羰基关环（label 写明酰胺氧）、proton_transfer、heterolysis 脱水、proton_transfer 芳构化成噁唑；Ugi/Passerini 收尾亚胺酸互变用 proton_transfer（label 写明亚胺酸互变生成酰胺）；Lobry de Bruyn 碱路线烯二醇负离子远端碳质子化用 proton_transfer（label 写明烯二醇负离子远端碳质子化）；炔拉链拆 proton_transfer 强碱夺炔丙位氢（label 写明炔丙位）、proton_transfer 联烯基负离子远端质子化，重复至末端炔；Piancatelli 拆 proton_transfer 羟基氧质子化、sn1_ionization 水离去、furan_rearrangement 水捕获呋喃 5 位、proton_transfer、furan_rearrangement 呋喃开环、electrocyclization Nazarov 关环、proton_transfer 烯醇互变；Weiss–Cook 按羟醛缩合两次、分子内 Michael 两次拆，脱水用 e1cb_elimination 排出氢氧根、不要排酯烷氧基，收尾 proton_transfer 烯醇负离子氧质子化生成双环二醇（label 写明双环二醇）；Corey–Nicolaou 三苯基膦进攻二硫键用 coordination（label 写明膦进攻二硫键硫，不要攻吡啶氮）。每步 main_label 给主生成物一个短名（吡咯负离子、酰基正离子、四面体中间体这类；σ 络合物程序自己命名）。description 讲清这一步的化学和立体化学，但不要写原子编号、也不要断言箭头编号。只问概念或计算、没有机理可画时 arrow_steps 填 []，讲解写进 direct_answer 和 key_points，不要编反应。" +
     "输出前自检：每个结构都定了角色；给定中间体和产物没进任何一步的 species；每步 step_type 在表里、species 是这一步真正参与的来历 id；步序能一步步生成图上给定的中间体和产物（进攻位点程序会按给定产物反推，你只要把步序和类型给对）。确认内容里没有的官能团、条件和数字不要编造；转述里结构连接、取代位置、双键位置、哪个羟基成桥关环、环大小、立体化学和星号/同位素标记有两种说法或互相矛盾、但锁定结构表已经定死的，不算不确定，不要写进 recognition_note、不要在 recognized_question 里复述那些猜测、也不要因此降低 recognition_confidence（以锁定表为准就是答案，R 以甲基代替同样不算）；recognized_question 只简洁写条件、试剂和要求，结构按 S 编号提一句即可，不要逐键描述骨架；只有试剂、条件、题号这类锁定表定不了的看不清，才在 recognition_note 写明，骨架不要自己改。" +
     PRESET_RULE + CONDITION_RULE + SAFETY_RULE;
     function solvePhotoLocked(host, question, ctx) {
