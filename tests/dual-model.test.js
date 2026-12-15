@@ -155,6 +155,26 @@ check("噪声-降级路径过滤冷门元素",
   r.structures.length === 1 && r.structures[0] === "CC(=O)O",
   JSON.stringify(r.structures));
 
+
+/* 11. 重氮盐误认修复（2026-12-15 Sandmeyer 实测） */
+r = E.adjudicateDualStructures(
+  [{ smiles: "C1=CC=C(C=C1)[N+]#[Cl-]", valid: false },
+   { smiles: "C1=CC=C(C=C1)Cl", valid: true, formula: "C6H5Cl" }],
+  [{ smiles: "N=Nc1ccccc1.[Cl-]", valid: true,
+     canonical: "N=Nc1ccccc1.[Cl-]", formula: "C6H6ClN2-" },
+   { error: "skipped" }]);
+check("重氮盐-DECIMER反离子三键误认修复且产物保留",
+  r.structures.length === 2 &&
+  /\[N\+\]#N|N#\[N\+\]/.test(r.structures[0]) &&
+  r.structures[1] === "C1=CC=C(C=C1)Cl",
+  JSON.stringify(r.structures));
+check("重氮盐-同位素假象修复、真标记保留",
+  E.cleanedDecimerSmiles("C1=CC=C(C=C1)[13N]=[13CH2]") ===
+    "C1=CC=C(C=C1)[N+]#N" &&
+  E.cleanedDecimerSmiles("[13C]C(=O)O") === "[13C]C(=O)O" &&
+  E.cleanedDecimerSmiles("CC(=O)[18O]") === "CC(=O)[18O]",
+  E.cleanedDecimerSmiles("C1=CC=C(C=C1)[13N]=[13CH2]"));
+
 console.warn = realWarn;
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);

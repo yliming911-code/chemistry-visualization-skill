@@ -1321,5 +1321,10 @@ module.exports = [
      ["furan_rearrangement", "呋喃开环生成戊二烯基正离子", ["S1"]],
      ["electrocyclization", "Nazarov 电环化关环", ["S1"]],
      ["proton_transfer", "烯醇互变生成羟基环戊烯酮", ["S1", "H2O_3"]]],
-    ["COc1ccc(C2C(=O)C=CC2O)cc1"])
+    ["COc1ccc(C2C(=O)C=CC2O)cc1"]),
+  C("sandmeyer-chloro", "Sandmeyer：苯重氮盐 CuCl 得氯苯（SET 放 N2 + 氯转移）",
+    ["c1ccccc1[N+]#N", "Clc1ccccc1"], ["substrate", "product"],
+    [["single_electron_transfer", "Cu(I) 单电子转移给重氮盐放氮气生成芳基自由基", ["S1", "CUCL"]],
+     ["radical_abstraction", "芳基自由基从 Cu(II)-Cl 夺氯原子", ["S1", "CUCL2"]]],
+    ["Clc1ccccc1"])
 ];
