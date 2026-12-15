@@ -107,5 +107,21 @@ const blank = new Uint8ClampedArray(400 * 300 * 4).fill(255);
 const out3 = E.cleanPhotoPixels(blank, 400, 300, false);
 check("空白图保持原样", out3.w === 400 && out3.h === 300);
 
+/* 无手写可抹时不做区域裁切（2026-12-15 阿司匹林反应式：
+   仅靠可疑团块证据曾裁掉产物乙酰基下半截） */
+const s3 = synth();
+/* 抹掉合成图里的蓝笔与底部黑手写，只留印刷内容 */
+for (let i = 0; i < s3.w * s3.h; i++) {
+  const y = Math.floor(i / s3.w);
+  if (y > 520 || isBlue(s3.d[i * 4], s3.d[i * 4 + 1], s3.d[i * 4 + 2])) {
+    s3.d[i * 4] = 235; s3.d[i * 4 + 1] = 235; s3.d[i * 4 + 2] = 232;
+  }
+}
+const out4 = E.cleanPhotoPixels(s3.d, s3.w, s3.h, false);
+check("无手写抹除证据不区域裁切",
+  !out4.stats.zoneCrop && out4.h === s3.h,
+  "h=" + out4.h + " zoneCrop=" + out4.stats.zoneCrop +
+  " blue=" + out4.stats.blueRemoved + " black=" + out4.stats.blackRemoved);
+
 console.log(pass + " PASS, " + fail + " FAIL");
 process.exit(fail ? 1 : 0);

@@ -65,7 +65,7 @@ function loadEngine() {
     "validateMechanismStep, parseSMILES, identityFingerprint, smilesIdentity," +
     "structureValenceIssue, structCounts, totalCharge, inferLockedStepType," +
     "adjudicateDualStructures, dualCandidateInfo, cleanedDecimerSmiles," +
-    "mergeRecognizedStructures, mechanismDiagramHTML," +
+    "mergeRecognizedStructures, mechanismDiagramHTML, recognitionQuality," +
     "decimerReviewHTML, detectPhotoOrientation, orientationScore, rotateGray," +
     "cleanPhotoPixels," +
     "LOCKED_STEP_TYPES, LOCKED_REAGENTS };";

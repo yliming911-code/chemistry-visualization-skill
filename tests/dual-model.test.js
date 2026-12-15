@@ -186,6 +186,41 @@ merged = E.mergeRecognizedStructures(["CCO"], ["OCC"]);
 check("漏认合并-重认无新结构不重复", merged.length === 1,
   JSON.stringify(merged));
 
+/* 13. 真实拍照回归集（2026-12-15）：羟基同位素假象与手写噪声 */
+check("同位素-乙酸羟基[3H]/[2H]假象摘掉、碳上[2H]真标记保留",
+  E.cleanedDecimerSmiles("CC(=O)O[3H]") === "CC(=O)O" &&
+  E.cleanedDecimerSmiles("CC(=O)O[2H]") === "CC(=O)O" &&
+  /\[2H\]/.test(E.cleanedDecimerSmiles("C([2H])(C)C(=O)O")),
+  E.cleanedDecimerSmiles("CC(=O)O[3H]"));
+r = E.adjudicateDualStructures(
+  ["CC(=O)CO",
+   "CCCCCCCCCCCCCCCCCC(=O)OC." + "C".repeat(120),
+   "C(=O)[C@@H](C1[C@@H]([C@@H](C([B])([B])[Si]1([B])I)[B])[B])O"],
+  [{ error: "skipped" }, { error: "skipped" }, { error: "skipped" }]);
+check("噪声-直链酯与多硼硅碘怪结构丢弃只留有效结构",
+  r.structures.length === 1 && r.structures[0] === "CC(=O)CO",
+  JSON.stringify(r.structures));
+
 console.warn = realWarn;
+
+/* 网上机理图批量修复(2026-12-15): 服务端嵌套 validated 形状 */
+r = E.adjudicateDualStructures(
+  [{ smiles: "CC(=O)O", validated: { valid: true, canonical: "CC(=O)O", formula: "C2H4O2" } }],
+  [{ smiles: "CC(=O)N", validated: { valid: false } }]);
+check("嵌套validated-MolScribe服务端无效淘汰",
+  r.structures[0] === "CC(=O)O" && r.dualCheck.items[0].outcome === "decimer",
+  JSON.stringify(r.dualCheck));
+r = E.adjudicateDualStructures(["C[Si](O[SiH3])(O[SiH3])O[SiH3]"],
+  [{ error: "skipped" }]);
+check("多硅怪结构判噪声标bothInvalid", r.dualCheck.bothInvalid.length === 1,
+  JSON.stringify(r.structures));
+r = E.adjudicateDualStructures(["CC(C)(C)C(=[Os])C"], [{ error: "skipped" }]);
+check("Os怪结构判噪声标bothInvalid", r.dualCheck.bothInvalid.length === 1,
+  JSON.stringify(r.structures));
+check("质量分-正常结构高", E.recognitionQuality(["CC(=O)O", "c1ccccc1O"]) === 20);
+check("质量分-同位素重复怪元素低",
+  E.recognitionQuality(["C[Si](C)C", "C[Si](C)C", "CC([2H])O"]) < 18,
+  String(E.recognitionQuality(["C[Si](C)C", "C[Si](C)C", "CC([2H])O"])));
+
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);
