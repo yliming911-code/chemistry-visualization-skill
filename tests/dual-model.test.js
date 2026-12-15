@@ -175,6 +175,17 @@ check("重氮盐-同位素假象修复、真标记保留",
   E.cleanedDecimerSmiles("CC(=O)[18O]") === "CC(=O)[18O]",
   E.cleanedDecimerSmiles("C1=CC=C(C=C1)[13N]=[13CH2]"));
 
+/* 12. 产物漏认合并（Sandmeyer：首轮只认重氮盐，放大重认补氯苯） */
+let merged = E.mergeRecognizedStructures(
+  ["C1=CC=C(C=C1)[N+]#N"],
+  ["c1ccccc1[N+]#N", "C1=CC=C(C=C1)Cl"]);
+check("漏认合并-补产物且同构去重保序",
+  merged.length === 2 && /\[N\+\]#N/.test(merged[0]) &&
+  merged[1] === "C1=CC=C(C=C1)Cl", JSON.stringify(merged));
+merged = E.mergeRecognizedStructures(["CCO"], ["OCC"]);
+check("漏认合并-重认无新结构不重复", merged.length === 1,
+  JSON.stringify(merged));
+
 console.warn = realWarn;
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);
