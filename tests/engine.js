@@ -64,10 +64,11 @@ function loadEngine() {
     "prepareLockedContext, executeLockedAnswer, executeLockedAnswerOnce," +
     "validateMechanismStep, parseSMILES, identityFingerprint, smilesIdentity," +
     "structureValenceIssue, structCounts, totalCharge, inferLockedStepType," +
-    "adjudicateDualStructures, dualCandidateInfo, cleanedDecimerSmiles," +
+    "adjudicateDualStructures, dualCandidateInfo, cleanedDecimerSmiles, repairLabelStubStructures," +
     "mergeRecognizedStructures, mechanismDiagramHTML, recognitionQuality," +
     "decimerReviewHTML, detectPhotoOrientation, orientationScore, rotateGray," +
-    "cleanPhotoPixels," +
+    "cleanPhotoPixels, grayscalePhotoPixels, expandAbbreviationLabel," +
+    "applyRDKitVerdicts, validateRecognitionWithRDKitJs, loadRDKitJs," +
     "LOCKED_STEP_TYPES, LOCKED_REAGENTS };";
 
   const storage = {

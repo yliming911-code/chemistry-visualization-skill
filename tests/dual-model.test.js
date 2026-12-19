@@ -222,5 +222,43 @@ check("质量分-同位素重复怪元素低",
   E.recognitionQuality(["C[Si](C)C", "C[Si](C)C", "CC([2H])O"]) < 18,
   String(E.recognitionQuality(["C[Si](C)C", "C[Si](C)C", "CC([2H])O"])));
 
+/* 2026-12-16 选优修复: 怪结构罚分扩充 */
+check("质量分-硼磷怪结构扣分",
+  E.recognitionQuality(["CB(=O)Cl", "CP(=O)Cl"]) <
+  E.recognitionQuality(["CC(=O)Cl", "CC(=O)O"]));
+check("质量分-同位素逐个扣分",
+  E.recognitionQuality(["CC([2H])([2H])O"]) <
+  E.recognitionQuality(["CC([2H])O"]));
+
+/* 2026-12-19 Neal 实测 Arndt–Eistert：产物 CH2CONH2 文字标签被
+   切丢、DECIMER 只认出甲基环己烷，转述交叉嫁接修复 */
+var grafted = E.repairLabelStubStructures(
+  "环己基甲酰氯 COCl + CH2N2 --NH3/Ag2O--> 产物 CH2CONH2",
+  ["C1CCC(CC1)C(=O)Cl", "CC1CCCCC1"]);
+check("文字标签嫁接-CH2CONH2头桩",
+  grafted[0] === "C1CCC(CC1)C(=O)Cl" && grafted[1] === "NC(=O)CC1CCCCC1",
+  JSON.stringify(grafted));
+check("文字标签嫁接-CH2CONH2尾桩",
+  E.repairLabelStubStructures("产物 CH2CONH2", ["C1CCCCC1C"])[0] ===
+  "C1CCCCC1CC(=O)N");
+check("文字标签嫁接-苯环甲基桩",
+  E.repairLabelStubStructures("产物 CH2CONH2", ["Cc1ccccc1"])[0] ===
+  "NC(=O)Cc1ccccc1");
+check("文字标签嫁接-无标签不误修甲基环己烷",
+  E.repairLabelStubStructures("甲基环己烷溴代", ["CC1CCCCC1"])[0] ===
+  "CC1CCCCC1");
+check("文字标签嫁接-官能团已认出不重复嫁接",
+  E.repairLabelStubStructures("产物 CH2CONH2",
+    ["NC(=O)CC1CCCCC1", "CC1CCCCC1"])[1] === "CC1CCCCC1");
+check("文字标签嫁接-COCl已认出不嫁接",
+  E.repairLabelStubStructures("起始物 COCl",
+    ["C1CCC(CC1)C(=O)Cl", "CC1CCCCC1"])[1] === "CC1CCCCC1");
+check("文字标签嫁接-CH2CO2Et酯产物",
+  E.repairLabelStubStructures("产物 CH2CO2Et", ["CC1CCCCC1"])[0] ===
+  "CCOC(=O)CC1CCCCC1");
+check("文字标签嫁接-CH2COOCH3酯产物",
+  E.repairLabelStubStructures("产物 CH2COOCH3", ["Cc1ccccc1"])[0] ===
+  "COC(=O)Cc1ccccc1");
+
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);
