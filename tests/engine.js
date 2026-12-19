@@ -66,6 +66,7 @@ function loadEngine() {
     "structureValenceIssue, structCounts, totalCharge, inferLockedStepType," +
     "adjudicateDualStructures, dualCandidateInfo, cleanedDecimerSmiles, repairLabelStubStructures," +
     "mergeRecognizedStructures, mechanismDiagramHTML, recognitionQuality," +
+    "recognizeSelective, recognitionHighQuality," +
     "decimerReviewHTML, detectPhotoOrientation, orientationScore, rotateGray," +
     "cleanPhotoPixels, grayscalePhotoPixels, expandAbbreviationLabel," +
     "applyRDKitVerdicts, validateRecognitionWithRDKitJs, loadRDKitJs," +
