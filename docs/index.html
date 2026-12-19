@@ -22237,8 +22237,11 @@
                 };
                 if (!alt || !alt.toBlob) { withGray(null, null); return; }
                 alt.toBlob(function (altBlob) {
-                  if (!big.toBlob) { withGray(altBlob, null); return; }
-                  big.toBlob(function (origBlob) {
+                  /* orig 备图也压到长边 1600（与主图同口径）：2048
+                     送认更慢且烯二醇实测 1600 认得更稳 */
+                  var origCanvas = render(1600);
+                  if (!origCanvas.toBlob) { withGray(altBlob, null); return; }
+                  origCanvas.toBlob(function (origBlob) {
                     withGray(altBlob, origBlob);
                   }, "image/jpeg", 0.92);
                 }, "image/jpeg", 0.92);
@@ -22446,7 +22449,159 @@
       });
       return score;
     }
-    function recognizeWithDecimer(control, onState, blobOverride, isRetry) {
+    /* 选择性双跑编排（2026-12-20 提速）：以前每张变体图都双模型
+       +OCR 全跑，ab96 全集单图 37-1672 秒（服务端均值 138 秒）。
+       现在主图先单模型快跑（DECIMER+OCR），质量分高直接过；
+       可疑才依次换原图/去色/方向变体单模型重认（变体不跑
+       OCR、不用双模型），变体一达标就停；赢家仍可疑才对赢家
+       图补跑一次双模型裁决。once(blob, mode) 由调用方注入，
+       mode: fast=DECIMER+OCR / variant=仅 DECIMER /
+       dual=DECIMER+MolScribe。纯编排逻辑可单测（假 once 计数）。 */
+    function recognitionHighQuality(result) {
+      return !!(result && result.structures && result.structures.length &&
+        result._quality >= 9 * result.structures.length);
+    }
+    function recognizeSelective(once, blobs, opts) {
+      opts = opts || {};
+      var onState = opts.onState || function () {};
+      var now = opts.now || function () { return Date.now(); };
+      var startedAt = now();
+      function elapsedS() { return (now() - startedAt) / 1000; }
+      /* 软预算：变体/双模型只在预算内新开一轮，已开的轮次跑完
+         为止。DECIMER 本身在服务端不可中断，硬上限靠这里不再
+         叠加新轮次（旧版最坏叠 4 轮双模型）。 */
+      var VARIANT_BUDGET_S = 180, ALT_BUDGET_S = 150, DUAL_BUDGET_S = 240;
+      function dualWinner(best, bestBlob) {
+        if (recognitionHighQuality({ structures: best.structures,
+              _quality: best._rawQuality == null ? best._quality
+                : best._rawQuality })) return Promise.resolve(best);
+        if (!bestBlob || elapsedS() > DUAL_BUDGET_S) {
+          if (window.console && console.info) {
+            console.info("[recognize] selective: dual skipped, elapsed=" +
+              Math.round(elapsedS()) + "s q=" + best._quality);
+          }
+          return Promise.resolve(best);
+        }
+        onState("DECIMER：结果仍可疑，补跑一次双模型校验…");
+        return once(bestBlob, "dual").then(function (dual) {
+          if (window.console && console.info) {
+            console.info("[recognize] selective dual: best q=" +
+              best._quality + " dual q=" + dual._quality +
+              " elapsed=" + Math.round(elapsedS()) + "s");
+          }
+          /* 双模型裁决结果质量明显更差时保留单模型赢家，避免
+             MolScribe 误认把已选优结果带偏；接近或更好时用
+             双模型版（它能救回 DECIMER 无效段、拦截合法错骨架） */
+          if (dual.structures.length &&
+              dual._quality >= best._rawQuality - 4) return dual;
+          return best;
+        }).catch(function () { return best; });
+      }
+      return once(blobs.main, "fast").then(function (main) {
+        main._rawQuality = main._quality;
+        /* 产物漏认兜底（Sandmeyer 实测：宽幅反应式只认出重氮盐、
+           氯苯漏掉）：宽高比像反应式却只认出至多一个可用结构时，
+           放大版重认并合并。这一支本身已可疑，放大版直接双模型 */
+        if (blobs.variant && main._usable <= 1 && (opts.aspect || 1) >= 1.8) {
+          onState("DECIMER：反应式只认出一个结构，放大重认一次防漏产物…");
+          return once(blobs.variant, "dual").then(function (retry) {
+            var merged = mergeRecognizedStructures(
+              main.structures, retry.structures);
+            if (window.console && console.info) {
+              console.info("[recognize] wide-scheme retry: first=" +
+                main.structures.length + " retry=" +
+                retry.structures.length + " merged=" + merged.length);
+            }
+            if (merged.length > main.structures.length) {
+              main.structures = merged;
+              main._usable = merged.length;
+              main._quality = recognitionQuality(merged);
+              main._rawQuality = main._quality;
+              main.dualCheck = { status: "merged", checked: 0,
+                agreed: 0, disagreed: 0, rescued: 0, allAgree: false,
+                bothInvalid: [], items: [] };
+            }
+            return main;
+          }).catch(function () { return main; });
+        }
+        var noiseRatio = main._noiseRatio == null ? 0 : main._noiseRatio;
+        if (recognitionHighQuality(main) && main._usable > 0 &&
+            noiseRatio < 0.67) {
+          if (window.console && console.info) {
+            console.info("[recognize] selective: high quality single-model" +
+              " pass q=" + main._quality + " n=" + main.structures.length +
+              " elapsed=" + Math.round(elapsedS()) + "s");
+          }
+          return main;
+        }
+        var suspicious = !main.structures.length ||
+          main._quality < 9 * main.structures.length;
+        var candidates = [
+          { blob: blobs.orig, kind: "orig",
+            bonus: opts.rotation ? 0 : 4 },
+          /* 去色视图：彩色印刷被清理/颜色干扰时灰度图常认得更稳 */
+          { blob: blobs.gray, kind: "gray", bonus: 2 },
+          { blob: blobs.alt, kind: "alt", alt: true,
+            bonus: opts.rotation ? 0 : -20 }
+        ].filter(function (c) { return c.blob; });
+        if (suspicious && candidates.length) {
+          onState("DECIMER：认图结果可疑，换原图/去色图/方向重认内部选优…");
+          var best = main, bestBlob = blobs.main, bestEff = main._quality;
+          var tryNext = function (idx) {
+            if (idx >= candidates.length) return dualWinner(best, bestBlob);
+            var cand = candidates[idx];
+            /* 正图判向时 alt 是倒置图，认出的合法怪结构常虚高；
+               已有结果 decent 就不让 alt 抢选，极差时才救回 */
+            if (cand.alt && !opts.rotation && bestEff >= 20) {
+              return tryNext(idx + 1);
+            }
+            if (idx > 0 && elapsedS() > VARIANT_BUDGET_S) {
+              return dualWinner(best, bestBlob);
+            }
+            if (cand.alt && elapsedS() > ALT_BUDGET_S) {
+              return dualWinner(best, bestBlob);
+            }
+            return once(cand.blob, "variant").then(function (retry) {
+              retry._rawQuality = retry._quality;
+              var eff = retry._quality + cand.bonus;
+              if (window.console && console.info) {
+                console.info("[recognize] selective variant " + cand.kind +
+                  ": eff q=" + eff + " best q=" + bestEff +
+                  " elapsed=" + Math.round(elapsedS()) + "s");
+              }
+              if (eff > bestEff ||
+                  (eff === bestEff &&
+                   retry.structures.length > best.structures.length)) {
+                best = retry; bestBlob = cand.blob; bestEff = eff;
+                best._quality = eff;
+              }
+              /* 变体已达标且就是当前赢家：停，不再叠变体/双模型 */
+              if (best === retry && recognitionHighQuality(
+                    { structures: retry.structures,
+                      _quality: retry._rawQuality })) {
+                return best;
+              }
+              return tryNext(idx + 1);
+            }).catch(function () { return tryNext(idx + 1); });
+          };
+          return tryNext(0);
+        }
+        if (suspicious) return dualWinner(main, blobs.main);
+        /* 清理误伤兜底：主图无一可用或噪声占绝大多数时换宽松版；
+           这一支已可疑，宽松版直接双模型 */
+        if (blobs.loose && (main._usable <= 0 || noiseRatio >= 0.67)) {
+          onState("DECIMER：清理版认出的结构噪声偏多，换宽松版重试一次…");
+          return once(blobs.loose, "dual").then(function (retry) {
+            var mainScore = main._usable * 2 - main._noiseCount;
+            var retryScore = (retry._usable || 0) * 2 -
+              (retry._noiseCount || 0);
+            return retryScore > mainScore ? retry : main;
+          }).catch(function () { return main; });
+        }
+        return main;
+      });
+    }
+    function recognizeWithDecimer(control, onState) {
       function opts(extra) {
         if (control.controller) extra.signal = control.controller.signal;
         return extra;
@@ -22455,146 +22610,87 @@
         if (!resp.ok) throw new Error("DECIMER " + what + "返回了 " + resp.status);
         return resp;
       }
-      onState("DECIMER：正在上传图片认结构…");
-      var form = new FormData();
-      form.append("files", blobOverride || photoImageBlob(), "question.jpg");
-      return fetch(DECIMER_URL + "/upload", opts({ method: "POST", body: form }))
-        .then(function (resp) { return check(resp, "上传").json(); })
-        .then(function (uploaded) {
-          var first = Array.isArray(uploaded) ? uploaded[0] : uploaded;
-          var path = typeof first === "string" ? first : first && (first.path || first.name);
-          if (!path) throw new Error("DECIMER 上传没拿到文件路径");
-          onState("DECIMER：图片已上传，正在切割并识别结构，CPU 上跑可能要几分钟…");
-          return fetch(DECIMER_URL + "/call/recognize", opts({
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ data: [{
-              path: path, orig_name: "question.jpg", mime_type: "image/jpeg",
-              meta: { _type: "gradio.FileData" }
-            }] })
-          }));
-        })
-        .then(function (resp) { return check(resp, "调用").json(); })
-        .then(function (queued) {
-          if (!queued || !queued.event_id) throw new Error("DECIMER 没给出任务编号");
-          return fetch(DECIMER_URL + "/call/recognize/" + encodeURIComponent(queued.event_id),
-            opts({ headers: { "Accept": "text/event-stream" } }));
-        })
-        .then(function (resp) { return readDecimerEvents(check(resp, "结果")); })
-        .then(function (payload) {
-          var out = Array.isArray(payload) ? payload[0] : payload;
-          if (!out || out.error) throw new Error("DECIMER 识别出错");
-          var list = Array.isArray(out.structures) ? out.structures : [];
-          if (Array.isArray(out.validated)) {
-            list = list.map(function (smiles, i) {
-              return { smiles: smiles, validated: out.validated[i] };
-            });
-          }
-          /* 双模型裁决：molscribe 在场时两份过校验、规范化比对、
-             分歧自动裁决；缺失/失败静默降级，行为与旧版一致
-             （RDKit 清洗字段优先，前端同口径兜一遍，清洗不了的
-             保留原文让用户在核对卡改）。返回 {structures, dualCheck} */
-          var result = adjudicateDualStructures(list, out.molscribe);
-          /* 清理误伤兜底：主图（强清理）认出的结构无一可用或
-             噪声占绝大多数时，自动换宽松清理版重试一次，取
-             可用结构更多、噪声更少的一份；只重试一次，不弹窗 */
-          var noiseCount = list.filter(function (item) {
-            return implausibleSmilesNoise(decimerItemSmiles(item));
-          }).length;
-          var usable = result.structures.length -
-            (result.dualCheck.bothInvalid || []).length;
-          result._noiseCount = noiseCount;
-          result._usable = usable;
-          var noiseRatio = list.length ? noiseCount / list.length : 1;
-          /* 产物漏认兜底（Sandmeyer 实测：宽幅反应式只认出重氮盐、
-             氯苯漏掉）：宽高比像反应式却只认出至多一个可用结构时，
-             换放大+白边版重认一次并合并新结构。单结构题多半不宽，
-             不为它多等一轮 */
-          if (!isRetry && photoDecimerVariantBlob && usable <= 1 &&
-              photoAspect >= 1.8) {
-            onState("DECIMER：反应式只认出一个结构，放大重认一次防漏产物…");
-            return recognizeWithDecimer(control, onState,
-              photoDecimerVariantBlob, true).then(function (retry) {
-              var merged = mergeRecognizedStructures(
-                result.structures, retry.structures);
-              if (window.console && console.info) {
-                console.info("[recognize] wide-scheme retry: first=" +
-                  result.structures.length + " retry=" +
-                  retry.structures.length + " merged=" + merged.length);
-              }
-              if (merged.length > result.structures.length) {
-                result.structures = merged;
-                result._usable = merged.length;
-                result.dualCheck = { status: "merged", checked: 0,
-                  agreed: 0, disagreed: 0, rescued: 0, allAgree: false,
-                  bothInvalid: [], items: [] };
-              }
-              return result;
-            }).catch(function () { return result; });
-          }
-          result._quality = recognitionQuality(result.structures);
-          var suspicious = !result.structures.length ||
-            result._quality < 9 * result.structures.length;
-          if (!isRetry && suspicious &&
-              (photoDecimerAltBlob || photoDecimerOrigBlob ||
-               photoDecimerGrayBlob)) {
-            onState("DECIMER：认图结果可疑，换原图/去色图/方向重认内部选优…");
-            /* orig 优先: 彩色印刷被清理误伤是实证大类, 原图候选
-               先跑且选优时给小额优先分; alt 治方向误转仍保留。 */
-            var candidates = [
-              { blob: photoDecimerOrigBlob,
-                bonus: photoRotation ? 0 : 4 },
-              /* 去色视图：彩色印刷被清理/颜色干扰时灰度图常
-                 认得更稳，给小额优先分，仍靠质量分内部选优 */
-              { blob: photoDecimerGrayBlob, gray: true, bonus: 2 },
-              { blob: photoDecimerAltBlob, alt: true,
-                bonus: photoRotation ? 0 : -20 }
-            ].filter(function (c) { return c.blob; });
-            var tryNext = function (idx, best) {
-              if (idx >= candidates.length) return Promise.resolve(best);
-              /* 正图判向时 alt 是倒置图, 认出的合法怪结构常虚高;
-                 主/原图已 decent 就不让 alt 抢选, 极差时才救回 */
-              if (candidates[idx].alt && !photoRotation &&
-                  best._quality >= 20) return tryNext(idx + 1, best);
-              return recognizeWithDecimer(control, onState,
-                candidates[idx].blob, true).then(function (retry) {
-                retry._quality = recognitionQuality(retry.structures) +
-                  candidates[idx].bonus;
-                if (window.console && console.info) {
-                  console.info("[recognize] quality retry " + idx +
-                    ": main q=" + best._quality + " n=" +
-                    best.structures.length + " retry q=" + retry._quality +
-                    " n=" + retry.structures.length);
-                }
-                var better = retry._quality > best._quality ||
-                  (retry._quality === best._quality &&
-                   retry.structures.length > best.structures.length);
-                return tryNext(idx + 1, better ? retry : best);
-              }).catch(function () { return tryNext(idx + 1, best); });
-            };
-            return tryNext(0, result);
-          }
-          if (!isRetry && photoDecimerFallbackBlob &&
-              (usable <= 0 || noiseRatio >= 0.67)) {
-            onState("DECIMER：清理版认出的结构噪声偏多，换宽松版重试一次…");
-            return recognizeWithDecimer(control, onState,
-              photoDecimerFallbackBlob, true).then(function (retry) {
-              var mainScore = usable * 2 - noiseCount;
-              var retryScore = (retry._usable || 0) * 2 -
-                (retry._noiseCount || 0);
-              if (window.console && console.info) {
-                console.info("[clean-photo] retry loose: main usable=" +
-                  usable + " noise=" + noiseCount + ", loose usable=" +
-                  retry._usable + " noise=" + retry._noiseCount +
-                  " -> " + (retryScore > mainScore ? "loose" : "main"));
-              }
-              return retryScore > mainScore ? retry : result;
-            }).catch(function () { return result; });
-          }
-          return result;
-        });
+      var ENDPOINTS = { fast: "recognize_fast",
+        variant: "recognize_variant", dual: "recognize_dual",
+        legacy: "recognize" };
+      function once(blob, mode) {
+        var endpoint = ENDPOINTS[mode] || ENDPOINTS.legacy;
+        onState(mode === "fast"
+          ? "DECIMER：正在上传图片认结构…"
+          : "DECIMER：正在重认结构（" + mode + "）…");
+        var form = new FormData();
+        form.append("files", blob, "question.jpg");
+        return fetch(DECIMER_URL + "/upload", opts({ method: "POST", body: form }))
+          .then(function (resp) { return check(resp, "上传").json(); })
+          .then(function (uploaded) {
+            var first = Array.isArray(uploaded) ? uploaded[0] : uploaded;
+            var path = typeof first === "string" ? first : first && (first.path || first.name);
+            if (!path) throw new Error("DECIMER 上传没拿到文件路径");
+            onState("DECIMER：图片已上传，正在切割并识别结构，CPU 上跑可能要几分钟…");
+            return fetch(DECIMER_URL + "/call/" + endpoint, opts({
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ data: [{
+                path: path, orig_name: "question.jpg", mime_type: "image/jpeg",
+                meta: { _type: "gradio.FileData" }
+              }] })
+            }));
+          })
+          .then(function (resp) { return check(resp, "调用").json(); })
+          .then(function (queued) {
+            if (!queued || !queued.event_id) throw new Error("DECIMER 没给出任务编号");
+            return fetch(DECIMER_URL + "/call/" + endpoint + "/" +
+              encodeURIComponent(queued.event_id),
+              opts({ headers: { "Accept": "text/event-stream" } }));
+          })
+          .then(function (resp) { return readDecimerEvents(check(resp, "结果")); })
+          .then(function (payload) {
+            var out = Array.isArray(payload) ? payload[0] : payload;
+            if (!out || out.error) throw new Error("DECIMER 识别出错");
+            var list = Array.isArray(out.structures) ? out.structures : [];
+            if (Array.isArray(out.validated)) {
+              list = list.map(function (smiles, i) {
+                return { smiles: smiles, validated: out.validated[i] };
+              });
+            }
+            /* 双模型裁决：molscribe 在场时两份过校验、规范化比对、
+               分歧自动裁决；fast/variant 模式服务端明确 skipped，
+               静默只用 DECIMER，不冒充双重校验 */
+            var result = adjudicateDualStructures(list, out.molscribe);
+            var noiseCount = list.filter(function (item) {
+              return implausibleSmilesNoise(decimerItemSmiles(item));
+            }).length;
+            result._noiseCount = noiseCount;
+            result._noiseRatio = list.length ? noiseCount / list.length : 1;
+            result._usable = result.structures.length -
+              ((result.dualCheck && result.dualCheck.bothInvalid) || []).length;
+            result._quality = recognitionQuality(result.structures);
+            result._rawQuality = result._quality;
+            result._mode = out.mode || mode;
+            result._ocrTokens = out.ocr_tokens || null;
+            result._timings = out.timings || null;
+            return result;
+          })
+          .catch(function (err) {
+            /* 服务端还没部署选择性端点（404/422）时退回旧 recognize
+               双模型端点，保证页面先同步也不断链 */
+            if (mode !== "legacy" &&
+                /返回了 (404|422)/.test(String(err && err.message))) {
+              return once(blob, "legacy");
+            }
+            throw err;
+          });
+      }
+      return recognizeSelective(once, {
+        main: photoImageBlob(),
+        orig: photoDecimerOrigBlob,
+        gray: photoDecimerGrayBlob,
+        alt: photoDecimerAltBlob,
+        variant: photoDecimerVariantBlob,
+        loose: photoDecimerFallbackBlob
+      }, { aspect: photoAspect, rotation: photoRotation,
+           onState: onState });
     }
-
     function renderPhotoResult(host, data) {
       host.innerHTML = "";
       var card = el("article", "card result-card");
