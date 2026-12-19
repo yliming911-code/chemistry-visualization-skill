@@ -48,26 +48,41 @@ function runCase(c) {
     steps[steps.length - 2] &&
     steps[steps.length - 2]._type === "tetrahedral_collapse" &&
     /塌陷排出/.test(steps[steps.length - 2].label || "");
-  const autoSteps = autoCollapse ? [] : steps.slice(c.steps.length);
+  /* 程序补步（Arndt 少拆重氮碳去质子、烯酮捕获两性离子收尾等）
+     标题带「程序补步」或质子转移收尾的「中性产物」，可插在计划
+     中间或末尾；对齐时剔除多出的这类步，计划步仍逐一对类型 */
+  const isAutoStep = (s) => /程序补步/.test(s.label || "") ||
+    (s._type === "proton_transfer" && /中性产物/.test(s.label || ""));
+  const extra = steps.length - c.steps.length;
+  const aligned = [];
+  let skippedAuto = 0;
+  steps.forEach((s) => {
+    if (!autoCollapse && extra > 0 && skippedAuto < extra && isAutoStep(s)) {
+      skippedAuto++;
+      return;
+    }
+    aligned.push(s);
+  });
   if (steps.length < c.steps.length ||
-      !autoSteps.every((s) => s._type === "proton_transfer" &&
-        /中性产物/.test(s.label || ""))) {
+      (!autoCollapse && aligned.length !== c.steps.length)) {
     problems.push("执行步数 " + steps.length + " ≠ 计划 " + c.steps.length +
-      (autoSteps.length ? "（多出步：" +
-        autoSteps.map((s) => s._type + "/" + s.label).join(", ") + "）" : ""));
+      "（多出步：" + steps.filter(isAutoStep)
+        .map((s) => s._type + "/" + s.label).join(", ") + "）");
   }
   (out.givenChecks || []).forEach((g) => {
     if (!g.matched) problems.push("给定结构 " + g.id + "（" + g.role + "）未被生成物命中");
   });
-  steps.forEach((step, i) => {
-    const planIndex = autoCollapse && i === steps.length - 1
+  aligned.forEach((step, i) => {
+    const planIndex = autoCollapse && i === aligned.length - 1
       ? c.steps.length - 1 : i;
-    const wantType = autoCollapse && i === steps.length - 2
+    const wantType = autoCollapse && i === aligned.length - 2
       ? "tetrahedral_collapse"
       : c.steps[planIndex] && c.steps[planIndex][0];
     if (wantType && step._type !== wantType) {
       problems.push("第 " + (i + 1) + " 步类型 " + step._type + " ≠ 计划 " + wantType);
     }
+  });
+  steps.forEach((step, i) => {
     if (!step.arrows || !step.arrows.length) {
       problems.push("第 " + (i + 1) + " 步没有弯箭头");
     }
