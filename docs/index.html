@@ -4950,8 +4950,13 @@
     function atomLabelText(st, i) {
       var a = st.atoms[i], h = implicitH(st, i);
       var tag = isotopePrefix(a), star = a.mark ? "*" : "";
-      /* 标记碳不能再当普通顶点藏掉：¹³C、星号碳要写出来 */
-      if (a.el === "C" && st.atoms.length > 1 && !tag && !star) return null;
+      /* 标记碳不能再当普通顶点藏掉：¹³C、星号碳要写出来。
+         带电碳同理：重氮甲烷 ⁻CH2–N⁺≡N、氰根、烯醇负离子碳、
+         叶立德碳、碳正离子若藏成骨架顶点，图上只剩孤对红点和
+         飘在键旁的电荷号，C–N 键还会被标签裁剪吃得像断开
+         （Neal 2026-12-20 实测）。带电碳一律写 CHn 标签，
+         电荷由 labelSVGText 紧贴 C 画。 */
+      if (a.el === "C" && st.atoms.length > 1 && !tag && !star && !a.charge) return null;
       if (a.el === "H") return tag + "H" + star;
       if (st.atoms.length === 1 && a.el === "O" && h === 2 && !tag && !star) return "H2O";
       if (st.atoms.length === 1 && a.el === "O" && h === 3 && !tag && !star) return "H3O";
@@ -4987,7 +4992,9 @@
        指 O、N 时也不会先撞上氢。单独的水还是 H2O，O 在原子坐标上。 */
     function orientedAtomLabel(st, i, P, adj) {
       var text = atomLabelText(st, i), a = st.atoms[i], h = implicitH(st, i);
-      if (!text || !h || a.el === "H" || a.el === "C" || st.atoms.length === 1 ||
+      /* 带电碳标签（H2C⁻–N⁺≡N）氢也照同一规则翻边：键朝右时
+         写 H2C、电荷落在 C 右上贴着键端，不写 C⁻H2 把氢推到键上 */
+      if (!text || !h || a.el === "H" || st.atoms.length === 1 ||
           !adj[i].length) return text;
       var avgX = adj[i].reduce(function (sum, e) {
         var dx = P[e.to].x - P[i].x, dy = P[e.to].y - P[i].y;
