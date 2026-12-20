@@ -68,6 +68,63 @@ check("嫁接-已认对乙基不变丙基",
 check("嫁接-无标签不误修",
   graft("甲基环己烷溴代", ["CC1CCCCC1"])[0] === "CC1CCCCC1");
 
+/* 2b. ab96 分类扩充（2026-12-20）：词典扩充、图级嫁接
+   （杂原子结构甲基桩/自由基桩/Ph 误认末端 P）、OCR 词表
+   计数多桩、真甲基守卫、近失配伪影规范化 */
+check("词典-CF3/t-Bu/R2/凝聚式",
+  E.expandAbbreviationLabel("CF3") === "C(F)(F)F" &&
+  E.expandAbbreviationLabel("t-Bu") === "C(C)(C)C" &&
+  E.expandAbbreviationLabel("R2") === "C" &&
+  E.expandAbbreviationLabel("CH3CH2") === "CC" &&
+  E.expandAbbreviationLabel("SiMe3") === "[Si](C)(C)C");
+(function () {
+  const cf3 = E.repairLabelStubStructures("",
+    ["CC1=CC(=C(C=C1)Cl)N", "CC1=CC(=C(C=C1)Cl)C#N"],
+    [{ text: "CF3" }, { text: "CF3" }, { text: "NH2" }]);
+  check("图嫁接-CF3 两结构甲基桩按 OCR 次数补全",
+    cf3.every((x) => x.includes("C(F)(F)F")), cf3.join(" | "));
+  const once = E.repairLabelStubStructures("",
+    ["CC1=CC(=C(C=C1)Cl)N", "CC1=CC(=C(C=C1)Cl)C#N"],
+    [{ text: "CF3" }]);
+  check("图嫁接-CF3 只出现一次只补一个桩",
+    once.filter((x) => x.includes("C(F)(F)F")).length === 1,
+    once.join(" | "));
+})();
+check("图嫁接-CN 自由基桩得氰醇",
+  graft("氰醇 CN", ["CCC(O)[O]"])[0] === "CCC(O)C#N",
+  graft("氰醇 CN", ["CCC(O)[O]"])[0]);
+check("图嫁接-Cl 自由基桩得氯苯",
+  E.repairLabelStubStructures("", ["C1=CC=C(C=C1)[O]"],
+    [{ text: "Cl" }, { text: "Cl2" }])[0] === "C1=CC=C(C=C1)Cl");
+(function () {
+  const ph = E.repairLabelStubStructures("产物 Ph",
+    ["CC(CC(=O)P)(O)P"],
+    Array.from({ length: 6 }, () => ({ text: "Ph" })));
+  check("图嫁接-Ph 误认末端 P 逐个换苯环",
+    !/(?<![A-Za-z])P(?![a-z])/.test(ph[0]) &&
+    (ph[0].match(/c1ccccc1|c2ccccc2/g) || []).length === 2, ph[0]);
+})();
+check("守卫-真甲基不被 NH2/OH 标签抢嫁接",
+  graft("NH2", ["CC1=CC=C(C=C1)N"])[0] === "CC1=CC=C(C=C1)N" &&
+  graft("OH", ["CC1CCCCC1O"])[0] === "CC1CCCCC1O");
+check("守卫-环上两甲基桩不唯一不猜",
+  E.repairLabelStubStructures("", ["CC1=C(C)C=C(Cl)C=C1N"],
+    [{ text: "CF3" }])[0] === "CC1=C(C)C=C(Cl)C=C1N");
+check("守卫-(X=Cl,Br) 泛指 Br 不换甲苯真甲基",
+  graft("HX (X=Cl, Br)", ["C1=CC=C(C=C1)C"])[0] ===
+    "C1=CC=C(C=C1)C");
+check("伪影-重氮共振式/[NH]/不可能同位素规范化",
+  E.cleanedDecimerSmiles("C1=CC=C(C=C1)[NH+]=[N-]") ===
+    "C1=CC=C(C=C1)[N+]#N" &&
+  E.cleanedDecimerSmiles("C1=CC=C(C=C1)[NH]") ===
+    "C1=CC=C(C=C1)N" &&
+  E.cleanedDecimerSmiles("CC([76Br])C") === "CC(Br)C" &&
+  E.cleanedDecimerSmiles("CC([2H])C") === "CC([2H])C");
+check("分割兜底-合并落选候选过滤噪声碎片",
+  JSON.stringify(E.mergeCandidateStructures(["CCO"],
+    [["CC(=O)O", "C=C", "C[Si](C)(C)C", "CCO"]])) ===
+    JSON.stringify(["CCO", "CC(=O)O", "C[Si](C)(C)C"]));
+
 /* 3. 去色多视图像素：彩色变灰、暗线保持暗、白底保持白 */
 (function () {
   const src = new Uint8ClampedArray([

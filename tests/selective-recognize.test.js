@@ -98,6 +98,21 @@ const blobs = { main: "main", orig: "orig", gray: "gray", alt: "alt",
   check("无变体主图双模型", calls.join() === "main:fast,main:dual",
     calls.join());
 
+  /* 8. 分割兜底：赢家仍可疑时合并落选候选独有结构，
+        且主图 OCR 词表传给赢家（嫁接要用） */
+  calls = [];
+  out = await E.recognizeSelective(fakeOnce({
+    main: result(["CCO"], 2, { _ocrTokens: [{ text: "CF3" }] }),
+    orig: result(["CC(=O)O", "C[Si](C)C"], 12),
+    gray: result(["CCN"], 5),
+    alt: result(["CCC"], 1),
+    "orig:dual": result(["CC(=O)O"], 3) }, calls), blobs, {});
+  check("可疑赢家合并候选并集", out.structures.includes("CC(=O)O") &&
+    out.structures.includes("CCO") && out.structures.includes("CCN"),
+    out.structures.join());
+  check("OCR 词表传给赢家",
+    Array.isArray(out._ocrTokens) && out._ocrTokens[0].text === "CF3");
+
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   if (fail) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
