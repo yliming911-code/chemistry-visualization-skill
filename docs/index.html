@@ -7791,6 +7791,25 @@
        质量数；13C/18O/2H 真标记不动。 */
     function repairDiazoniumArtifacts(s) {
     var out = String(s || "");
+    /* ab96 近失配伪影（2026-12-20）：同分子式错在电荷/氢数/
+       不可能同位素上的有 25 例。重氮共振式 [NH+]=[N-] 是
+       Ph-N2+ 的误认写法，统一回三键；76Br/15H/18B/13N 这类
+       课本不可能出现的质量数是识别噪声摘掉（2H/13C/15N/18O
+       真标记不动）；[I-17] 这种电荷位数写反的摘掉假电荷数；
+       键合的 [Cl]/[Br] 方括号卤素、末端 [NH]/[NH2] 胺、
+       末端 [CH]/[CH2] 甲基桩按普通原子读，氢数才对得上。 */
+    out = out.replace(/\[NH\+\]=\[N-\]/g, "[N+]#N")
+      .replace(/\[N-\]=\[NH\+\]/g, "N#[N+]")
+      .replace(/\[(?:76Br|66Cl|124I|17I|18B|2N)\]/g,
+        function (m) { return m.replace(/\d+/, ""); })
+      .replace(/\[15H\]/g, "[H]")
+      .replace(/\[([A-Z][a-z]?)-\d{2,}\]/g, "[$1-]")
+      .replace(/\[([A-Z][a-z]?)\+\d{2,}\]/g, "[$1+]")
+      .replace(/\[(Cl|Br|F|I)\]/g, function (m, el, off, whole) {
+        return whole.length > m.length ? el : m;
+      })
+      .replace(/\[NH2?\](?=$|\))/g, "N")
+      .replace(/\[CH2?\](?=$|\))/g, "C");
     out = out.replace(/O\[(?:2H|3H)\]/g, "O")
       .replace(/\[O\+\]\[(?:2H|3H)\]/g, "[O+]")
       .replace(/\[13N\]=\[13CH2\]/g, "[N+]#N")
@@ -8000,19 +8019,86 @@
       CH2CO2H: "CC(=O)O", CH2NH2: "CN", CH2OH: "CO",
       COCl: "C(=O)Cl", CHO: "C=O", CN: "C#N",
       NO2: "[N+](=O)[O-]", Ts: "S(=O)(=O)c1ccc(C)cc1",
-      Ms: "S(=O)(=O)C", SO2Me: "S(=O)(=O)C"
+      Ms: "S(=O)(=O)C", SO2Me: "S(=O)(=O)C",
+      /* ab96 失败分类扩充（2026-12-20）：真实图里被切丢的文字
+         标签远不止 Me/Et/Ph——CF3 被切成环上甲基桩（Sandmeyer
+         氰化三结构全错）、t-Bu/Ph/CH2CH3 等缩写与凝聚式标签
+         （CH3CH2-、CH3O-、(CH3)3C-）同样高频。R/R1/R2/R'
+         按既定规则以甲基代替。连接点仍在片段第一个原子。 */
+      R: "C", "R'": "C", R1: "C", R2: "C",
+      nBu: "CCCC", sBu: "CC(C)CC", iBu: "CC(C)C",
+      CF3: "C(F)(F)F", OCF3: "OC(F)(F)F", CHF2: "C(F)F",
+      CH2Cl: "CCl", CH2Br: "CBr", CH2F: "CF", CH2I: "CI",
+      CH2Ph: "Cc1ccccc1", CH2CN: "CC#N", CH2CHO: "CC=O",
+      CO2tBu: "C(=O)OC(C)(C)C", CO2Bn: "C(=O)OCc1ccccc1",
+      CONHMe: "C(=O)NC", CONMe2: "C(=O)N(C)C",
+      COCH3: "C(C)=O", COPh: "C(=O)c1ccccc1", COEt: "C(=O)CC",
+      NHMe: "NC", NHEt: "NCC", NEt2: "N(CC)CC",
+      NHPh: "Nc1ccccc1", OPh: "Oc1ccccc1", SPh: "Sc1ccccc1",
+      OBn: "OCc1ccccc1", OTs: "OS(=O)(=O)c1ccc(C)cc1",
+      OMs: "OS(=O)(=O)C", OTf: "OS(=O)(=O)C(F)(F)F",
+      Tf: "S(=O)(=O)C(F)(F)F", AcO: "OC(C)=O",
+      Bz: "C(=O)c1ccccc1", OBz: "OC(=O)c1ccccc1",
+      Piv: "C(=O)C(C)(C)C",
+      Ns: "S(=O)(=O)c1ccc([N+](=O)[O-])cc1",
+      SiMe3: "[Si](C)(C)C", TMS: "[Si](C)(C)C",
+      TBS: "[Si](C)(C)C(C)(C)C", TBDMS: "[Si](C)(C)C(C)(C)C",
+      MOM: "COC", THP: "C1CCCCO1", PMB: "Cc1ccc(OC)cc1",
+      OPMB: "OCc1ccc(OC)cc1", Alloc: "C(=O)OCC=C",
+      N3: "N=[N+]=[N-]", SCN: "SC#N",
+      SO3H: "S(=O)(=O)O", SO2Cl: "S(=O)(=O)Cl",
+      SO2Ph: "S(=O)(=O)c1ccccc1", Bpin: "B1OC(C)(C)C(C)(C)O1",
+      Cl: "Cl", Br: "Br", F: "F", I: "I",
+      CH3CH2: "CC", CH3CH2CH2: "CCC", CH3O: "OC",
+      CH3CH2O: "OCC", OCH3: "OC", OCH2CH3: "OCC",
+      HOOC: "C(=O)O", H2N: "N", O2N: "[N+](=O)[O-]",
+      CH3CO: "C(C)=O", CH3S: "SC", CH3NH: "NC",
+      HOCH2: "CO", H2NCH2: "CN",
+      "(CH3)2CH": "C(C)C", "CH(CH3)2": "C(C)C",
+      "(CH3)3C": "C(C)(C)C", "C(CH3)3": "C(C)(C)C",
+      CH2CHCH2: "CC=C", CHCH2: "C=C"
     };
     function normalizeAbbreviationLabel(label) {
       return String(label || "").trim()
         .replace(/[₀-₉]/g, function (ch) {
           return String("₀₁₂₃₄₅₆₇₈₉".indexOf(ch));
         })
-        .replace(/[\s_-]/g, "")
+        .replace(/[′’]/g, "'")
+        .replace(/[\s_]/g, "")
+        .replace(/^(?:t|tert)-?Bu$/i, "tBu")
+        .replace(/^(?:i|iso)-?Pr$/i, "iPr")
+        .replace(/^(?:n|sec|s|i)-?Bu$/i, function (m) {
+          return m.charAt(0).toLowerCase() + "Bu";
+        })
+        .replace(/-/g, "")
         .replace(/^BOC$/, "Boc").replace(/^CBZ$/, "Cbz");
     }
     function expandAbbreviationLabel(label) {
       var key = normalizeAbbreviationLabel(label);
-      return ABBREVIATION_FRAGMENTS[key] || "";
+      if (ABBREVIATION_FRAGMENTS[key]) return ABBREVIATION_FRAGMENTS[key];
+      /* R3、R'' 等编号变体同样按甲基代替，不留空 */
+      if (/^R\d*'?$/.test(key)) return "C";
+      return "";
+    }
+    /* 标签在文本里出现几次：图上画几次、OCR 就该读到几次，
+       嫁接次数以此为上限（CF3 在反应式三结构上各画一次，
+       三个甲基桩都要补；只画一次就只补一个，防把真甲基
+       误嫁接）。短标签独立成词计数，长标签去空格计数；
+       R 排除 (R) 立体化学标记。 */
+    function abbreviationLabelOccurrences(label, rawText, compactText) {
+      var esc = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (label.length <= 3) {
+        var re = label === "R"
+          ? /(?<![A-Za-z0-9(])R(?![A-Za-z0-9)])/g
+          : new RegExp("(?<![A-Za-z0-9])" + esc +
+              "(?![A-Za-z0-9])", "g");
+        return (String(rawText || "").match(re) || []).length;
+      }
+      var hay = String(compactText || ""), n = 0, at = 0;
+      while ((at = hay.indexOf(label, at)) >= 0) {
+        n++; at += label.length;
+      }
+      return n;
     }
     /* 标签是否在转述里出现：长标签（CH2CONH2/CO2Et）按去空格
        文本找，容忍 OCR 把下标/空格拆开；短标签（Me/Et/Ph/Boc）
@@ -8090,42 +8176,266 @@
       if (/(?<=[\d)])C$/.test(smi)) return "tail";
       return null;
     }
-    function repairLabelStubStructures(transcript, structures) {
-      var rawText = String(transcript || "")
-        .replace(/[₀-₉]/g, function (ch) {
-          return String("₀₁₂₃₄₅₆₇₈₉".indexOf(ch));
+    /* 图级嫁接表（2026-12-20 ab96 分类后扩充）：旧字符串嫁接
+       只认纯碳氢结构的甲基桩，真实图里桩常挂在带杂原子的
+       结构上（CF3-氯苯胺被切成甲基-氯苯胺，含 N/Cl 不是纯
+       碳氢，旧逻辑根本不触发）；标签被切丢还常留末端自由基
+       桩（氰醇的 CN 切成 [O]、氯苯只剩苯环+[O]），Ph 标签
+       还会被认成末端磷原子（交叉羟醛 CC(CC(=O)P)(O)P）。
+       图级嫁接按图找桩：环/芳环上的唯一末端甲基、唯一末端
+       [O]/[C]/[N]/[S] 自由基桩、末端 P（只对 Ph），把词典
+       片段整段换上。严格条件不变：标签须在转述/OCR 里出现，
+       嫁接次数不超过标签出现次数减去已认出该官能团的结构
+       数，桩不唯一（环上两个甲基）就不猜。 */
+    var GRAPH_LABEL_GRAFTS = [
+      ["CF3", /C\(F\)\(F\)F|FC\(F\)\(F\)/],
+      ["OCF3", /OC\(F\)\(F\)F/], ["CHF2", /C\(F\)F/],
+      ["CH2Cl", /CCl/], ["CH2Br", /CBr/], ["CH2Ph", /Cc1ccccc1/],
+      ["CH2CN", /CC#N/], ["CO2tBu", /C\(=O\)OC\(C\)\(C\)C/],
+      ["CO2Bn", /C\(=O\)OCc1ccccc1/],
+      ["CONMe2", /C\(=O\)N\(C\)C/], ["CONHMe", /C\(=O\)NC/],
+      ["COCH3", /C\(C\)=O|CC\(=O\)/], ["COPh", /C\(=O\)c1ccccc1/],
+      ["NHMe", /NC$|CNC/], ["NHEt", /NCC/], ["NEt2", /N\(CC\)CC/],
+      ["NHPh", /Nc1ccccc1/], ["OPh", /Oc1ccccc1/],
+      ["SPh", /Sc1ccccc1/], ["OBn", /OCc1ccccc1/],
+      ["OTs", /OS\(=O\)\(=O\)c1ccc\(C\)cc1/],
+      ["OTf", /OS\(=O\)\(=O\)C\(F\)\(F\)F/],
+      ["Tf", /S\(=O\)\(=O\)C\(F\)\(F\)F/],
+      ["AcO", /OC\(C\)=O|CC\(=O\)O/],
+      ["Bz", /C\(=O\)c1ccccc1/], ["OBz", /OC\(=O\)c1ccccc1/],
+      ["Piv", /C\(=O\)C\(C\)\(C\)C/],
+      ["SiMe3", /\[Si\]\(C\)\(C\)C/], ["TMS", /\[Si\]\(C\)\(C\)C/],
+      ["TBS", /\[Si\]\(C\)\(C\)C\(C\)\(C\)C/],
+      ["MOM", /COC/], ["PMB", /Cc1ccc\(OC\)cc1/],
+      ["Alloc", /C\(=O\)OCC=C/], ["N3", /N=\[N\+\]=\[N-\]/],
+      ["SCN", /SC#N/], ["SO3H", /S\(=O\)\(=O\)O/],
+      ["SO2Cl", /S\(=O\)\(=O\)Cl/], ["Bpin", /B1OC\(C\)\(C\)/],
+      ["nBu", /CCCC[Cc]/], ["sBu", /CC\(C\)CC/], ["iBu", /CC\(C\)C/],
+      ["CH3CH2CH2", /CCC[Cc]/], ["CH3CH2", /(^CC[Cc]\d|^CCc|\dCC$)/],
+      ["CH3CH2O", /CCOc|CCOC|OCC$/], ["OCH2CH3", /CCOc|CCOC|OCC$/],
+      ["CH3O", /COc|COC|OC$/], ["OCH3", /COc|COC|OC$/],
+      ["HOOC", /C\(=O\)O/], ["H2N", /N/], ["O2N", /\[N\+\]\(=O\)/],
+      ["CH3CO", /C\(C\)=O|CC\(=O\)/], ["CH3S", /SC$|CS[^a-z]/],
+      ["CH3NH", /NC$|CNC/], ["HOCH2", /CO|OC/],
+      ["(CH3)3C", /C\(C\)\(C\)C|CC\(C\)\(C\)/],
+      ["C(CH3)3", /C\(C\)\(C\)C|CC\(C\)\(C\)/],
+      ["(CH3)2CH", /C\(C\)C|CC\(C\)/],
+      ["CH(CH3)2", /C\(C\)C|CC\(C\)/],
+      ["CH2CHCH2", /CC=C/], ["CHCH2", /C=C/],
+      ["Cl", /Cl/], ["Br", /Br/], ["F", /F/], ["I", /I/],
+      ["R", /$^/], ["R1", /$^/], ["R2", /$^/]
+    ];
+    var graphStubCache = {};
+    function graphStubCandidates(smi) {
+      if (graphStubCache[smi]) return graphStubCache[smi];
+      var st;
+      try { st = parseSMILES(smi); }
+      catch (e) { graphStubCache[smi] = []; return []; }
+      var adj = st.atoms.map(function () { return []; });
+      st.bonds.forEach(function (b) {
+        adj[b.a].push({ to: b.b, order: b.order });
+        adj[b.b].push({ to: b.a, order: b.order });
+      });
+      function inRing(i) {
+        /* i 的任意两个邻居之间有不经过 i 的通路，i 就在环上；
+           邻居里可能有甲基桩这种叶原子，要逐对试不能只试前两个 */
+        var nbrs = adj[i].map(function (e) { return e.to; });
+        if (nbrs.length < 2) return false;
+        for (var a = 0; a < nbrs.length; a++) {
+          var seen = {}, stack = [nbrs[a]];
+          seen[nbrs[a]] = 1; seen[i] = 1;
+          while (stack.length) {
+            var u = stack.pop();
+            if (u !== nbrs[a] && nbrs.indexOf(u) >= 0) return true;
+            adj[u].forEach(function (e) {
+              if (!seen[e.to]) { seen[e.to] = 1; stack.push(e.to); }
+            });
+          }
+        }
+        return false;
+      }
+      var methyl = [], radical = [], phosphorus = [];
+      st.atoms.forEach(function (a, i) {
+        if (adj[i].length !== 1 || adj[i][0].order !== 1) return;
+        var nbr = adj[i][0].to, na = st.atoms[nbr];
+        if (a.el === "C" && !a.charge && !a.iso && a.h == null &&
+            (na.ar || inRing(nbr)) && !inRing(i)) {
+          methyl.push({ atom: i, neighbor: nbr, kind: "methyl" });
+        } else if (/^(O|C|N|S)$/.test(a.el) && !a.charge &&
+            a.h === 0 && na.el === "C") {
+          radical.push({ atom: i, neighbor: nbr, kind: "radical" });
+        } else if (a.el === "P" && !a.charge) {
+          phosphorus.push({ atom: i, neighbor: nbr, kind: "phosphorus" });
+        }
+      });
+      var found = methyl.concat(radical, phosphorus);
+      if (Object.keys(graphStubCache).length > 200) graphStubCache = {};
+      graphStubCache[smi] = found;
+      return found;
+    }
+    function graftFragmentOnStub(smi, stub, fragment) {
+      var st, frag;
+      try {
+        st = parseSMILES(smi); frag = parseSMILES(fragment);
+      } catch (e) { return ""; }
+      var remap = {}, atoms = [], bonds = [];
+      st.atoms.forEach(function (a, i) {
+        if (i === stub.atom) return;
+        remap[i] = atoms.length;
+        atoms.push({ el: a.el, x: 0, y: 0, charge: a.charge || 0,
+          ar: !!a.ar, h: a.h == null ? null : a.h,
+          iso: a.iso || 0, mark: a.mark || 0,
+          radical: !!a.radical, chiral: a.chiral || null });
+      });
+      /* 手性配体编号随重排走，桩原子不在配体里才保留 */
+      atoms.forEach(function (a) {
+        if (!a.chiral) return;
+        var order = a.chiral.order.map(function (r) {
+          return r === "H" ? "H" : remap[r];
         });
+        a.chiral = order.indexOf(undefined) >= 0 ? null
+          : { dir: a.chiral.dir, order: order };
+      });
+      st.bonds.forEach(function (b) {
+        if (b.a === stub.atom || b.b === stub.atom) return;
+        bonds.push({ a: remap[b.a], b: remap[b.b], order: b.order });
+      });
+      var base = atoms.length;
+      frag.atoms.forEach(function (a) {
+        atoms.push({ el: a.el, x: 0, y: 0, charge: a.charge || 0,
+          ar: !!a.ar, h: a.h == null ? null : a.h,
+          iso: a.iso || 0, mark: a.mark || 0,
+          radical: !!a.radical, chiral: null });
+      });
+      frag.bonds.forEach(function (b) {
+        bonds.push({ a: base + b.a, b: base + b.b, order: b.order });
+      });
+      bonds.push({ a: remap[stub.neighbor], b: base, order: 1 });
+      var out = toSMILES({ atoms: atoms, bonds: bonds });
+      try {
+        var info = dualCandidateInfo(out);
+        return info && info.valid ? out : "";
+      } catch (e) { return ""; }
+    }
+    function repairLabelStubStructures(transcript, structures, ocrTokens) {
+      function normalizeText(t) {
+        return String(t || "")
+          .replace(/[₀-₉]/g, function (ch) {
+            return String("₀₁₂₃₄₅₆₇₈₉".indexOf(ch));
+          })
+          .replace(/[′’]/g, "'")
+          .replace(/tert-butyl/gi, "tBu")
+          .replace(/\bt-Bu\b/g, "tBu")
+          .replace(/\bi-Pr\b/g, "iPr");
+      }
+      var rawText = normalizeText(transcript);
       var text = rawText.replace(/[\s_]/g, "");
+      /* OCR 词表与转述分开计数取大者：同一标签在转述和 OCR
+         里各出现一次是同一次绘制，合并计数会把嫁接次数翻倍；
+         图上画三次时 OCR 读到三次、转述只提一次，取大者才
+         补得全三个桩。旧版 OCR 词表存了却从没喂进来。 */
+      var ocrText = normalizeText((ocrTokens || []).map(function (t) {
+        return t && typeof t === "object" ? (t.text || "") : t;
+      }).join(" "));
+      var ocrCompact = ocrText.replace(/[\s_]/g, "");
       var out = (structures || []).slice();
-      if (!text || !out.length) return out;
+      if ((!text && !ocrCompact) || !out.length) return out;
+      function occurrences(label) {
+        return Math.max(
+          abbreviationLabelOccurrences(label, rawText, text),
+          abbreviationLabelOccurrences(label, ocrText, ocrCompact));
+      }
+      function allowedGrafts(label, signature, excludeStub) {
+        var occ = occurrences(label);
+        if (!occ) return 0;
+        var present = out.filter(function (s) {
+          var str = String(s);
+          if (excludeStub && (labelStubKind(str) ||
+              graphStubCandidates(str).length)) return false;
+          return signature.test(str);
+        }).length;
+        return occ - present;
+      }
+      /* 第一遍：纯碳氢甲基桩的字符串嫁接（既有行为，输出串
+         形不变），嫁接次数改为标签出现次数上限 */
       LABEL_GRAFTS.forEach(function (graft) {
         var label = graft[0], prefix = graft[1], suffix = graft[2],
             signature = graft[3], tailReplace = graft[4],
             excludeStub = graft[5];
-        if (!abbreviationLabelInText(label, rawText, text)) return;
-        /* 标签官能团已在某个结构里认出来了，不重复嫁接；
-           Ph/Bn 的特征本身就在桩骨架里（甲苯的苯环），
-           这类只看非桩结构，防自己把自己拦下 */
-        if (out.some(function (s) {
-          var str = String(s);
-          if (excludeStub && labelStubKind(str)) return false;
-          return signature.test(str);
-        })) return;
-        for (var i = 0; i < out.length; i++) {
+        var allowed = allowedGrafts(label, signature, excludeStub);
+        if (allowed <= 0) return;
+        for (var i = 0; i < out.length && allowed > 0; i++) {
           var smi = String(out[i] || "");
           var stub = labelStubKind(smi);
           if (!stub) continue;
           var repaired = stub === "head"
             ? prefix + smi.slice(1)
             : (tailReplace ? smi.slice(0, -1) + suffix : smi + suffix);
+          if (repaired === smi) { allowed--; continue; }
           try {
             var info = dualCandidateInfo(repaired);
             if (!info || !info.valid) continue;
           } catch (e) { continue; }
           out[i] = repaired;
-          text = text.replace(label, "");
-          rawText = rawText.replace(label, "");
-          break;
+          allowed--;
+        }
+      });
+      /* 第二遍：图级嫁接（杂原子结构上的甲基桩/自由基桩/
+         Ph 误认的末端 P），标签表含旧表全部标签加扩充表，
+         按标签长度从长到短，防 CH3CH2O 被 CH3CH2 抢先 */
+      var graphTable = GRAPH_LABEL_GRAFTS.concat(
+        LABEL_GRAFTS.map(function (g) { return [g[0], g[3], g[5]]; })
+      ).sort(function (a, b) { return b[0].length - a[0].length; });
+      var seenLabel = {};
+      graphTable.forEach(function (entry) {
+        var label = entry[0], signature = entry[1];
+        if (seenLabel[label]) return;
+        seenLabel[label] = 1;
+        var fragment = expandAbbreviationLabel(label);
+        if (!fragment || fragment === "C" && label === "Me") return;
+        /* present 计数只对 Ph/Bn 排除桩候选（苯环特征就在
+           桩骨架里）；其余标签候选结构里已有该官能团就说明
+           标签已认出，不能再把真甲基嫁接掉（ab96 离线模拟：
+           对甲苯胺的真甲基被 NH2 标签抢嫁接、甲基环己醇的
+           真甲基被 OH 抢嫁接，都是这个计数口径的锅） */
+        var allowed = allowedGrafts(label, signature, !!entry[2]);
+        if (allowed <= 0) return;
+        for (var i = 0; i < out.length && allowed > 0; i++) {
+          var smi = String(out[i] || "");
+          if (labelStubKind(smi)) continue; /* 纯碳氢已在第一遍 */
+          var stubs = graphStubCandidates(smi).filter(function (st) {
+            if (st.kind === "phosphorus") return label === "Ph";
+            if (fragment === "C") return st.kind === "radical";
+            /* 卤素/OH/NH2 这类单杂原子标签被切丢留的是自由
+               基桩不是甲基桩；甲基桩只补含碳标签，防 (X=Cl,Br)
+               泛指写法里的 Br 把甲苯真甲基换成溴苯 */
+            if (/^(Cl|Br|F|I|O|N|S)$/.test(fragment)) {
+              return st.kind === "radical";
+            }
+            return st.kind !== "phosphorus";
+          });
+          if (!stubs.length) continue;
+          /* 甲基/自由基桩不唯一就不猜；末端 P 是 Ph 误认，
+             一个结构里两个 Ph 就两个 P，逐个换 */
+          var use = stubs.every(function (st) {
+            return st.kind === "phosphorus";
+          }) ? stubs.slice(0, allowed)
+            : (stubs.length === 1 ? stubs : []);
+          for (var k = 0; k < use.length && allowed > 0; k++) {
+            var repaired = graftFragmentOnStub(smi, use[k], fragment);
+            if (!repaired || repaired === smi) continue;
+            smi = repaired;
+            out[i] = repaired;
+            allowed--;
+            /* 换掉一个桩后原子编号变了，剩下的 P 桩重新找 */
+            if (k + 1 < use.length) {
+              var again = graphStubCandidates(smi).filter(function (st) {
+                return st.kind === "phosphorus";
+              });
+              if (!again.length) break;
+              use[k + 1] = again[0];
+            }
+          }
         }
       });
       return out;
@@ -22404,6 +22714,29 @@
     /* 两轮识别合并：宽幅反应式只认出一个结构时多半漏了产物，
        放大版重认后把新结构并进来（同构去重、保首轮顺序在前，
        产物追加在后），不弹窗让用户选 */
+    /* 分割兜底合并（2026-12-20 ab96：候选并集比单选赢家多
+       命中 4/154，产物常在落选变体里、赢家只有起始物）：
+       赢家质量仍可疑时把落选候选里不重复、非噪声、非小碎片
+       的结构并进结构池，AI 按角色标 out_of_scope，不弹窗。
+       质量达标的赢家不合并，免得污染骨架池。 */
+    function mergeCandidateStructures(winner, others) {
+      var extra = [];
+      (others || []).forEach(function (list) {
+        (list || []).forEach(function (smi) {
+          var str = String(smi || "");
+          if (!str || str.length > 80) return;
+          if (typeof implausibleSmilesNoise === "function" &&
+              implausibleSmilesNoise(str)) return;
+          try {
+            var heavy = parseSMILES(str).atoms.filter(function (a) {
+              return a.el !== "H"; }).length;
+            if (heavy < 3) return;
+          } catch (e) { return; }
+          extra.push(str);
+        });
+      });
+      return mergeRecognizedStructures(winner, extra).slice(0, 12);
+    }
     function mergeRecognizedStructures(first, retry) {
       var seen = {}, out = [];
       (first || []).concat(retry || []).forEach(function (smi) {
@@ -22466,6 +22799,37 @@
       var onState = opts.onState || function () {};
       var now = opts.now || function () { return Date.now(); };
       var startedAt = now();
+      var seenResults = [], mainResult = null;
+      function inheritOCR(result) {
+        if (result && !result._ocrTokens && mainResult &&
+            mainResult._ocrTokens) {
+          result._ocrTokens = mainResult._ocrTokens;
+        }
+        return result;
+      }
+      function finishSelective(result) {
+        inheritOCR(result);
+        if (!result || !result.structures ||
+            recognitionHighQuality({ structures: result.structures,
+              _quality: result._rawQuality == null ? result._quality
+                : result._rawQuality })) return result;
+        var merged = mergeCandidateStructures(result.structures,
+          seenResults.filter(function (r) { return r !== result; })
+            .map(function (r) { return r.structures; }));
+        if (merged.length > result.structures.length) {
+          result.structures = merged;
+          result._usable = merged.length;
+          result._mergedCandidates = merged.length;
+          if (result.dualCheck) {
+            result.dualCheck.snapshot = merged.slice();
+          }
+          if (window.console && console.info) {
+            console.info("[recognize] selective: merged candidate" +
+              " union -> " + merged.length + " structures");
+          }
+        }
+        return result;
+      }
       function elapsedS() { return (now() - startedAt) / 1000; }
       /* 软预算：变体/双模型只在预算内新开一轮，已开的轮次跑完
          为止。DECIMER 本身在服务端不可中断，硬上限靠这里不再
@@ -22474,13 +22838,15 @@
       function dualWinner(best, bestBlob) {
         if (recognitionHighQuality({ structures: best.structures,
               _quality: best._rawQuality == null ? best._quality
-                : best._rawQuality })) return Promise.resolve(best);
+                : best._rawQuality })) {
+          return Promise.resolve(finishSelective(best));
+        }
         if (!bestBlob || elapsedS() > DUAL_BUDGET_S) {
           if (window.console && console.info) {
             console.info("[recognize] selective: dual skipped, elapsed=" +
               Math.round(elapsedS()) + "s q=" + best._quality);
           }
-          return Promise.resolve(best);
+          return Promise.resolve(finishSelective(best));
         }
         onState("DECIMER：结果仍可疑，补跑一次双模型校验…");
         return once(bestBlob, "dual").then(function (dual) {
@@ -22492,13 +22858,18 @@
           /* 双模型裁决结果质量明显更差时保留单模型赢家，避免
              MolScribe 误认把已选优结果带偏；接近或更好时用
              双模型版（它能救回 DECIMER 无效段、拦截合法错骨架） */
+          seenResults.push(dual);
           if (dual.structures.length &&
-              dual._quality >= best._rawQuality - 4) return dual;
-          return best;
-        }).catch(function () { return best; });
+              dual._quality >= best._rawQuality - 4) {
+            return finishSelective(dual);
+          }
+          return finishSelective(best);
+        }).catch(function () { return finishSelective(best); });
       }
       return once(blobs.main, "fast").then(function (main) {
         main._rawQuality = main._quality;
+        mainResult = main;
+        seenResults.push(main);
         /* 产物漏认兜底（Sandmeyer 实测：宽幅反应式只认出重氮盐、
            氯苯漏掉）：宽高比像反应式却只认出至多一个可用结构时，
            放大版重认并合并。这一支本身已可疑，放大版直接双模型 */
@@ -22521,7 +22892,7 @@
                 agreed: 0, disagreed: 0, rescued: 0, allAgree: false,
                 bothInvalid: [], items: [] };
             }
-            return main;
+            return inheritOCR(main);
           }).catch(function () { return main; });
         }
         var noiseRatio = main._noiseRatio == null ? 0 : main._noiseRatio;
@@ -22563,6 +22934,7 @@
             }
             return once(cand.blob, "variant").then(function (retry) {
               retry._rawQuality = retry._quality;
+              seenResults.push(retry);
               var eff = retry._quality + cand.bonus;
               if (window.console && console.info) {
                 console.info("[recognize] selective variant " + cand.kind +
@@ -22579,7 +22951,7 @@
               if (best === retry && recognitionHighQuality(
                     { structures: retry.structures,
                       _quality: retry._rawQuality })) {
-                return best;
+                return finishSelective(best);
               }
               return tryNext(idx + 1);
             }).catch(function () { return tryNext(idx + 1); });
@@ -22592,13 +22964,14 @@
         if (blobs.loose && (main._usable <= 0 || noiseRatio >= 0.67)) {
           onState("DECIMER：清理版认出的结构噪声偏多，换宽松版重试一次…");
           return once(blobs.loose, "dual").then(function (retry) {
+            seenResults.push(retry);
             var mainScore = main._usable * 2 - main._noiseCount;
             var retryScore = (retry._usable || 0) * 2 -
               (retry._noiseCount || 0);
-            return retryScore > mainScore ? retry : main;
-          }).catch(function () { return main; });
+            return finishSelective(retryScore > mainScore ? retry : main);
+          }).catch(function () { return finishSelective(main); });
         }
-        return main;
+        return finishSelective(main);
       });
     }
     function recognizeWithDecimer(control, onState) {
@@ -23635,7 +24008,8 @@
                 : "DECIMER 已跑完，没检出结构。");
               mine.finish({
                 status: structures.length ? "ok" : "empty",
-                structures: structures, dualCheck: dual || null
+                structures: structures, dualCheck: dual || null,
+                ocrTokens: result._ocrTokens || null
               });
             }, function () {
               mine.finish({
@@ -23656,7 +24030,7 @@
                   rec.fields ? Object.keys(rec.fields).map(function (k) {
                     return rec.fields[k];
                   }) : []).join(" "),
-                decimer.structures);
+                decimer.structures, decimer.ocrTokens);
               /* 嫁接改了结构：同步双模型快照，免得核对卡把
                  修好的结构当成用户改过、丢掉双重校验标记 */
               if (decimer.structures.join("\n") !== beforeGraft &&
