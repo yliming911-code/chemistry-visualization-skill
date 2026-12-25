@@ -66,25 +66,30 @@
 
       /* 顶部品牌区 */
       .brand {
-        max-width: 1080px; margin: 0 auto; padding: 34px 20px 10px;
-        display: flex; align-items: center; gap: 20px;
+        max-width: 1080px; margin: 0 auto; padding: 26px 20px 8px;
+        display: flex; align-items: center; gap: 22px;
       }
       .brand-text { flex: 1 1 auto; min-width: 0; }
       .brand h1 {
-        margin: 0; font-size: clamp(27px, 5.4vw, 40px); font-weight: 850;
-        letter-spacing: 0.01em; line-height: 1.18;
+        margin: 0; font-size: clamp(27px, 5.2vw, 40px); font-weight: 850;
+        letter-spacing: -0.01em; line-height: 1.16;
       }
       .brand h1 .grad {
         background: linear-gradient(100deg, #22d3ee, #60a5fa 52%, #a78bfa);
         -webkit-background-clip: text; background-clip: text;
         -webkit-text-fill-color: transparent; color: transparent;
       }
-      .brand .tagline { margin: 10px 0 0; color: var(--muted); font-size: 15px; max-width: 30em; }
-      .brand-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; }
-      .brand-stats span { color: var(--faint); font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; }
+      .brand .tagline { margin: 9px 0 0; color: var(--muted); font-size: 15px; max-width: 40em; line-height: 1.55; }
+      .brand-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+      .brand-stats span {
+        display: inline-flex; align-items: baseline; gap: 7px;
+        padding: 6px 12px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line);
+        color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em;
+      }
       .brand-stats b {
-        display: block; color: var(--ink); font-family: var(--mono);
-        font-size: 19px; font-weight: 700; letter-spacing: 0; line-height: 1.25;
+        color: var(--accent-text); font-family: var(--mono); font-variant-numeric: tabular-nums;
+        font-size: 14.5px; font-weight: 800; letter-spacing: 0; line-height: 1;
       }
       .brand-molecule { flex: 0 0 auto; width: clamp(104px, 24vw, 216px); height: auto; }
       @media (max-width: 560px) {
@@ -128,7 +133,9 @@
       h3 { font-size: 17px; font-weight: 780; margin: 0 0 6px; line-height: 1.4; }
       h4 { font-size: 13.5px; font-weight: 800; margin: 20px 0 8px; color: var(--accent-text); letter-spacing: 0.08em; }
       p { margin: 6px 0; }
-      .lede { color: var(--muted); font-size: 14.5px; margin-bottom: 16px; max-width: 46em; }
+      .lede { color: var(--muted); font-size: 14.5px; margin-bottom: 14px; max-width: 58em; line-height: 1.6; }
+      [role="tabpanel"]:not([hidden]) { animation: panelIn 0.18s ease; }
+      @keyframes panelIn { from { opacity: 0.86; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
       .card {
         background: linear-gradient(180deg, rgba(255, 255, 255, 0.062), rgba(255, 255, 255, 0.032));
         border: 1px solid var(--line);
@@ -155,26 +162,33 @@
       #mechList, #compList { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
       #mechList { counter-reset: mech; }
       #mechList .chip, #compList .chip {
-        border-radius: 16px; text-align: left; padding: 13px 15px;
-        display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;
-        font-size: 15px; font-weight: 720;
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.028));
+        border-radius: 14px; text-align: left; padding: 10px 14px;
+        display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+        font-size: 14.5px; font-weight: 720;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025));
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
       }
-      #mechList .chip { min-height: 74px; }
+      @media (hover: hover) {
+        #mechList .chip:hover, #compList .chip:hover, #practiceList .chip:hover {
+          transform: translateY(-1.5px);
+          border-color: rgba(103, 232, 249, 0.38);
+          box-shadow: 0 8px 20px rgba(14, 116, 144, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+      }
+      #mechList .chip { min-height: 60px; }
       #mechList .chip::before {
         counter-increment: mech; content: counter(mech, decimal-leading-zero);
-        font-family: var(--mono); font-size: 11px; font-weight: 700;
-        letter-spacing: 0.14em; color: var(--accent-text);
+        font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+        letter-spacing: 0.12em; color: var(--accent-text); opacity: 0.85;
       }
-      #compList .chip { min-height: 56px; }
+      #compList .chip { min-height: 54px; }
       #mechList .chip[aria-pressed="true"], #compList .chip[aria-pressed="true"] {
-        background: var(--grad-soft); border-color: rgba(103, 232, 249, 0.6);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 24px rgba(14, 116, 144, 0.26);
+        background: var(--grad-soft); border-color: rgba(103, 232, 249, 0.62);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 24px rgba(14, 116, 144, 0.28);
       }
       @media (min-width: 700px) {
         #mechList { grid-template-columns: repeat(4, 1fr); }
-        #compList { grid-template-columns: repeat(5, 1fr); }
+        #compList { grid-template-columns: repeat(4, 1fr); }
       }
 
       .btn {
@@ -196,9 +210,10 @@
 
       .eq {
         font-family: var(--mono);
-        font-size: 15px; line-height: 1.6; color: #d7f3fc;
-        background: var(--canvas); border: 1px solid rgba(103, 232, 249, 0.2);
-        border-radius: 14px; padding: 13px 16px; margin: 12px 0; overflow-wrap: anywhere;
+        font-size: 15px; line-height: 1.6; color: #e0f7fd;
+        background: var(--canvas); border: 1px solid rgba(103, 232, 249, 0.22);
+        border-left: 3.5px solid var(--accent);
+        border-radius: 12px; padding: 12px 16px; margin: 12px 0; overflow-wrap: anywhere;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       }
       .tag {
@@ -304,26 +319,27 @@
         box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
       }
       textarea { min-height: 92px; resize: vertical; line-height: 1.6; }
-      /* 试用 / 解锁卡 */
+      /* 试用 / 解锁卡（紧凑横条，不抢首屏内容） */
       #unlockCard {
-        border-color: rgba(103, 232, 249, 0.32);
-        background: linear-gradient(130deg, rgba(34, 211, 238, 0.10), rgba(124, 58, 237, 0.10)), rgba(255, 255, 255, 0.035);
-        padding: 16px 18px; scroll-margin-top: 98px;
+        border-color: rgba(103, 232, 249, 0.26);
+        background: linear-gradient(125deg, rgba(34, 211, 238, 0.085), rgba(124, 58, 237, 0.085)), rgba(255, 255, 255, 0.03);
+        padding: 12px 16px; margin-bottom: 14px; border-radius: 16px; scroll-margin-top: 98px;
       }
       #unlockCard.attention { border-color: rgba(252, 211, 77, 0.65); box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.4), var(--shadow); }
       .unlock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-      .unlock-info { flex: 1 1 240px; min-width: 0; }
-      .access-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 820; font-size: 16px; }
+      .unlock-info { flex: 1 1 320px; min-width: 0; }
+      .access-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 780; font-size: 14.5px; }
       .access-pill {
-        padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.05em;
+        padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
         background: var(--accent-soft); border: 1px solid rgba(103, 232, 249, 0.4); color: var(--accent-text);
       }
       .access-pill.paid { background: var(--good-soft); border-color: rgba(110, 231, 183, 0.45); color: var(--good); }
       .access-pill.used { background: var(--warn-soft); border-color: rgba(252, 211, 77, 0.45); color: var(--warn); }
-      #unlockCard .muted { font-size: 13px; margin: 4px 0 0; }
-      .unlock-form { display: flex; flex: 1 1 300px; gap: 8px; min-width: 0; }
-      .unlock-form input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 48px; font-family: var(--mono); }
-      .unlock-form .btn { flex: 0 0 auto; min-height: 48px; }
+      #unlockCard .muted { font-size: 12.5px; margin: 3px 0 0; line-height: 1.5; }
+      .unlock-form { display: flex; flex: 0 1 320px; gap: 8px; min-width: 240px; }
+      .unlock-form input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; font-size: 14px; font-family: var(--mono); padding: 8px 12px; }
+      .unlock-form .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; }
+      @media (max-width: 640px) { .unlock-form { flex: 1 1 100%; } }
       #unlockMsg { font-size: 13.5px; font-weight: 650; margin: 10px 0 0; }
       #unlockMsg:empty { display: none; }
       #unlockMsg.bad { color: var(--bad); }
@@ -565,10 +581,32 @@
       .score-banner p { color: var(--muted); font-size: 14px; margin: 0; flex: 1 1 220px; }
 
       /* 拍照解题 */
-      .photo-card { border-color: rgba(103, 232, 249, 0.3); }
+      .photo-card {
+        border-color: rgba(103, 232, 249, 0.34);
+        background:
+          radial-gradient(460px 180px at 96% 0%, rgba(34, 211, 238, 0.09), transparent 70%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.032));
+      }
+      .photo-steps {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 14px;
+      }
+      .photo-steps > div {
+        padding: 10px 12px; border-radius: 12px;
+        background: rgba(10, 16, 27, 0.6); border: 1px solid var(--line);
+        font-size: 13px; line-height: 1.45; color: var(--muted);
+      }
+      .photo-steps b { display: block; color: var(--ink); font-size: 13.5px; margin-bottom: 2px; }
+      .photo-steps span { color: var(--accent-text); font-family: var(--mono); font-weight: 800; margin-right: 4px; }
+      @media (max-width: 640px) { .photo-steps { grid-template-columns: 1fr; } }
+      .photo-tech {
+        margin: 10px 0 2px; border: 1px solid var(--line); border-radius: 11px;
+        padding: 6px 12px; background: rgba(255, 255, 255, 0.025); font-size: 12.5px; color: var(--faint);
+      }
+      .photo-tech summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-weight: 650; color: var(--muted); }
+      .photo-tech p { margin: 6px 0 4px; line-height: 1.6; }
       .photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
       .photo-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
-      .photo-actions .btn { flex: 1 1 150px; min-height: 52px; font-size: 15px; }
+      .photo-actions .btn { flex: 1 1 150px; min-height: 50px; font-size: 15px; }
       #photoPreview {
         display: block; width: 100%; max-height: 300px; object-fit: contain;
         margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
@@ -577,48 +615,65 @@
       #photoStatus:empty { display: none; }
       .photo-structures .scene-caption { flex-basis: 230px; }
       .photo-structures .smiles-2d { height: 192px; }
-      /* 平面机理图：照课本的样子——白纸、黑色骨架式、红色弯箭头，
-         每一步横向摆「结构 + 弯箭头 → 中间体/产物」，窄屏改竖排不横滚 */
+      /* 平面机理图：照课本与 ChemDraw 印刷风格——清爽白纸、深石板骨架式、
+         沉稳杂原子语义色、纤细绯红弯箭头；每一步横向摆「结构 + 弯箭头 → 中间体/产物」 */
       .mech-paper {
-        background: #ffffff; color: #141414; border-radius: 16px;
-        padding: 6px 18px 10px; margin: 10px 0 14px;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+        background: #ffffff; color: #0f172a; border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        padding: 8px 22px 14px; margin: 12px 0 16px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
       }
       .mech-paper svg text {
-        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
       }
       .mech-flag {
-        margin: 14px 0 2px; padding: 10px 13px; border-radius: 11px;
-        background: #fff7e0; border: 1px solid #e3b505; color: #6b5200;
-        font-size: 13.5px; line-height: 1.6;
+        margin: 14px 0 4px; padding: 10px 14px; border-radius: 10px;
+        background: #fffbeb; border: 1px solid #f59e0b; color: #78350f;
+        font-size: 13px; line-height: 1.6;
       }
       .mech-flag b { color: #b91c1c; }
-      .mech-step { padding: 16px 0 14px; }
-      .mech-step + .mech-step { border-top: 1px solid #e7e7e2; }
+      .mech-step { padding: 18px 0 16px; }
+      .mech-step + .mech-step { border-top: 1px solid #e2e8f0; }
       .mech-step-head {
-        display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px;
       }
-      .mech-step-no { color: #d81e1e; font-family: var(--mono); font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; }
-      .mech-step-title { font-size: 16px; font-weight: 800; line-height: 1.45; }
+      .mech-step-no {
+        display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+        background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+        font-family: var(--mono); font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em;
+      }
+      .mech-step-title { font-size: 15.5px; font-weight: 780; color: #0f172a; line-height: 1.4; }
       .mech-kind {
         margin-left: auto; padding: 2px 11px; border-radius: 999px;
-        border: 1px solid #c9c9c2; color: #444; font-size: 12.5px; font-weight: 720;
+        background: #f8fafc; border: 1px solid #cbd5e1; color: #334155;
+        font-size: 12px; font-weight: 700;
       }
-      .mech-row { display: grid; align-items: center; gap: 4px 8px; }
+      .mech-kind.is-product { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+      .mech-kind.is-inter { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+      .mech-row { display: grid; align-items: center; gap: 8px 12px; padding: 6px 0; }
       .mech-side { min-width: 0; }
       .mech-side svg { display: block; margin: 0 auto; height: auto; max-width: 100%; }
       .mech-rxn { text-align: center; min-width: 0; }
       .mech-cond {
-        display: block; font-size: 12.5px; font-weight: 680; color: #222;
-        line-height: 1.4; overflow-wrap: anywhere; margin-bottom: 2px;
+        display: block; font-size: 12px; font-weight: 650; color: #334155;
+        line-height: 1.35; overflow-wrap: anywhere; margin-bottom: 3px;
       }
-      .mech-rxn svg { display: block; width: 100%; height: 18px; }
-      .mech-note { color: #444; font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
-      .mech-errors { color: #b91c1c; font-size: 12.5px; line-height: 1.6; margin: 6px 0 0; overflow-wrap: anywhere; }
-      .mech-auto { color: #7a5c00; font-size: 12.5px; line-height: 1.6; margin: 6px 0 0; overflow-wrap: anywhere; }
-      .mech-check { font-size: 12.5px; line-height: 1.6; margin: 8px 0 0; overflow-wrap: anywhere; }
-      .mech-check.good { color: #14713c; font-weight: 680; }
-      .mech-check.bad { color: #9a3412; }
+      .mech-rxn svg { display: block; width: 100%; height: 20px; }
+      .mech-note { color: #475569; font-size: 13px; line-height: 1.65; margin: 10px 0 0; }
+      .mech-errors {
+        color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+        padding: 6px 10px; font-size: 12.5px; line-height: 1.55; margin: 8px 0 0; overflow-wrap: anywhere;
+      }
+      .mech-auto {
+        color: #854d0e; background: #fefce8; border: 1px solid #fef08a; border-radius: 8px;
+        padding: 6px 10px; font-size: 12px; line-height: 1.55; margin: 8px 0 0; overflow-wrap: anywhere;
+      }
+      .mech-check {
+        display: inline-block; font-size: 12px; line-height: 1.5; margin: 9px 0 0;
+        padding: 3px 10px; border-radius: 8px; overflow-wrap: anywhere;
+      }
+      .mech-check.good { color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; font-weight: 650; }
+      .mech-check.bad { color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; }
       .photo-retro { margin-top: 12px; }
       .retro-box p { margin: 8px 0 0; line-height: 1.65; overflow-wrap: anywhere; }
       .retro-smiles code { overflow-wrap: anywhere; }
@@ -683,6 +738,62 @@
       }
       .decimer-unparsed { display: block; margin-top: 6px; color: #fcd34d; font-size: 12px; line-height: 1.5; }
       .decimer-dual { display: block; margin-top: 6px; color: #6ee7a8; font-size: 12px; font-weight: 650; line-height: 1.5; }
+      .decimer-name {
+        display: block; margin-top: 6px; padding: 4px 7px; border-radius: 8px;
+        background: var(--accent-soft); border: 1px solid rgba(103, 232, 249, 0.25);
+        color: #cffafe; font-size: 12px; line-height: 1.45;
+      }
+      .decimer-name b { color: #ffffff; font-family: inherit; font-weight: 760; }
+      .decimer-name .abbr-pill {
+        display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px;
+        background: rgba(167, 139, 250, 0.22); border: 1px solid rgba(167, 139, 250, 0.45);
+        color: #ede9fe; font-family: var(--mono); font-size: 11px; font-weight: 750;
+      }
+      /* 有机物轮廓与中英简繁/简称速查 */
+      .dict-search-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+      .dict-search-row input { flex: 1 1 240px; min-height: 46px; font-size: 14.5px; }
+      .dict-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+      .dict-cats .chip { min-height: 36px; padding: 5px 12px; font-size: 12.5px; }
+      .dict-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 10px; }
+      .dict-card {
+        border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+        display: flex; flex-direction: column; gap: 5px; min-width: 0;
+      }
+      .dict-card .dict-svg-slot {
+        margin-top: auto; padding: 6px 8px; border-radius: 10px;
+        background: #ffffff; border: 1px solid #e2e8f0;
+        display: flex; align-items: center; justify-content: center;
+        min-height: 98px; overflow: hidden;
+      }
+      .dict-card .dict-svg-slot svg { display: block; max-width: 100%; max-height: 92px; height: auto; width: auto; }
+      .dict-card .dict-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+      .dict-card .dict-zh { font-size: 15px; font-weight: 800; color: var(--ink); }
+      .dict-card .dict-en { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+      .dict-card .dict-zht { font-size: 12px; color: var(--faint); }
+      .dict-card .dict-abbrs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+      .dict-card .abbr-tag {
+        padding: 1px 7px; border-radius: 999px; font-family: var(--mono);
+        font-size: 11px; font-weight: 760;
+        background: rgba(167, 139, 250, 0.18); border: 1px solid rgba(167, 139, 250, 0.42);
+        color: #ede9fe;
+      }
+      .dict-card .cat-tag {
+        font-size: 11px; padding: 1px 7px; border-radius: 999px;
+        background: var(--accent-soft); color: var(--accent-text); font-weight: 680;
+        white-space: nowrap;
+      }
+      .comp-names-bar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+        margin: 4px 0 10px; font-size: 13px; color: var(--muted);
+      }
+      .comp-names-bar b { color: var(--ink); font-weight: 700; }
+      .comp-names-bar .abbr-tag {
+        padding: 1px 8px; border-radius: 999px; font-family: var(--mono);
+        font-size: 11.5px; font-weight: 760;
+        background: rgba(167, 139, 250, 0.2); border: 1px solid rgba(167, 139, 250, 0.45);
+        color: #ede9fe;
+      }
       #photoDecimerSmiles { min-height: 84px; font-family: var(--mono); font-size: 13px; line-height: 1.65; }
       .photo-recognize-state { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 8px 0 0; }
       #photoRetryDecimerBtn { margin-top: 14px; }
@@ -712,8 +823,9 @@
         <p class="tagline">把电子的去向画出来——机理动画、3D 分子，再搭一个结构让 AI 判断会不会反应。</p>
         <div class="brand-stats">
           <span><b>14</b>核心机理</span>
-          <span><b>10</b>有机物 3D</span>
-          <span><b>AI</b>判断 · 守恒校验</span>
+          <span><b>16</b>有机物 3D</span>
+          <span><b>8</b>预设弯箭头</span>
+          <span><b>AI</b>守恒校验</span>
         </div>
       </div>
       <svg class="brand-molecule" viewBox="0 0 220 176" aria-hidden="true" focusable="false">
@@ -751,7 +863,7 @@
 
     <nav class="tabs" aria-label="功能标签">
       <div class="tabs-inner" role="tablist">
-        <button class="tab" role="tab" data-tab="library" aria-selected="true">化学机理库<small>14 个机理 · 10 种有机物</small></button>
+        <button class="tab" role="tab" data-tab="library" aria-selected="true">化学机理库<small>14 个机理 · 16 种有机物</small></button>
         <button class="tab" role="tab" data-tab="practice" aria-selected="false">机理练习<small>平面弯箭头 · 拍照解题</small></button>
         <button class="tab" role="tab" data-tab="builder" aria-selected="false">结构搭建<small>搭 A + B · AI 判断</small></button>
         <button class="tab" role="tab" data-tab="ai" aria-selected="false">AI 问答<small>问机理 · 生成动画</small></button>
@@ -764,8 +876,8 @@
         <div class="unlock-row">
           <div class="unlock-info">
             <div class="access-status"><span class="access-pill" id="accessPill">免费试用 1 次</span><span id="accessText">AI 判断与问答</span></div>
-            <!-- 价格与购买方式是占位文案，定价和收款方式确定后改这一行即可 -->
-            <p class="muted" id="unlockHint">HK$38 一次解锁，联系作者购买解锁码。机理库、预设练习题和内置示例免费不限次。</p>
+            <!-- 价格未定：遵循 AGENTS.md（准确率达标前不推广收费），定版后再改这一行 -->
+            <p class="muted" id="unlockHint">内测阶段暂未开放收费 · 机理库、预设练习题和内置示例免费不限次。</p>
           </div>
           <form class="unlock-form" id="unlockForm">
             <label class="field" for="unlockInput" hidden>解锁码</label>
@@ -784,10 +896,21 @@
         <div class="chips" id="mechList"></div>
         <article class="card" id="mechDetail"></article>
 
-        <h2 style="margin-top:28px">10 种有机物 3D</h2>
+        <h2 style="margin-top:28px">16 种有机物 3D</h2>
         <p class="lede">拖动旋转，可切换球棍 / 空间填充，开关原子标签。颜色按 CPK 惯例：碳灰、氢白、氧红、氮蓝。</p>
         <div class="chips" id="compList"></div>
         <article class="card" id="compDetail"></article>
+
+        <h2 style="margin-top:28px">有机物轮廓 · 中英简繁与简称速查</h2>
+        <p class="lede">收录常见有机物、杂环、溶剂、碱/催化剂与保护基的 2D 骨架轮廓、简体/繁體/英文名称及简称（例如输入 <b>Py</b> 查吡啶、<b>DCM</b> 查二氯甲烷、<b>阿司匹靈</b> 查阿司匹林）；拍照识图后也会自动匹配显示。</p>
+        <div class="card">
+          <div class="dict-search-row">
+            <input type="text" id="dictSearch" placeholder="搜简体 / 繁體 / English / 简称（如 Py、THF、DMF、對乙醯氨基酚）" aria-label="搜索有机物名称或简称" />
+            <span class="muted small" id="dictCount"></span>
+          </div>
+          <div class="dict-cats" id="dictCats"></div>
+          <div class="dict-grid" id="dictGrid"></div>
+        </div>
       </section>
 
       <!-- 标签 2：机理练习（平面弯箭头 + 拍照解题） -->
@@ -797,7 +920,15 @@
 
         <div class="card photo-card">
           <h3>拍照解题</h3>
-          <p class="muted" style="margin-top:2px">分两步，免得认错题还硬解：第一步 AI 转述题目文字，同时用 DECIMER 专门认图里的化学结构并给出 SMILES（认结构可能要几分钟，这一步必须等它跑完、没有跳过；认失败会停下来让你重试，不会退回 AI 猜骨架），你核对结构、起始物、试剂、条件和要求；有认出的结构时骨架直接锁定在 DECIMER/RDKit 清洗后的 SMILES 上：AI 只定角色、每步的基元步类型和参与结构，弯箭头由程序按基元步模板生成、进攻位点按图上给定产物反推，生成物对不上图上给定中间体或产物时程序会自动换候选位点重试（比对按结构同构算，芳香与 Kekulé 等写法差异不算对不上），中间体程序算，环大小和连接点改不了，计划执行不过就重答；点确认后才生成课本式平面机理图，文字讲解在图后面，产物还会做逆合成核验：只看产物倒推原料、再和起始物比对（本站 Space 的 ReactionT5v2 逆合成模型先给五组整套候选，只有某一组对上起始物或机理前体才采信；专利数据模型对课本小分子可能胡说，候选对不上、接口冷启动超时或报错时都降级本页课本断键规则版，并写清原因，核验失败不影响机理）。DECIMER 跑完仍没检出结构的概念或计算题才按转述走，解锁后多步反应一步一步答、每步单独校验；拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          <div class="photo-steps" aria-label="拍照解题步骤">
+            <div><b><span>01</span>拍清题目</b>反应物、箭上条件与产物尽量占满画面。</div>
+            <div><b><span>02</span>自动锁骨架</b>识别化学结构并校验，不让 AI 猜骨架。</div>
+            <div><b><span>03</span>生成弯箭头</b>程序按基元步模板画平面分步机理与核验。</div>
+          </div>
+          <details class="photo-tech">
+            <summary>查看工作原理与说明</summary>
+            <p>分两步进行：第一步由 DECIMER（必要时配合 MolScribe 双模型互检）识别图中的化学结构并经 RDKit 清洗、缩写词典与 OCR 标签嫁接锁定骨架，同时转述题干文字；第二步 AI 只定角色、基元步类型与参与结构，弯箭头由程序按基元步模板生成并自动计算电荷与中间体。双模型分歧在内部自动裁决，不弹窗打断；仅未检出结构的概念/计算题走纯文字转述。拍照解题计入 AI 免费试用，解锁后不限次。</p>
+          </details>
           <input class="photo-input" type="file" id="photoCamera" accept="image/*" capture="environment" aria-label="拍照上传题目" />
           <input class="photo-input" type="file" id="photoUpload" accept="image/*" aria-label="从相册上传题目图片" />
           <div class="photo-actions">
@@ -966,11 +1097,15 @@
       function c(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
       return "rgb(" + c((n >> 16) & 255) + "," + c((n >> 8) & 255) + "," + c(n & 255) + ")";
     }
-    /* "C,0,0,0 O,1.4,0,0" -> [{element,x,y,z}] */
+    /* "C,0,0,0 O,1.4,0,0" -> [{element,x,y,z}]；元素可带电荷后缀
+       N+ / O-（氨基酸两性离子的 NH3+ 与 COO-），charge 供渲染标电荷 */
     function A(str) {
       return str.trim().split(/\s+/).map(function (t) {
-        var p = t.split(",");
-        return { element: p[0], x: +p[1] || 0, y: +p[2] || 0, z: +p[3] || 0 };
+        var p = t.split(","), el = p[0], charge = 0;
+        if (el.slice(-1) === "+") { charge = 1; el = el.slice(0, -1); }
+        else if (el.slice(-1) === "-") { charge = -1; el = el.slice(0, -1); }
+        return { element: el, charge: charge,
+          x: +p[1] || 0, y: +p[2] || 0, z: +p[3] || 0 };
       });
     }
     function setupCanvas(cv) {
@@ -2080,7 +2215,7 @@
       }
     ];
 
-    /* ============ 10 种有机物 ============ */
+    /* ============ 16 种有机物 ============ */
     function benzeneAtoms() {
       var atoms = [], bonds = [], i, t;
       for (i = 0; i < 6; i++) {
@@ -2133,7 +2268,33 @@
       { n: "咖啡因", f: "C₈H₁₀N₄O₂", type: "生物碱 · 稠环（省略氢）",
         note: "黄嘌呤骨架：六元环与五元环共用一条边，带两个羰基和三个甲基，整体近平面。它结构上像腺苷，能堵住腺苷受体而不激活它，所以提神。氮多但甲基也多，水溶性中等、热水里好得多。",
         atoms: A("N,-1.4,1.1,0 C,-0.2,1.8,0 N,1.0,1.1,0 C,1.0,-0.3,0 C,-0.2,-1.0,0 C,-1.4,-0.3,0 N,2.0,-1.1,0 C,1.7,-2.4,0 N,0.4,-2.5,0 O,-0.2,3.1,0 O,-2.6,-0.8,0 C,-2.4,1.9,0.2 C,2.0,1.9,-0.2 C,0.2,-3.9,0.2"),
-        bonds: [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1],[1,9,2],[5,10,2],[0,11,1],[2,12,1],[8,13,1]] }
+        bonds: [[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,0,1],[3,6,1],[6,7,2],[7,8,1],[8,4,1],[1,9,2],[5,10,2],[0,11,1],[2,12,1],[8,13,1]] },
+      /* 以下六种坐标由 RDKit ETKDG 生成（2026-12-20），价态/分子式由
+         tests/compounds.test.js 守恒校验；氨基酸画生理 pH 下的两性离子形 */
+      { n: "甘氨酸", f: "C₂H₅NO₂", type: "氨基酸 · 两性离子",
+        note: "最简单的氨基酸，侧链只是一个氢，所以 α-碳不是手性中心。生理 pH 下氨基质子化成 –NH₃⁺、羧基去质子化成 –COO⁻，分子整体中性但两端带电（两性离子），这也是氨基酸熔点高、易溶于水的原因。加酸加碱都能反应，是两性物质。",
+        atoms: A("N+,-1.14,0.11,-0.03 C,0.18,-0.49,0.39 C,1.34,0.28,-0.29 O,0.84,1.21,-1.02 O-,2.50,-0.09,-0.05 H,-0.79,0.87,-0.67 H,-1.71,-0.51,-0.61 H,-1.64,0.57,0.72 H,0.24,-0.41,1.48 H,0.17,-1.54,0.08"),
+        bonds: [[0,1,1],[1,2,1],[2,3,2],[2,4,1],[0,5,1],[0,6,1],[0,7,1],[1,8,1],[1,9,1]] },
+      { n: "L-丙氨酸", f: "C₃H₇NO₂", type: "氨基酸 · 手性 α-碳",
+        note: "侧链是甲基（疏水）。α-碳连着 –NH₃⁺、–COO⁻、–CH₃ 和 –H 四个不同基团，是手性中心；人体蛋白质用的是 L 型（S 构型），镜像的 D 型不能被同样的酶识别。同样以两性离子形式存在。",
+        atoms: A("C,-0.99,-0.96,0.34 C,0.20,-0.02,0.38 C,1.42,-0.52,-0.45 O,1.78,-1.71,-0.33 O-,1.86,0.45,-1.16 N+,-0.22,1.33,-0.16 H,-0.74,-1.92,0.80 H,-1.29,-1.16,-0.70 H,-1.84,-0.54,0.87 H,0.53,0.15,1.41 H,-0.40,2.04,0.55 H,0.64,1.59,-0.69 H,-0.95,1.27,-0.87"),
+        bonds: [[0,1,1],[1,2,1],[2,3,2],[2,4,1],[1,5,1],[0,6,1],[0,7,1],[0,8,1],[1,9,1],[5,10,1],[5,11,1],[5,12,1]] },
+      { n: "腺嘌呤", f: "C₅H₅N₅", type: "DNA 碱基 · 嘌呤双环",
+        note: "嘌呤骨架：六元环与五元环稠合，整体平面、芳香。DNA 里与胸腺嘧啶以两条氢键配对；它也是 ATP、NAD⁺ 等能量与辅酶分子的组成部分，咖啡因的黄嘌呤骨架和它同源。",
+        atoms: A("N,2.41,-0.89,0.29 C,1.34,-0.04,0.05 N,1.60,1.23,-0.36 C,0.56,2.06,-0.59 N,-0.76,1.80,-0.48 C,-0.96,0.53,-0.09 N,-2.16,-0.09,0.11 C,-1.90,-1.38,0.49 N,-0.60,-1.63,0.54 C,-0.00,-0.43,0.18 H,2.16,-1.87,0.25 H,3.25,-0.59,-0.19 H,0.82,3.06,-0.90 H,-3.06,0.34,-0.00 H,-2.68,-2.09,0.71"),
+        bonds: [[0,1,1],[1,2,2],[2,3,1],[3,4,2],[4,5,1],[5,6,1],[6,7,1],[7,8,2],[8,9,1],[9,1,1],[9,5,2],[0,10,1],[0,11,1],[3,12,1],[6,13,1],[7,14,1]] },
+      { n: "胸腺嘧啶", f: "C₅H₆N₂O₂", type: "DNA 碱基 · 嘧啶单环",
+        note: "嘧啶单环，带两个羰基和一个甲基；甲基是它与 RNA 里尿嘧啶的区别（尿嘧啶没有这个甲基）。DNA 里与腺嘌呤以两条氢键配对，羰基氧和环上 N–H 正是氢键的受体与给体。",
+        atoms: A("C,2.22,-0.12,0.06 C,0.73,-0.10,0.03 C,-0.05,-1.17,0.23 N,-1.41,-1.08,0.19 C,-2.08,0.09,-0.05 O,-3.31,0.14,-0.08 N,-1.30,1.19,-0.26 C,0.06,1.20,-0.24 O,0.71,2.23,-0.43 H,2.61,-1.12,0.26 H,2.60,0.55,0.84 H,2.63,0.20,-0.91 H,0.36,-2.16,0.43 H,-1.99,-1.90,0.35 H,-1.77,2.06,-0.44"),
+        bonds: [[0,1,1],[1,2,2],[2,3,1],[3,4,1],[4,5,2],[4,6,1],[6,7,1],[7,8,2],[7,1,1],[0,9,1],[0,10,1],[0,11,1],[2,12,1],[3,13,1],[6,14,1]] },
+      { n: "阿司匹林", f: "C₉H₈O₄", type: "常见药物 · 酯 + 羧酸",
+        note: "乙酰水杨酸：苯环邻位上一个酯基、一个羧基。药效来自酯基的酰基转移——它把乙酰基不可逆地转给环氧合酶（COX）活性位点的丝氨酸羟基，酶被乙酰化后失活，前列腺素合成被阻断；这正是酰基取代机理在体内的应用。羧基使它呈酸性。",
+        atoms: A("C,2.94,-1.53,0.67 C,1.88,-0.75,-0.05 O,1.79,-0.67,-1.27 O,1.04,-0.16,0.89 C,-0.01,0.55,0.30 C,0.16,1.93,0.19 C,-0.85,2.72,-0.37 C,-2.03,2.12,-0.81 C,-2.21,0.74,-0.68 C,-1.20,-0.07,-0.11 C,-1.50,-1.52,0.00 O,-2.49,-2.07,-0.45 O,-0.59,-2.22,0.70 H,3.58,-2.02,-0.06 H,3.55,-0.84,1.27 H,2.48,-2.29,1.30 H,1.08,2.40,0.53 H,-0.71,3.79,-0.46 H,-2.82,2.73,-1.24 H,-3.14,0.29,-1.02 H,-0.96,-3.13,0.68"),
+        bonds: [[0,1,1],[1,2,2],[1,3,1],[3,4,1],[4,5,1.5],[5,6,1.5],[6,7,1.5],[7,8,1.5],[8,9,1.5],[9,10,1],[10,11,2],[10,12,1],[9,4,1.5],[0,13,1],[0,14,1],[0,15,1],[5,16,1],[6,17,1],[7,18,1],[8,19,1],[12,20,1]] },
+      { n: "对乙酰氨基酚", f: "C₈H₉NO₂", type: "常见药物 · 酰胺 + 酚",
+        note: "扑热息痛：苯环对位上一个酰胺基、一个酚羟基。解热镇痛但抗炎作用弱；酚羟基和酰胺 N–H 都能形成氢键，所以水溶性比阿司匹林好。酰胺键比酯键稳定得多，这是它与阿司匹林在体内的关键差别之一。",
+        atoms: A("C,-3.47,0.22,-1.33 C,-2.04,0.67,-1.22 O,-1.62,1.60,-1.90 N,-1.34,-0.05,-0.27 C,0.02,0.10,0.10 C,0.88,1.03,-0.48 C,2.22,1.11,-0.06 C,2.68,0.27,0.94 O,3.99,0.38,1.32 C,1.84,-0.67,1.52 C,0.51,-0.75,1.10 H,-4.07,0.71,-0.54 H,-3.55,-0.87,-1.23 H,-3.87,0.50,-2.31 H,-1.85,-0.77,0.23 H,0.56,1.71,-1.26 H,2.88,1.84,-0.51 H,4.17,-0.27,2.01 H,2.19,-1.34,2.30 H,-0.14,-1.49,1.57"),
+        bonds: [[0,1,1],[1,2,2],[1,3,1],[3,4,1],[4,5,1.5],[5,6,1.5],[6,7,1.5],[7,8,1],[7,9,1.5],[9,10,1.5],[10,4,1.5],[0,11,1],[0,12,1],[0,13,1],[3,14,1],[5,15,1],[6,16,1],[8,17,1],[9,18,1],[10,19,1]] }
     ];
 
     /* ============ 标签切换 ============ */
@@ -2213,14 +2374,161 @@
       $("#mechList").appendChild(b);
     });
 
+    /* ============ 有机物中英简繁命名与简称词典（66 种高频分子） ============
+       覆盖全部 16 种 3D 分子及高频杂环（吡啶 Py 等）、溶剂、碱/催化剂、
+       酸/氧化还原试剂、常见芳烃/底物。每条含 简体 / 繁體 / English / 简称 / SMILES。
+       供拍照识图卡片（lookupCompoundName）、3D 分子卡与速查表共用。 */
+    var ORGANIC_COMPOUND_DICT = [
+      /* 16 种 3D 分子 */
+      { zh_s: "甲烷", zh_t: "甲烷", en: "Methane", abbrs: ["CH4"], smiles: "C", cat: "3D分子" },
+      { zh_s: "乙烷", zh_t: "乙烷", en: "Ethane", abbrs: ["C2H6"], smiles: "CC", cat: "3D分子" },
+      { zh_s: "乙烯", zh_t: "乙烯", en: "Ethylene (Ethene)", abbrs: ["C2H4"], smiles: "C=C", cat: "3D分子" },
+      { zh_s: "乙炔", zh_t: "乙炔", en: "Acetylene (Ethyne)", abbrs: ["C2H2"], smiles: "C#C", cat: "3D分子" },
+      { zh_s: "苯", zh_t: "苯", en: "Benzene", abbrs: ["PhH", "C6H6"], smiles: "c1ccccc1", cat: "3D分子" },
+      { zh_s: "乙醇", zh_t: "乙醇", en: "Ethanol", abbrs: ["EtOH"], smiles: "CCO", cat: "3D分子" },
+      { zh_s: "乙酸", zh_t: "乙酸", en: "Acetic acid", abbrs: ["AcOH", "HOAc"], smiles: "CC(=O)O", cat: "3D分子" },
+      { zh_s: "丙酮", zh_t: "丙酮", en: "Acetone", abbrs: ["Me2CO"], smiles: "CC(=O)C", cat: "3D分子" },
+      { zh_s: "葡萄糖", zh_t: "葡萄糖", en: "D-Glucose", abbrs: ["Glc"], smiles: "OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O", cat: "3D分子" },
+      { zh_s: "咖啡因", zh_t: "咖啡因", en: "Caffeine", abbrs: [], smiles: "CN1C=NC2=C1C(=O)N(C(=O)N2C)C", cat: "3D分子" },
+      { zh_s: "甘氨酸", zh_t: "甘胺酸", en: "Glycine", abbrs: ["Gly", "G"], smiles: "NCC(=O)O", cat: "3D分子" },
+      { zh_s: "L-丙氨酸", zh_t: "L-丙胺酸", en: "L-Alanine", abbrs: ["Ala", "A"], smiles: "C[C@H](N)C(=O)O", cat: "3D分子" },
+      { zh_s: "腺嘌呤", zh_t: "腺嘌呤", en: "Adenine", abbrs: ["Ade"], smiles: "Nc1ncnc2nc[nH]c12", cat: "3D分子" },
+      { zh_s: "胸腺嘧啶", zh_t: "胸腺嘧啶", en: "Thymine", abbrs: ["Thy"], smiles: "CC1=CNC(=O)NC1=O", cat: "3D分子" },
+      { zh_s: "阿司匹林", zh_t: "阿司匹靈", en: "Aspirin (Acetylsalicylic acid)", abbrs: ["ASA"], smiles: "CC(=O)Oc1ccccc1C(=O)O", cat: "3D分子" },
+      { zh_s: "对乙酰氨基酚", zh_t: "對乙醯氨基酚", en: "Paracetamol (Acetaminophen)", abbrs: ["APAP"], smiles: "CC(=O)Nc1ccc(O)cc1", cat: "3D分子" },
+      /* 杂环（含吡啶 Py） */
+      { zh_s: "吡啶", zh_t: "吡啶", en: "Pyridine", abbrs: ["Py", "py", "pyr"], smiles: "c1ccncc1", cat: "杂环" },
+      { zh_s: "吡咯", zh_t: "吡咯", en: "Pyrrole", abbrs: [], smiles: "c1cc[nH]c1", cat: "杂环" },
+      { zh_s: "呋喃", zh_t: "呋喃", en: "Furan", abbrs: [], smiles: "c1ccoc1", cat: "杂环" },
+      { zh_s: "噻吩", zh_t: "噻吩", en: "Thiophene", abbrs: [], smiles: "c1ccsc1", cat: "杂环" },
+      { zh_s: "咪唑", zh_t: "咪唑", en: "Imidazole", abbrs: ["Im", "ImH"], smiles: "c1cnc[nH]1", cat: "杂环" },
+      { zh_s: "吲哚", zh_t: "吲哚", en: "Indole", abbrs: [], smiles: "c1ccc2[nH]ccc2c1", cat: "杂环" },
+      { zh_s: "喹啉", zh_t: "喹啉", en: "Quinoline", abbrs: [], smiles: "c1ccc2ncccc2c1", cat: "杂环" },
+      { zh_s: "吡咯烷", zh_t: "吡咯烷", en: "Pyrrolidine", abbrs: [], smiles: "C1CCNC1", cat: "杂环" },
+      { zh_s: "哌啶", zh_t: "哌啶", en: "Piperidine", abbrs: [], smiles: "C1CCNCC1", cat: "杂环" },
+      { zh_s: "吗啉", zh_t: "嗎啉", en: "Morpholine", abbrs: [], smiles: "C1COCCN1", cat: "杂环" },
+      { zh_s: "1,4-二氧六环", zh_t: "1,4-二氧六環", en: "1,4-Dioxane", abbrs: ["dioxane"], smiles: "C1COCCO1", cat: "杂环" },
+      /* 常用有机溶剂 */
+      { zh_s: "甲醇", zh_t: "甲醇", en: "Methanol", abbrs: ["MeOH"], smiles: "CO", cat: "溶剂" },
+      { zh_s: "异丙醇", zh_t: "異丙醇", en: "Isopropanol", abbrs: ["iPrOH", "IPA"], smiles: "CC(C)O", cat: "溶剂" },
+      { zh_s: "叔丁醇", zh_t: "叔丁醇", en: "tert-Butanol", abbrs: ["tBuOH", "t-BuOH"], smiles: "CC(C)(C)O", cat: "溶剂" },
+      { zh_s: "乙腈", zh_t: "乙腈", en: "Acetonitrile", abbrs: ["MeCN", "ACN"], smiles: "CC#N", cat: "溶剂" },
+      { zh_s: "二氯甲烷", zh_t: "二氯甲烷", en: "Dichloromethane", abbrs: ["DCM", "CH2Cl2"], smiles: "ClCCl", cat: "溶剂" },
+      { zh_s: "氯仿", zh_t: "氯仿", en: "Chloroform", abbrs: ["CHCl3"], smiles: "ClC(Cl)Cl", cat: "溶剂" },
+      { zh_s: "四氯化碳", zh_t: "四氯化碳", en: "Carbon tetrachloride", abbrs: ["CCl4"], smiles: "ClC(Cl)(Cl)Cl", cat: "溶剂" },
+      { zh_s: "四氢呋喃", zh_t: "四氫呋喃", en: "Tetrahydrofuran", abbrs: ["THF"], smiles: "C1CCOC1", cat: "溶剂" },
+      { zh_s: "乙醚", zh_t: "乙醚", en: "Diethyl ether", abbrs: ["Et2O"], smiles: "CCOCC", cat: "溶剂" },
+      { zh_s: "N,N-二甲基甲酰胺", zh_t: "N,N-二甲基甲醯胺", en: "Dimethylformamide", abbrs: ["DMF"], smiles: "CN(C)C=O", cat: "溶剂" },
+      { zh_s: "二甲基亚砜", zh_t: "二甲基亞碸", en: "Dimethyl sulfoxide", abbrs: ["DMSO"], smiles: "CS(C)=O", cat: "溶剂" },
+      { zh_s: "乙酸乙酯", zh_t: "乙酸乙酯", en: "Ethyl acetate", abbrs: ["EtOAc", "EA"], smiles: "CCOC(C)=O", cat: "溶剂" },
+      { zh_s: "甲苯", zh_t: "甲苯", en: "Toluene", abbrs: ["PhMe", "Tol"], smiles: "Cc1ccccc1", cat: "溶剂" },
+      { zh_s: "正己烷", zh_t: "正己烷", en: "n-Hexane", abbrs: ["Hex"], smiles: "CCCCCC", cat: "溶剂" },
+      { zh_s: "乙二醇二甲醚", zh_t: "乙二醇二甲醚", en: "1,2-Dimethoxyethane", abbrs: ["DME"], smiles: "COCCOC", cat: "溶剂" },
+      /* 常用碱 / 催化剂 / 偶联试剂 */
+      { zh_s: "三乙胺", zh_t: "三乙胺", en: "Triethylamine", abbrs: ["Et3N", "TEA"], smiles: "CCN(CC)CC", cat: "碱/催化剂" },
+      { zh_s: "二异丙基乙胺", zh_t: "二異丙基乙胺", en: "N,N-Diisopropylethylamine", abbrs: ["DIPEA", "DIEA"], smiles: "CCN(C(C)C)C(C)C", cat: "碱/催化剂" },
+      { zh_s: "4-二甲氨基吡啶", zh_t: "4-二甲氨基吡啶", en: "4-Dimethylaminopyridine", abbrs: ["DMAP"], smiles: "CN(C)c1ccncc1", cat: "碱/催化剂" },
+      { zh_s: "二异丙基氨基锂", zh_t: "二異丙基氨基鋰", en: "Lithium diisopropylamide", abbrs: ["LDA"], smiles: "[Li]N(C(C)C)C(C)C", cat: "碱/催化剂" },
+      { zh_s: "叔丁醇钾", zh_t: "叔丁醇鉀", en: "Potassium tert-butoxide", abbrs: ["KOtBu", "t-BuOK"], smiles: "[K+].CC(C)(C)[O-]", cat: "碱/催化剂" },
+      { zh_s: "三苯基膦", zh_t: "三苯基膦", en: "Triphenylphosphine", abbrs: ["PPh3", "Ph3P"], smiles: "c1ccc(P(c2ccccc2)c2ccccc2)cc1", cat: "碱/催化剂" },
+      { zh_s: "N,N'-二环己基碳二亚胺", zh_t: "N,N'-二環己基碳二亞胺", en: "Dicyclohexylcarbodiimide", abbrs: ["DCC"], smiles: "C1CCC(N=C=NC2CCCCC2)CC1", cat: "碱/催化剂" },
+      /* 酸 / 常见试剂 */
+      { zh_s: "三氟乙酸", zh_t: "三氟乙酸", en: "Trifluoroacetic acid", abbrs: ["TFA"], smiles: "O=C(O)C(F)(F)F", cat: "酸/试剂" },
+      { zh_s: "乙酸酐", zh_t: "乙酸酐", en: "Acetic anhydride", abbrs: ["Ac2O"], smiles: "CC(=O)OC(=O)C", cat: "酸/试剂" },
+      { zh_s: "乙酰氯", zh_t: "乙醯氯", en: "Acetyl chloride", abbrs: ["AcCl"], smiles: "CC(=O)Cl", cat: "酸/试剂" },
+      { zh_s: "苯甲酰氯", zh_t: "苯甲醯氯", en: "Benzoyl chloride", abbrs: ["BzCl"], smiles: "O=C(Cl)c1ccccc1", cat: "酸/试剂" },
+      { zh_s: "N-溴代丁二酰亚胺", zh_t: "N-溴代丁二醯亞胺", en: "N-Bromosuccinimide", abbrs: ["NBS"], smiles: "O=C1CCC(=O)N1Br", cat: "酸/试剂" },
+      { zh_s: "间氯过氧苯甲酸", zh_t: "間氯過氧苯甲酸", en: "meta-Chloroperoxybenzoic acid", abbrs: ["mCPBA", "MCPBA"], smiles: "O=C(OO)c1cccc(Cl)c1", cat: "酸/试剂" },
+      { zh_s: "氯化亚砜", zh_t: "氯化亞碸", en: "Thionyl chloride", abbrs: ["SOCl2"], smiles: "O=S(Cl)Cl", cat: "酸/试剂" },
+      { zh_s: "重氮甲烷", zh_t: "重氮甲烷", en: "Diazomethane", abbrs: ["CH2N2"], smiles: "[CH2-][N+]#N", cat: "酸/试剂" },
+      /* 常见底物与芳烃 */
+      { zh_s: "苯酚", zh_t: "苯酚", en: "Phenol", abbrs: ["PhOH"], smiles: "Oc1ccccc1", cat: "常见底物" },
+      { zh_s: "苯胺", zh_t: "苯胺", en: "Aniline", abbrs: ["PhNH2"], smiles: "Nc1ccccc1", cat: "常见底物" },
+      { zh_s: "苯甲醛", zh_t: "苯甲醛", en: "Benzaldehyde", abbrs: ["PhCHO"], smiles: "O=Cc1ccccc1", cat: "常见底物" },
+      { zh_s: "苯乙酮", zh_t: "苯乙酮", en: "Acetophenone", abbrs: ["PhAc"], smiles: "CC(=O)c1ccccc1", cat: "常见底物" },
+      { zh_s: "苯甲酸", zh_t: "苯甲酸", en: "Benzoic acid", abbrs: ["PhCOOH", "BzOH"], smiles: "O=C(O)c1ccccc1", cat: "常见底物" },
+      { zh_s: "硝基苯", zh_t: "硝基苯", en: "Nitrobenzene", abbrs: ["PhNO2"], smiles: "O=[N+]([O-])c1ccccc1", cat: "常见底物" },
+      { zh_s: "氯苯", zh_t: "氯苯", en: "Chlorobenzene", abbrs: ["PhCl"], smiles: "Clc1ccccc1", cat: "常见底物" },
+      { zh_s: "溴苯", zh_t: "溴苯", en: "Bromobenzene", abbrs: ["PhBr"], smiles: "Brc1ccccc1", cat: "常见底物" },
+      { zh_s: "苯乙烯", zh_t: "苯乙烯", en: "Styrene", abbrs: ["St"], smiles: "C=Cc1ccccc1", cat: "常见底物" },
+      { zh_s: "环己烯", zh_t: "環己烯", en: "Cyclohexene", abbrs: [], smiles: "C1CCC=CC1", cat: "常见底物" },
+      { zh_s: "环己酮", zh_t: "環己酮", en: "Cyclohexanone", abbrs: [], smiles: "O=C1CCCCC1", cat: "常见底物" },
+      { zh_s: "甲醛", zh_t: "甲醛", en: "Formaldehyde", abbrs: ["HCHO"], smiles: "C=O", cat: "常见底物" },
+      { zh_s: "乙醛", zh_t: "乙醛", en: "Acetaldehyde", abbrs: ["MeCHO"], smiles: "CC=O", cat: "常见底物" },
+      { zh_s: "甲酸", zh_t: "甲酸", en: "Formic acid", abbrs: ["HCOOH", "FA"], smiles: "O=CO", cat: "常见底物" },
+      { zh_s: "尿素", zh_t: "尿素", en: "Urea", abbrs: [], smiles: "NC(N)=O", cat: "常见底物" }
+    ];
+    var _dictByFp = null;
+    function _ensureDictFp() {
+      if (_dictByFp) return _dictByFp;
+      _dictByFp = {};
+      if (typeof smilesIdentity !== "function") return _dictByFp;
+      ORGANIC_COMPOUND_DICT.forEach(function (entry) {
+        try {
+          var fp = smilesIdentity(entry.smiles);
+          if (fp && !_dictByFp[fp]) _dictByFp[fp] = entry;
+        } catch (e) {}
+      });
+      return _dictByFp;
+    }
+    /* 按 SMILES 同构指纹查中英简繁名与简称（如 c1ccncc1 -> 吡啶/Pyridine/Py） */
+    function lookupCompoundName(smiles) {
+      var raw = String(smiles || "").trim();
+      if (!raw || typeof smilesIdentity !== "function") return null;
+      var fp = "";
+      try { fp = smilesIdentity(raw); } catch (e) { fp = ""; }
+      if (!fp) return null;
+      var idx = _ensureDictFp();
+      return idx[fp] || null;
+    }
+    /* 按 简体/繁體/English/简称（如 Py）/SMILES 精确匹配条目 */
+    function resolveChemicalTerm(term) {
+      var q = String(term || "").trim();
+      if (!q) return null;
+      var ql = q.toLowerCase();
+      for (var i = 0; i < ORGANIC_COMPOUND_DICT.length; i++) {
+        var e = ORGANIC_COMPOUND_DICT[i];
+        if (e.zh_s === q || e.zh_t === q || e.en.toLowerCase() === ql || e.smiles === q) return e;
+        if (e.abbrs && e.abbrs.some(function (a) { return a.toLowerCase() === ql; })) return e;
+      }
+      return lookupCompoundName(q);
+    }
+    /* 速查模糊搜索：匹配 简体 / 繁體 / English / 简称 / 分类 / SMILES */
+    function searchCompoundDict(query, cat) {
+      var q = String(query || "").trim().toLowerCase();
+      return ORGANIC_COMPOUND_DICT.filter(function (e) {
+        if (cat && cat !== "全部" && e.cat !== cat) return false;
+        if (!q) return true;
+        if (e.zh_s.toLowerCase().indexOf(q) >= 0) return true;
+        if (e.zh_t.toLowerCase().indexOf(q) >= 0) return true;
+        if (e.en.toLowerCase().indexOf(q) >= 0) return true;
+        if (e.smiles.toLowerCase().indexOf(q) >= 0) return true;
+        if (e.cat.toLowerCase().indexOf(q) >= 0) return true;
+        return (e.abbrs || []).some(function (a) { return a.toLowerCase().indexOf(q) >= 0; });
+      });
+    }
+
     function renderCompound(i) {
       var c = COMPOUNDS[i], host = $("#compDetail");
       $$("#compList .chip").forEach(function (x, j) { x.setAttribute("aria-pressed", j === i ? "true" : "false"); });
       if (compViz) compViz.stop();
       var viz = c.viz || { atoms: c.atoms, bonds: c.bonds };
+      var meta = typeof resolveChemicalTerm === "function" ? resolveChemicalTerm(c.n) : null;
+      var metaBar = meta
+        ? '<div class="comp-names-bar">' +
+            '<span>繁體：<b>' + esc(meta.zh_t) + '</b></span>' +
+            '<span>English：<b>' + esc(meta.en) + '</b></span>' +
+            ((meta.abbrs && meta.abbrs.length)
+              ? '<span>简称：' + meta.abbrs.slice(0, 4).map(function (a) {
+                  return '<span class="abbr-tag">' + esc(a) + '</span>';
+                }).join(" ") + '</span>'
+              : '') +
+          '</div>'
+        : '';
       host.innerHTML =
         '<span class="tag">' + esc(c.type) + "</span>" +
         '<h3 style="font-size:20px;margin-top:8px">' + esc(c.n) + '　<span class="muted">' + esc(c.f) + "</span></h3>" +
+        metaBar +
         '<div class="split"><div class="viz-slot"></div><div><p>' + esc(c.note) + "</p>" +
         '<p class="muted small">拖动画面旋转；「空间填充」看分子真实占多大地方，「球棍模型」看清键的连接。</p></div></div>';
       compViz = mountViz($(".viz-slot", host), { title: c.n, atoms: viz.atoms, bonds: viz.bonds }, { model: true });
@@ -5003,14 +5311,25 @@
       if (avgX <= 0.3) return text;
       return "H" + (h > 1 ? h : "") + isotopePrefix(a) + a.el + (a.mark ? "*" : "");
     }
+    /* 平面机理图教科书高对比元素色：既保留 CPK 语义区分，
+       又压深氧/卤素明度，不抢绯红弯箭头（#dc2626）的视觉焦点。 */
+    function mechElementColor(el) {
+      var map = {
+        O: "#881337", N: "#1e40af", S: "#92400e", P: "#9a3412",
+        F: "#166534", Cl: "#166534", Br: "#7c2d12", I: "#6b21a8",
+        B: "#334155", Si: "#334155"
+      };
+      return map[el] || "#0f172a";
+    }
     function labelSVGText(x, y, text, charge, el) {
       /* x 是原子坐标：整串字平移多少，由元素符号在串里的位置定，
          符号中心正好落在坐标上 */
       var m = atomLabelMetrics(text, el, charge);
       if (m) x += (m.right - m.left) / 2;
-      var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="#141414" font-size="19" ' +
-        'font-weight="650" text-anchor="middle" dominant-baseline="central" ' +
-        'style="paint-order:stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">';
+      var ink = mechElementColor(el);
+      var out = '<text x="' + mechNum(x) + '" y="' + mechNum(y) + '" fill="' + ink + '" font-size="17.5" ' +
+        'font-weight="700" text-anchor="middle" dominant-baseline="central" ' +
+        'style="paint-order:stroke" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round">';
       /* 电荷紧贴元素符号右上，不排到整串标签末尾：质子化羰基是
          =O⁺H、离去的水是 –O⁺H2、铵是 N⁺H4、氢氧根是 O⁻H，+ / −
          永远落在带电的那个原子上，不落在氢后面。氢翻到左边的
@@ -5022,16 +5341,16 @@
       var chargeAt = at < 0 ? chars.length : at + String(el).length;
       if (chars[chargeAt] === "*") chargeAt++;
       function chargeTspan() {
-        var s = '<tspan dy="' + (-9 - shift) + '" font-size="15" font-weight="800" fill="#d81e1e">' +
+        var s = '<tspan dx="0.6" dy="' + (-8.5 - shift) + '" font-size="13" font-weight="800" fill="#dc2626">' +
           (Math.abs(charge) > 1 ? Math.abs(charge) : "") + (charge > 0 ? "+" : "−") + "</tspan>";
-        shift = -9;
+        shift = -8.5;
         return s;
       }
       chars.forEach(function (ch, i) {
         if (charge && i === chargeAt) out += chargeTspan();
-        var target = /\d/.test(ch) ? 4 : 0;
+        var target = /\d/.test(ch) ? 3.5 : 0;
         out += '<tspan dy="' + (target - shift) + '"' +
-          (target ? ' font-size="13.5"' : "") + ">" + esc(ch) + "</tspan>";
+          (target ? ' font-size="12.5"' : "") + ">" + esc(ch) + "</tspan>";
         shift = target;
       });
       if (charge && chargeAt >= chars.length) out += chargeTspan();
@@ -5393,8 +5712,8 @@
       sp.global = sp.P.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
       function line(x1, y1, x2, y2, w, dash) {
         return '<line x1="' + mechNum(x1) + '" y1="' + mechNum(y1) + '" x2="' + mechNum(x2) +
-          '" y2="' + mechNum(y2) + '" stroke="#141414" stroke-width="' + w + '" stroke-linecap="round"' +
-          (dash ? ' stroke-dasharray="6 5"' : "") + "/>";
+          '" y2="' + mechNum(y2) + '" stroke="#1e293b" stroke-width="' + w + '" stroke-linecap="round"' +
+          (dash ? ' stroke-dasharray="5 4.5"' : "") + "/>";
       }
       var out = "";
       if (sp.circles) {
@@ -5404,9 +5723,9 @@
           var cx = 0, cy = 0;
           r.forEach(function (i) { cx += sp.global[i].x; cy += sp.global[i].y; });
           cx /= r.length; cy /= r.length;
-          var rad = Math.hypot(sp.global[r[0]].x - cx, sp.global[r[0]].y - cy) * 0.62;
+          var rad = Math.hypot(sp.global[r[0]].x - cx, sp.global[r[0]].y - cy) * 0.61;
           out += '<circle cx="' + mechNum(cx) + '" cy="' + mechNum(cy) + '" r="' + mechNum(rad) +
-            '" fill="none" stroke="#141414" stroke-width="2.2"/>';
+            '" fill="none" stroke="#1e293b" stroke-width="2.0"/>';
         });
       }
       sp.st.bonds.forEach(function (b, bi) {
@@ -5426,14 +5745,14 @@
           var bx = flip ? x1 : x2, by = flip ? y1 : y2;
           if (stereo.wedge) {
             out += '<path d="M' + mechNum(ax) + " " + mechNum(ay) +
-              " L" + mechNum(bx + px * 6.5) + " " + mechNum(by + py * 6.5) +
-              " L" + mechNum(bx - px * 6.5) + " " + mechNum(by - py * 6.5) +
-              ' Z" fill="#141414"/>';
+              " L" + mechNum(bx + px * 5.4) + " " + mechNum(by + py * 5.4) +
+              " L" + mechNum(bx - px * 5.4) + " " + mechNum(by - py * 5.4) +
+              ' Z" fill="#1e293b"/>';
           } else {
             for (var hk = 1; hk <= 6; hk++) {
-              var f = hk / 6.5, half = 1.2 + f * 5.6;
+              var f = hk / 6.5, half = 1.0 + f * 4.6;
               var cx2 = ax + (bx - ax) * f, cy2 = ay + (by - ay) * f;
-              out += line(cx2 - px * half, cy2 - py * half, cx2 + px * half, cy2 + py * half, 2.2, false);
+              out += line(cx2 - px * half, cy2 - py * half, cx2 + px * half, cy2 + py * half, 1.9, false);
             }
           }
           return;
@@ -5441,28 +5760,29 @@
         var ring = sp.rings.filter(function (r) {
           return r.indexOf(b.a) >= 0 && r.indexOf(b.b) >= 0;
         })[0];
-        if (dash || order <= 1) { out += line(x1, y1, x2, y2, 2.7, dash); return; }
+        if (dash || order <= 1) { out += line(x1, y1, x2, y2, 2.3, dash); return; }
         if (order === 2 && ring) {
-          out += line(x1, y1, x2, y2, 2.7, false);
+          out += line(x1, y1, x2, y2, 2.3, false);
           var cx = 0, cy = 0;
           ring.forEach(function (i) { cx += sp.global[i].x; cy += sp.global[i].y; });
           cx /= ring.length; cy /= ring.length;
           var s = ((cx - (x1 + x2) / 2) * px + (cy - (y1 + y2) / 2) * py) >= 0 ? 1 : -1;
-          out += line(x1 + (x2 - x1) * 0.16 + px * 7.5 * s, y1 + (y2 - y1) * 0.16 + py * 7.5 * s,
-            x1 + (x2 - x1) * 0.84 + px * 7.5 * s, y1 + (y2 - y1) * 0.84 + py * 7.5 * s, 2.7, false);
+          out += line(x1 + (x2 - x1) * 0.17 + px * 6.4 * s, y1 + (y2 - y1) * 0.17 + py * 6.4 * s,
+            x1 + (x2 - x1) * 0.83 + px * 6.4 * s, y1 + (y2 - y1) * 0.83 + py * 6.4 * s, 2.15, false);
           return;
         }
-        (order >= 3 ? [-7, 0, 7] : [-4.9, 4.9]).forEach(function (o) {
-          out += line(x1 + px * o, y1 + py * o, x2 + px * o, y2 + py * o, 2.7, false);
+        (order >= 3 ? [-5.6, 0, 5.6] : [-4.2, 4.2]).forEach(function (o) {
+          out += line(x1 + px * o, y1 + py * o, x2 + px * o, y2 + py * o, 2.25, false);
         });
       });
       sp.st.atoms.forEach(function (a, i) {
         var p = sp.global[i];
         if (sp.labels[i]) out += labelSVGText(p.x, p.y, sp.labels[i], a.charge, a.el);
         else if (a.charge) {
-          out += '<text x="' + mechNum(p.x + 12) + '" y="' + mechNum(p.y - 11) +
-            '" fill="#d81e1e" font-size="19" font-weight="850" text-anchor="middle" dominant-baseline="central" ' +
-            'style="paint-order:stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">' +
+          out += '<circle cx="' + mechNum(p.x + 12) + '" cy="' + mechNum(p.y - 11) +
+            '" r="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1"/>' +
+            '<text x="' + mechNum(p.x + 12) + '" y="' + mechNum(p.y - 11) +
+            '" fill="#dc2626" font-size="14" font-weight="800" text-anchor="middle" dominant-baseline="central">' +
             (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : "") + (a.charge > 0 ? "+" : "−") + "</text>";
         }
         if (isRadicalAtom(sp.st, i)) {
@@ -5482,9 +5802,9 @@
             var dl = Math.hypot(dx, dy);
             if (dl < 1) { dx = 0.7; dy = -0.7; } else { dx /= dl; dy /= dl; }
           }
-          var dist = sp.labels[i] ? 20 : 15;
+          var dist = sp.labels[i] ? 19 : 14;
           out += '<circle cx="' + mechNum(p.x + dx * dist) + '" cy="' +
-            mechNum(p.y + dy * dist) + '" r="3.2" fill="#d81e1e"/>';
+            mechNum(p.y + dy * dist) + '" r="2.6" fill="#dc2626"/>';
         }
       });
       return out;
@@ -5559,7 +5879,7 @@
         row.forEach(function (sp, i) {
           if (i) {
             body += '<text x="' + mechNum(x - 14) + '" y="' + mechNum(y + structH / 2) +
-              '" fill="#141414" font-size="22" font-weight="600" text-anchor="middle" dominant-baseline="central">+</text>';
+              '" fill="#64748b" font-size="19" font-weight="600" text-anchor="middle" dominant-baseline="central">+</text>';
             arrowObstacles.push({ x: x - 14, y: y + structH / 2, hw: 9, hh: 11 });
           }
           body += speciesSVG(sp, x + (sp.boxW - sp.w) / 2, y + (structH - sp.h) / 2);
@@ -5603,9 +5923,9 @@
           }
           sp.lines.forEach(function (l, li) {
             body += '<text x="' + mechNum(x + sp.boxW / 2) + '" y="' +
-              mechNum(y + structH + 12 + li * 17) +
-              '" fill="#444444" font-size="13" font-weight="650" text-anchor="middle">' + esc(l) + "</text>";
-            arrowObstacles.push({ x: x + sp.boxW / 2, y: y + structH + 7 + li * 17,
+              mechNum(y + structH + 14 + li * 17) +
+              '" fill="#475569" font-size="12.5" font-weight="600" text-anchor="middle">' + esc(l) + "</text>";
+            arrowObstacles.push({ x: x + sp.boxW / 2, y: y + structH + 9 + li * 17,
               hw: Math.max(10, String(l).length * 6.5), hh: 8 });
           });
           x += sp.boxW + 28;
@@ -5668,12 +5988,12 @@
           " M" + bx + " " + (by + bh - tick) + " V" + (by + bh) + " H" + (bx + tick) +
           " M" + (bx + bw - tick) + " " + by + " H" + (bx + bw) + " V" + (by + tick) +
           " M" + (bx + bw) + " " + (by + bh - tick) + " V" + (by + bh) + " H" + (bx + bw - tick) +
-          '" fill="none" stroke="#141414" stroke-width="2.2"/>' +
+          '" fill="none" stroke="#334155" stroke-width="1.9" stroke-linecap="round"/>' +
           '<path d="M' + bx + " " + (by + tick) + " V" + (by + bh - tick) +
           " M" + (bx + bw) + " " + (by + tick) + " V" + (by + bh - tick) +
-          '" stroke="#141414" stroke-width="2.2"/>' +
-          '<text x="' + (bx + bw + 2) + '" y="' + (by + 2) +
-          '" fill="#141414" font-size="17" font-weight="800">‡</text>';
+          '" stroke="#334155" stroke-width="1.9"/>' +
+          '<text x="' + (bx + bw + 3) + '" y="' + (by + 4) +
+          '" fill="#334155" font-size="16" font-weight="800">‡</text>';
       }
       /* 短箭头放大后弓可能伸出结构原来的边框：viewBox 跟着箭头
          扩，宁可图大一点也不能把箭头裁掉一截 */
@@ -6949,8 +7269,8 @@
         /* 弓高下限是这条修复的核心：短弦照样拱起 23（单电子半
            箭头课本上画得小些，17，不然均裂两支扭成麻花），长弦才
            随距离慢慢加高，和旧版长箭头的样子接得上 */
-        var apexBase = r.half ? Math.max(11, Math.min(34, D * 0.28 + 5))
-          : Math.max(23, Math.min(44, D * 0.16 + 7));
+        var apexBase = r.half ? Math.max(12, Math.min(34, D * 0.28 + 5))
+          : Math.max(21, Math.min(42, D * 0.17 + 7));
         [[1, 0], [1.28, 34], [0.86, 20]].forEach(function (sc) {
           [[0.5, 0], [0.38, 26], [0.62, 26]].forEach(function (sh) {
             var apex = apexBase * sc[0];
@@ -6991,7 +7311,7 @@
                 if (r.fromBond && x.bond === r.fromBond.bond && t2 < 0.22) return;
                 if (r.toBond && x.bond === r.toBond.bond && t2 > 0.78) return;
                 var d = segDist(p, x.seg);
-                if (d < 8) score += Math.pow(8 - d, 2) * 1.2 + (d < 1.5 ? 30 : 0);
+                if (d < 9.5) score += Math.pow(9.5 - d, 2) * 1.6 + (d < 2 ? 42 : 0);
               });
               obstacles.forEach(function (b) {
                 var d = boxDist(p, b);
@@ -7018,31 +7338,30 @@
       var half = r.half, out = "";
       /* 表面键变化不是电子对流向：灰色虚线、无孤对红点，和红色
          弯箭头一眼分开，图下说明也写明 */
-      var ink = r.surface ? "#5b6b7f" : "#d81e1e";
+      var ink = r.surface ? "#64748b" : "#dc2626";
       /* 自由基原子本身已画红点，箭头起点不再叠第二个点 */
       if (!r.surface && (lp || (fromAtom && half && !fromAtom.radical))) {
         var head0 = norm(best.C.x - S.x, best.C.y - S.y);
-        (lp ? [-5.5, 5.5] : [0]).forEach(function (o) {
+        (lp ? [-4.8, 4.8] : [0]).forEach(function (o) {
           out += '<circle cx="' + mechNum(S.x - head0.y * o) + '" cy="' +
-            mechNum(S.y + head0.x * o) + '" r="3.1" fill="#d81e1e"/>';
+            mechNum(S.y + head0.x * o) + '" r="2.35" fill="#dc2626"/>';
         });
       }
       out += '<path d="M' + mechNum(S.x) + " " + mechNum(S.y) + " Q" + mechNum(best.C.x) +
-        " " + mechNum(best.C.y) + " " + mechNum(E.x - tan.x * 6) + " " + mechNum(E.y - tan.y * 6) +
-        '" fill="none" stroke="' + ink + '" stroke-width="3.1" stroke-linecap="round"' +
-        (r.surface ? ' stroke-dasharray="7 6"' : "") + "/>";
-      /* 箭头头固定大小：短箭头和长箭头一样大，旧版按弦长缩小，
-         断键箭头的头小到像个标点 */
-      var hx = E.x - tan.x * 15.5, hy = E.y - tan.y * 15.5;
+        " " + mechNum(best.C.y) + " " + mechNum(E.x - tan.x * 5) + " " + mechNum(E.y - tan.y * 5) +
+        '" fill="none" stroke="' + ink + '" stroke-width="2.15" stroke-linecap="round"' +
+        (r.surface ? ' stroke-dasharray="6 5"' : "") + "/>";
+      /* 箭头头统一采用教科书修长燕尾/鱼钩比例：短箭头和长箭头一样清晰不显笨重 */
+      var hx = E.x - tan.x * 12.5, hy = E.y - tan.y * 12.5;
       if (half) {
         out += '<path d="M' + mechNum(E.x) + " " + mechNum(E.y) + " L" +
-          mechNum(E.x - tan.x * 12 - tan.y * 8.5) + " " + mechNum(E.y - tan.y * 12 + tan.x * 8.5) +
-          '" stroke="' + ink + '" stroke-width="3.1" stroke-linecap="round" fill="none"/>';
+          mechNum(E.x - tan.x * 10.5 - tan.y * 6.2) + " " + mechNum(E.y - tan.y * 10.5 + tan.x * 6.2) +
+          '" stroke="' + ink + '" stroke-width="2.15" stroke-linecap="round" fill="none"/>';
       } else {
         out += '<path d="M' + mechNum(E.x) + " " + mechNum(E.y) +
-          " L" + mechNum(hx - tan.y * 8) + " " + mechNum(hy + tan.x * 8) +
-          " L" + mechNum(hx + tan.x * 4) + " " + mechNum(hy + tan.y * 4) +
-          " L" + mechNum(hx + tan.y * 8) + " " + mechNum(hy - tan.x * 8) + ' Z" fill="' + ink + '"/>';
+          " L" + mechNum(hx - tan.y * 5.2) + " " + mechNum(hy + tan.x * 5.2) +
+          " L" + mechNum(hx + tan.x * 3.4) + " " + mechNum(hy + tan.y * 3.4) +
+          " L" + mechNum(hx + tan.y * 5.2) + " " + mechNum(hy - tan.x * 5.2) + ' Z" fill="' + ink + '"/>';
       }
       /* 记下这支箭头占的地方和几何：后画的箭头绕开它，viewBox
          跟着扩，起点/落点/弓高留着校验 */
@@ -7736,15 +8055,16 @@
     .split(/\s+/)[0] || "";
     s = s.replace(/^["'`]+|["'`,;，；]+$/g, "");
     /* 通用基团按既定规则换甲基（[R19a]、[R]、[*]、裸 * 都是），
-    但同位素和星号标记不是通用基团：[18O]、[2H]、[13C]、[O*] 里
-    的元素是真原子，旧版见星号就整格换成碳，标记羟基直接变成甲基、
-    产物永远对不上。映射号去掉，程序标箭头时自己重新标 */
-    s = s.replace(/\[(?:\d*\*(?::\d+)?|R[^\]]*)\]/g, "C")
+    但同位素、星号标记和真实 R 开头元素（Ra/Rb/Re/Rf/Rg/Rh/Rn/Ru）
+    不是通用基团：旧版见 [R...] 或 R+小写就替换，会把 [Ru] 改成 C、
+    把 [Ru+2] 改成 [Cu+2]、把 [Re] 改成 [Ce]（铈）。映射号去掉，
+    程序标箭头时自己重新标 */
+    s = s.replace(/\[(?:\d*\*(?::\d+)?|(?!Ra\b|Rb\b|Re\b|Rf\b|Rg\b|Rh\b|Rn\b|Ru\b)R[^\]]*)\]/g, "C")
     .replace(/\*/g, function (m, off, whole) {
     /* 方括号里的星号是标记（[O*]），留着；裸星号才是通用基团 */
     return whole.lastIndexOf("[", off) > whole.lastIndexOf("]", off)? "*": "C";
     })
-    .replace(/R\d*[a-z]?/g, "C")
+    .replace(/(?<![A-Za-z])R(?!(?:a|b|e|f|g|h|n|u)\b)\d*[a-z]?/g, "C")
     .replace(/:\d+(?=\])/g, "");
     return s;
     }
@@ -7807,8 +8127,8 @@
        末端 [CH]/[CH2] 甲基桩按普通原子读，氢数才对得上。 */
     out = out.replace(/\[NH\+\]=\[N-\]/g, "[N+]#N")
       .replace(/\[N-\]=\[NH\+\]/g, "N#[N+]")
-      .replace(/\[(?:76Br|66Cl|124I|17I|18B|2N)\]/g,
-        function (m) { return m.replace(/\d+/, ""); })
+      .replace(/\[(?:76Br|66Cl|124I|17I|18B|2N|16C|16N(?=[A-Za-z\d+\-\]]*\]))([^\]]*)\]/g,
+        function (m, rest) { return m.replace(/^\[\d+/, "["); })
       .replace(/\[15H\]/g, "[H]")
       .replace(/\[([A-Z][a-z]?)-\d{2,}\]/g, "[$1-]")
       .replace(/\[([A-Z][a-z]?)\+\d{2,}\]/g, "[$1+]")
@@ -7824,7 +8144,12 @@
         return rest ? "[N" + rest + "]" : "N";
       })
       .replace(/\[N\+\]#\[(?:Cl|Br|I|F)-\]/g, "[N+]#N")
-      .replace(/\[N\+\]=\[(?:Cl|Br|I|F)-\]/g, "[N+]#N");
+      .replace(/\[N\+\]=\[(?:Cl|Br|I|F)-\]/g, "[N+]#N")
+      /* 真实图实测（aldol/Scheme_2）：[N@@+]([2H])/[B@-]([2H]) 与同分子 ≥2 个 [3H] 为误认噪声 */
+      .replace(/(\[(?:N|B)[^\]]*[+-][^\]]*\])(?:\(\[2H\]\))+/g, "$1");
+    if ((out.match(/\[3H\]/g) || []).length >= 2) {
+      out = out.replace(/\(\[3H\]\)/g, "").replace(/\[3H\]/g, "");
+    }
     if (/\.\[(?:Cl|Br|I|F)-\]/.test(out) || /^\[(?:Cl|Br|I|F)-\]\./.test(out)) {
       /* 带卤反离子的 N=N-Ar 是重氮盐不是二氮烯：补正电荷与三键 */
       out = out.replace(/(^|\.)N=N(?=[A-Za-z\[])/g, "$1N#[N+]");
@@ -7834,10 +8159,20 @@
     function cleanedDecimerSmiles(raw) {
     var s = repairDiazoniumArtifacts(normalizeSmilesFragment(raw));
     if (!s) return "";
-    /* 几十个重复小片段（CC.CC.CC…）是分割噪声，不是盐/混合物 */
-    if (s.split(".").filter(Boolean).length > 8) return "";
+    /* 几十个重复小片段（CC.CC.CC…）或 4 个以上相同片段（虚线楔形被切成
+       C=C.C=C.C=C.C=C…，Wikimedia 实测 7 重复绕过 length>8）是分割噪声 */
+    var rawFrags = s.split(".").filter(Boolean);
+    if (rawFrags.length > 8) return "";
+    if (rawFrags.length >= 4) {
+      var fragCounts = {}, maxFrag = 0;
+      rawFrags.forEach(function (f) {
+        fragCounts[f] = (fragCounts[f] || 0) + 1;
+        if (fragCounts[f] > maxFrag) maxFrag = fragCounts[f];
+      });
+      if (maxFrag >= 4) return "";
+    }
     var best = null;
-    s.split(".").filter(Boolean).forEach(function (frag) {
+    rawFrags.forEach(function (frag) {
     /* 噪声片段（冷门元素/超大碳链）不参与选优：烯二醇实测中
        正确片段与 [X]/[Y] 噪声片段同串返回，选错就整串报废 */
     if (typeof implausibleSmilesNoise === "function" &&
@@ -7899,6 +8234,16 @@
         (str.match(/c/g) || []).length;
       if (carbons > 45) return true;
       if (/^(?:C|\[CH4\]|\[(?:HH|14CH4|2H2)\])$/.test(str.trim())) return true;
+      /* 虚线/楔线被分割误认成一串相同小片段（如 2026-12-26 Wikimedia E2 实测 7x C=C） */
+      var dotParts = str.split(".").filter(Boolean);
+      if (dotParts.length >= 4) {
+        var freq = {};
+        for (var di = 0; di < dotParts.length; di++) {
+          var dp = dotParts[di];
+          freq[dp] = (freq[dp] || 0) + 1;
+          if (freq[dp] >= 4) return true;
+        }
+      }
       /* 多硼/硼硅碘混杂是手写笔画噪声（葡萄糖醛酸整图实测
          认出含 5 个 B、Si、I 的怪结构）；单个硼酸/硅烷仍放行 */
       var borons = (str.match(/\[?B(?![a-z])/g) || []).length;
@@ -8061,6 +8406,12 @@
       HOOC: "C(=O)O", H2N: "N", O2N: "[N+](=O)[O-]",
       CH3CO: "C(C)=O", CH3S: "SC", CH3NH: "NC",
       HOCH2: "CO", H2NCH2: "CN",
+      Fmoc: "C(=O)OCC1c2ccccc2c2ccccc12",
+      TBDPS: "[Si](C(C)(C)C)(c1ccccc1)c1ccccc1",
+      TIPS: "[Si](C(C)C)(C(C)C)C(C)C",
+      COOH: "C(=O)O", COOMe: "C(=O)OC", COOEt: "C(=O)OCC", COOtBu: "C(=O)OC(C)(C)C",
+      NHTs: "NS(=O)(=O)c1ccc(C)cc1", NHAc: "NC(C)=O", NHBz: "NC(=O)c1ccccc1",
+      CCl3: "C(Cl)(Cl)Cl", CF2H: "C(F)F",
       "(CH3)2CH": "C(C)C", "CH(CH3)2": "C(C)C",
       "(CH3)3C": "C(C)(C)C", "C(CH3)3": "C(C)(C)C",
       CH2CHCH2: "CC=C", CHCH2: "C=C"
@@ -20670,9 +21021,9 @@
         }).join(" 78px ");
         var rxn = '<div class="mech-rxn">' +
           (cond ? '<span class="mech-cond">' + esc(cond) + "</span>" : "") +
-          '<svg viewBox="0 0 78 18" aria-hidden="true"><line x1="4" y1="9" x2="64" y2="9" ' +
-          'stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>' +
-          '<path d="M76 9 L62 2.5 L65.5 9 L62 15.5 Z" fill="#141414"/></svg></div>';
+          '<svg viewBox="0 0 82 20" aria-hidden="true"><line x1="4" y1="10" x2="68" y2="10" ' +
+          'stroke="#334155" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<path d="M78 10 L65.5 4.5 L68.2 10 L65.5 15.5 Z" fill="#334155"/></svg></div>';
         /* 每一步单独校验并标在这一步下面：分段答题时用答题当场的
            校验结果，一次答完的也在这里补查，不让某一步的错误藏进总校验。
            骨架锁定结果一律现查并带锁定标记，不用任何预存校验结果，
@@ -20689,10 +21040,11 @@
           pool = poolAfterStep(pool, step);
         }
         var removed = step._removedSpectators || [];
+        var kindCls = /产物/.test(kind) ? " is-product" : /中间体/.test(kind) ? " is-inter" : "";
         html += '<div class="mech-step"><div class="mech-step-head">' +
           '<span class="mech-step-no">STEP ' + (si + 1) + "</span>" +
           '<span class="mech-step-title">' + esc(title) + "</span>" +
-          (kind ? '<span class="mech-kind">→ ' + esc(kind) + "</span>" : "") + "</div>" +
+          (kind ? '<span class="mech-kind' + kindCls + '">→ ' + esc(kind) + "</span>" : "") + "</div>" +
           '<div class="mech-row" style="grid-template-columns:' + cols + '">' +
           panels.map(function (p) { return '<div class="mech-side">' + p.svg + "</div>"; }).join(rxn) +
           "</div>" +
@@ -22388,6 +22740,31 @@
       }
       return out;
     }
+    /* 彩色弯箭头抑制视图（2026-12-26）：针对彩色机理插图里高饱和
+       红/蓝/绿弯箭头与高亮块干扰 DECIMER 分割（ab96 彩色仅 29.5%）。
+       保留中性深色骨架线（饱和度低、亮度低）并压深对比，将高饱和
+       彩色笔画柔和提亮至白底，供 A/B 实测或作为备选变体调用。 */
+    function colorArrowSuppressPixels(src, w, h) {
+      var out = new Uint8ClampedArray(src.length);
+      for (var i = 0; i < w * h; i++) {
+        var r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        var chroma = mx - mn;
+        var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        var sat = mx > 0 ? chroma / mx : 0;
+        var v;
+        if (chroma >= 45 && sat >= 0.35 && lum >= 45) {
+          /* 高饱和彩色箭头/批注：提亮到纯白，避免干扰分割 */
+          v = 255;
+        } else {
+          /* 中性灰黑骨架线与文字：轻微拉高对比保持细键完整 */
+          v = Math.max(0, Math.min(255, (lum - 135) * 1.18 + 135));
+        }
+        out[i * 4] = v; out[i * 4 + 1] = v; out[i * 4 + 2] = v;
+        out[i * 4 + 3] = src[i * 4 + 3];
+      }
+      return out;
+    }
     function compressPhoto(file) {
       return new Promise(function (resolve, reject) {
         var url = URL.createObjectURL(file);
@@ -22754,24 +23131,27 @@
       });
       return out;
     }
-    /* 认图质量分: 合法但可疑(同位素假象/冷门元素/重复/怪电荷)
-       的结构越多分越低。网上机理图实测清理版常把彩色印刷标签
-       抹掉认出一串合法怪结构, usable 计数看不出来; 质量分低时
-       换未清理原图重认一次内部选优, 不弹窗。 */
-    function recognitionQuality(structures) {
+    /* 认图质量分: 合法但可疑(同位素假象/冷门元素/重复/怪电荷/原始[R数字]
+       占位符/非空噪声占比)的结构越多分越低。2026-12-26 公开集实测：
+       DECIMER 认错彩色/密集图时常吐出 [R19a]/[R18b]/[R11]/[16C]/[16N]/[Y5]
+       等噪声，normalizeSmilesFragment 提前替换成 C 后旧版质量分拿满分
+       10/个而跳过 MolScribe 双检。现在可传入 rawStructures 保留原始信号。 */
+    function recognitionQuality(structures, rawStructures, noiseCount) {
       var score = 0, seen = {}, idx = 0;
       (structures || []).forEach(function (smi) {
         var s = String(smi || "");
         if (!s) return;
         idx++;
         score += 10;
-        var iso = (s.match(/\[(?:2H|3H|18O|13C|15N|14C|76Br|66Cl|124I)/g) || []).length;
+        var iso = (s.match(/\[(?:2H|3H|18O|13C|15N|14C|16C|16N|76Br|66Cl|124I)/g) || []).length;
         score -= Math.min(18, iso * 6);
-        var exotic = (s.match(/\[(?:Si|Os|Zr|Ge|Te|In|Y|U|La|Al|Cr|Co|W)\b/g) || []).length;
+        var exotic = (s.match(/\[(?:Si|Os|Zr|Ge|Te|In|Y|U|La|Al|Cr|Co|W|Xe|Se)\b/g) || []).length;
         score -= exotic * 8;
         if (/\[B\]|B\(=O\)Cl|CB\(Cl\)Cl/.test(s)) score -= 6;
         if (/\[P\]|C\[?P\(?=O/.test(s)) score -= 4;
         if (/\[O\]|\[C\]|\[CH\]|\[C-\]|\[O\+\]/.test(s)) score -= 5;
+        /* 非过酸脂肪族过氧链（COOC/OOC）实测多为椅式构象误认（合法错骨架），扣分触发复核 */
+        if (/(?<!\(=O\))C?OOC/.test(s)) score -= 6;
         var charges = (s.match(/\[[^\]]*[+-][^\]]*\]/g) || []).length;
         if (charges > 1) score -= (charges - 1) * 3;
         if (s.length > 80) score -= 12; else if (s.length > 60) score -= 6;
@@ -22787,6 +23167,18 @@
         try { key = smilesIdentity(s); } catch (e) { key = s; }
         if (seen[key]) score -= 8; else seen[key] = 1;
       });
+      /* 原始 DECIMER 输出里的幻觉占位符/噪声信号（清洗前统计） */
+      if (Array.isArray(rawStructures) && rawStructures.length) {
+        var rawR = 0, rawBad = 0;
+        rawStructures.forEach(function (rs) {
+          var r = String(rs || "");
+          if (/\[R\d+[a-z]?\d*\]/.test(r)) rawR++;
+          if (/\[(?:X|Y)\d*\]|\[(?:16C|16N|15H|18B|76Br|66Cl|124I|Xe|Ge)\b|O\[[23]H\]/.test(r)) rawBad++;
+          if (typeof implausibleSmilesNoise === "function" && implausibleSmilesNoise(r)) rawBad++;
+        });
+        score -= Math.min(20, rawR * 4 + rawBad * 5);
+      }
+      if (noiseCount > 0) score -= Math.min(15, noiseCount * 4);
       return score;
     }
     /* 选择性双跑编排（2026-12-20 提速）：以前每张变体图都双模型
@@ -22863,11 +23255,17 @@
               " elapsed=" + Math.round(elapsedS()) + "s");
           }
           /* 双模型裁决结果质量明显更差时保留单模型赢家，避免
-             MolScribe 误认把已选优结果带偏；接近或更好时用
-             双模型版（它能救回 DECIMER 无效段、拦截合法错骨架） */
+             MolScribe 误认把已选优结果带偏；接近或更好、或命中
+             证据裁决时用双模型版（能救回 DECIMER 无效段、拦截
+             合法错骨架） */
           seenResults.push(dual);
+          var hasEvidence = dual.dualCheck && Array.isArray(dual.dualCheck.items) &&
+            dual.dualCheck.items.some(function (it) {
+              return /分歧裁决：/.test(String(it && it.reason || ""));
+            });
+          var margin = hasEvidence ? 6 : 4;
           if (dual.structures.length &&
-              dual._quality >= best._rawQuality - 4) {
+              dual._quality >= best._rawQuality - margin) {
             return finishSelective(dual);
           }
           return finishSelective(best);
@@ -23044,7 +23442,9 @@
             result._noiseRatio = list.length ? noiseCount / list.length : 1;
             result._usable = result.structures.length -
               ((result.dualCheck && result.dualCheck.bothInvalid) || []).length;
-            result._quality = recognitionQuality(result.structures);
+            result._rawStructures = list.map(decimerItemSmiles);
+            result._quality = recognitionQuality(
+              result.structures, result._rawStructures, noiseCount);
             result._rawQuality = result._quality;
             result._mode = out.mode || mode;
             result._ocrTokens = out.ocr_tokens || null;
@@ -23440,6 +23840,16 @@
       lines.forEach(function (smiles, i) {
         var item = grid.children[i];
         if (!item) return;
+        var named = typeof lookupCompoundName === "function" ? lookupCompoundName(smiles) : null;
+        if (named) {
+          var zhShow = named.zh_t && named.zh_t !== named.zh_s
+            ? named.zh_s + " / " + named.zh_t : named.zh_s;
+          var abbrShow = named.abbrs && named.abbrs.length
+            ? '<span class="abbr-pill">' + esc(named.abbrs[0]) + "</span>" : "";
+          item.appendChild(el("div", "decimer-name",
+            "<b>" + esc(zhShow) + "</b>" + abbrShow +
+            '<div style="color:#a5f3fc;font-size:11.5px">' + esc(named.en) + "</div>"));
+        }
         var code = el("code", null, esc(smiles));
         item.appendChild(code);
         if (dualFresh) {
@@ -24129,6 +24539,57 @@
       var y = parseSMILES("Br"); boards.B.atoms = y.atoms; boards.B.bonds = y.bonds;
     })();
     drawBoard("A"); drawBoard("B");
+
+    /* 有机物轮廓与中英简繁/简称速查初始化 */
+    (function () {
+      var searchEl = $("#dictSearch"), catsEl = $("#dictCats"), gridEl = $("#dictGrid"), countEl = $("#dictCount");
+      if (!searchEl || !catsEl || !gridEl) return;
+      var cats = ["全部", "3D分子", "杂环", "溶剂", "碱/催化剂", "酸/试剂", "常见底物"];
+      var activeCat = "全部";
+      function renderDict() {
+        var list = searchCompoundDict(searchEl.value, activeCat);
+        if (countEl) countEl.textContent = "共 " + list.length + " / " + ORGANIC_COMPOUND_DICT.length + " 种";
+        if (!list.length) {
+          gridEl.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:8px 0">没搜到匹配项，试试 Py、DCM、THF、吡啶、對乙醯氨基酚 或 Aspirin。</p>';
+          return;
+        }
+        gridEl.innerHTML = list.map(function (e) {
+          var abbrs = (e.abbrs || []).map(function (a) {
+            return '<span class="abbr-tag">' + esc(a) + '</span>';
+          }).join("");
+          var zht = e.zh_t && e.zh_t !== e.zh_s ? '<div class="dict-zht">繁：' + esc(e.zh_t) + '</div>' : '';
+          return '<div class="dict-card">' +
+            '<div class="dict-head"><span class="dict-zh">' + esc(e.zh_s) + '</span><span class="cat-tag">' + esc(e.cat) + '</span></div>' +
+            zht +
+            '<div class="dict-en">' + esc(e.en) + '</div>' +
+            (abbrs ? '<div class="dict-abbrs">' + abbrs + '</div>' : '') +
+            '<div class="dict-svg-slot"></div>' +
+          '</div>';
+        }).join("");
+        var slots = $$(".dict-svg-slot", gridEl);
+        list.forEach(function (e, idx) {
+          if (!slots[idx]) return;
+          try {
+            var rendered = mechSideSVG([{ smiles: e.smiles, label: "" }], [], { aria: e.zh_s + " 结构式" });
+            if (rendered && rendered.svg) slots[idx].innerHTML = rendered.svg;
+          } catch (err) {}
+        });
+      }
+      cats.forEach(function (cat) {
+        var b = el("button", "chip", esc(cat));
+        b.setAttribute("aria-pressed", cat === activeCat ? "true" : "false");
+        b.addEventListener("click", function () {
+          activeCat = cat;
+          $$("#dictCats .chip").forEach(function (x) {
+            x.setAttribute("aria-pressed", x.textContent === activeCat ? "true" : "false");
+          });
+          renderDict();
+        });
+        catsEl.appendChild(b);
+      });
+      searchEl.addEventListener("input", renderDict);
+      renderDict();
+    })();
     </script>
   </body>
 </html>
