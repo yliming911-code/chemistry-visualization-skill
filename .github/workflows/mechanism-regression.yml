@@ -39,3 +39,15 @@ jobs:
         run: node tests/rotation.test.js
       - name: Run clean-photo tests
         run: node tests/clean-photo.test.js
+      - name: Run recognition upgrade tests
+        run: node tests/recognition-upgrade.test.js
+      - name: Run selective recognition tests
+        run: node tests/selective-recognize.test.js
+      - name: Run charged carbon label tests
+        run: node tests/charged-carbon-label.test.js
+      - name: Run compound library tests
+        run: node tests/compounds.test.js
+      - name: Run beautify and noise tests
+        run: node tests/beautify-and-noise.test.js
+      - name: Run compound dictionary tests
+        run: node tests/compound-dict.test.js
