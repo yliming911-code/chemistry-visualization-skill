@@ -87,6 +87,18 @@ check("彩色箭头抑制-黑键保留暗色、白底保持白色、红蓝箭头
   sup[0] < 40 && sup[4] > 245 && sup[8] === 255 && sup[12] === 255,
   [sup[0], sup[4], sup[8], sup[12]].join(","));
 
+/* 6b. 浅色背景漂白 + 彩色杂原子压黑（bg_flat_dark） */
+const bgPx = new Uint8ClampedArray([
+  210, 238, 210, 255,  /* 浅绿渐变背景 -> 纯白 */
+  230, 25, 145, 255,   /* 粉红 Br -> 锐利深黑 */
+  15, 125, 195, 255,   /* 蓝色 HO -> 锐利深黑 */
+  25, 175, 45, 255     /* 绿色 D -> 锐利深黑 */
+]);
+const bgOut = E.backgroundTintFlattenPixels(bgPx, 4, 1);
+check("背景漂白压黑-浅绿背景变纯白、粉红Br/蓝HO/绿D全部压黑保留",
+  bgOut[0] === 255 && bgOut[4] <= 25 && bgOut[8] <= 25 && bgOut[12] <= 25,
+  [bgOut[0], bgOut[4], bgOut[8], bgOut[12]].join(","));
+
 /* 7. 用户界面不泄露内部不确定性、组合数、SMILES 原文或请对课本核对 */
 const fs = require("fs");
 const path = require("path");

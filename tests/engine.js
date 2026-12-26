@@ -69,7 +69,7 @@ function loadEngine() {
     "mechanismDiagramHTML, recognitionQuality," +
     "recognizeSelective, recognitionHighQuality," +
     "decimerReviewHTML, detectPhotoOrientation, orientationScore, rotateGray," +
-    "cleanPhotoPixels, grayscalePhotoPixels, colorArrowSuppressPixels, expandAbbreviationLabel," +
+    "cleanPhotoPixels, grayscalePhotoPixels, colorArrowSuppressPixels, backgroundTintFlattenPixels, expandAbbreviationLabel," +
     "ORGANIC_COMPOUND_DICT, lookupCompoundName, resolveChemicalTerm, searchCompoundDict," +
     "applyRDKitVerdicts, validateRecognitionWithRDKitJs, loadRDKitJs," +
     "LOCKED_STEP_TYPES, LOCKED_REAGENTS, COMPOUNDS, MECHANISMS," +
