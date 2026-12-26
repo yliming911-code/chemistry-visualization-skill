@@ -9441,6 +9441,165 @@
       });
       return graphsIsomorphic(a, b, candidates);
     }
+    /* 轻量互变异构规范化（L2，仅非芳香中性体系）：
+       只做确定性的 1,3-H 转移（烯醇→酮、烯胺→亚胺、亚胺酸→酰胺），
+       不碰芳香环（避免苯酚误配环己二烯酮）与带电原子，严格保留
+       重原子骨架、总氢数、净电荷、总键级与重原子同位素标记。 */
+    function tautomerGraphOf(st) {
+      if (!st || !st.atoms || !st.atoms.length) return null;
+      var heavy = [];
+      st.atoms.forEach(function (a, i) { if (a.el !== "H") heavy.push(i); });
+      var keep = heavy.length ? heavy : st.atoms.map(function (a, i) { return i; });
+      var index = {};
+      keep.forEach(function (i, n) { index[i] = n; });
+      var adj = st.atoms.map(function () { return []; });
+      st.bonds.forEach(function (b, bi) {
+        adj[b.a].push({ to: b.b, order: b.order, bi: bi });
+        adj[b.b].push({ to: b.a, order: b.order, bi: bi });
+      });
+      var orders = kekuleOrders(st, adj).orders;
+      var atoms = keep.map(function (i) {
+        var a = st.atoms[i], nbrs = [];
+        stNbrs(st, i).forEach(function (e) {
+          if (index[e.i] != null && nbrs.indexOf(index[e.i]) < 0) nbrs.push(index[e.i]);
+        });
+        var h = implicitH(st, i) + stNbrs(st, i).filter(function (e) {
+          return st.atoms[e.i].el === "H" && index[e.i] == null;
+        }).length;
+        if (a.ar && a.el === "C" && !a.charge) h = Math.max(0, 3 - nbrs.length);
+        var marks = structureMarks(st, i);
+        return { el: a.el, h: h, charge: a.charge || 0, ar: !!a.ar,
+          nbrs: nbrs, hardMarkKey: marks.own };
+      });
+      var bondOrder = {};
+      var bondTotal = 0;
+      function bkey(u, v) { return u < v ? u + ":" + v : v + ":" + u; }
+      st.bonds.forEach(function (b, bi) {
+        var u = index[b.a], v = index[b.b];
+        if (u == null || v == null || u === v) return;
+        bondOrder[bkey(u, v)] = orders[bi];
+        bondTotal += orders[bi];
+      });
+      function shiftPriority(xEl, yEl) {
+        if (xEl === "O" && yEl === "C") return 3; /* 烯醇 -> 酮 */
+        if (xEl === "N" && yEl === "C") return 2; /* 烯胺 -> 亚胺 */
+        if (xEl === "O" && yEl === "N") return 1; /* 亚胺酸 -> 酰胺 */
+        return 0;
+      }
+      var shifted = false;
+      for (var iter = 0; iter < 6; iter++) {
+        var best = null;
+        for (var ci = 0; ci < atoms.length; ci++) {
+          var c = atoms[ci];
+          if (c.el !== "C" || c.ar || c.charge) continue;
+          for (var xi = 0; xi < c.nbrs.length; xi++) {
+            var xIdx = c.nbrs[xi];
+            var x = atoms[xIdx];
+            if (x.ar || x.charge || x.h < 1 || bondOrder[bkey(xIdx, ci)] !== 1) continue;
+            for (var yi = 0; yi < c.nbrs.length; yi++) {
+              var yIdx = c.nbrs[yi];
+              if (yIdx === xIdx) continue;
+              var y = atoms[yIdx];
+              if (y.ar || y.charge || bondOrder[bkey(ci, yIdx)] !== 2) continue;
+              var pri = shiftPriority(x.el, y.el);
+              if (pri > 0 && (!best || pri > best.pri)) {
+                best = { x: xIdx, c: ci, y: yIdx, pri: pri };
+              }
+            }
+          }
+        }
+        if (!best) break;
+        bondOrder[bkey(best.x, best.c)] = 2;
+        bondOrder[bkey(best.c, best.y)] = 1;
+        atoms[best.x].h -= 1;
+        atoms[best.y].h += 1;
+        shifted = true;
+      }
+      function hash(s) {
+        var h = 5381;
+        for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+        return h.toString(36);
+      }
+      var colors = atoms.map(function (a) { return a.el + "|" + a.h + "|" + a.nbrs.length; });
+      for (var round = 0; round < 6; round++) {
+        colors = atoms.map(function (a, i) {
+          return hash(colors[i] + ">" + a.nbrs.map(function (n) { return colors[n]; }).sort().join(","));
+        });
+      }
+      atoms.forEach(function (a, i) { a.color = colors[i]; });
+      var charge = atoms.reduce(function (t, a) { return t + a.charge; }, 0);
+      var hardSig = atoms.filter(function (a) { return a.hardMarkKey; })
+        .map(function (a) { return a.el + ":" + a.hardMarkKey; }).sort().join(".");
+      return {
+        atoms: atoms, charge: charge, bondTotal: bondTotal, shifted: shifted,
+        markList: hardSig ? atoms.filter(function (a) { return a.hardMarkKey; })
+          .map(function (a) { return a.el + ":" + a.hardMarkKey; }).sort() : [],
+        markSignature: hardSig,
+        signature: charge + ";" + bondTotal + ";" + atoms.map(function (a) {
+          return a.el + "|" + a.h + "|" + a.nbrs.length;
+        }).sort().join(".")
+      };
+    }
+    function tautomersEquivalent(stA, stB) {
+      if (!stA || !stB) return false;
+      var ga = tautomerGraphOf(stA), gb = tautomerGraphOf(stB);
+      if (!ga || !gb) return false;
+      if (ga.signature !== gb.signature || ga.atoms.length !== gb.atoms.length) return false;
+      if (ga.markSignature !== gb.markSignature) return false;
+      var useHard = !!ga.markSignature;
+      var candidates = ga.atoms.map(function (x) {
+        return gb.atoms.map(function (y, i) { return i; }).filter(function (i) {
+          var y = gb.atoms[i];
+          return y.el === x.el && y.h === x.h &&
+            y.nbrs.length === x.nbrs.length && y.color === x.color &&
+            (!useHard || y.hardMarkKey === x.hardMarkKey);
+        });
+      });
+      return graphsIsomorphic(ga, gb, candidates);
+    }
+    /* L3 重原子骨架诊断：仅用于内部决定自动补步/早停重试，绝不伪造通过 */
+    function diagnoseGivenMismatch(genSt, wantSt) {
+      if (!genSt || !wantSt) {
+        return { kind: "unparseable", heavyMatch: false, hDelta: 0, chargeDelta: 0,
+          suggestion: "check_roles_or_recognition" };
+      }
+      var gr = relaxedGraphOf(genSt), wr = relaxedGraphOf(wantSt);
+      var genH = gr.atoms.reduce(function (t, a) { return t + a.h; }, 0);
+      var wantH = wr.atoms.reduce(function (t, a) { return t + a.h; }, 0);
+      var hDelta = wantH - genH;
+      var chargeDelta = wr.charge - gr.charge;
+      var bondDiff = Math.abs(wr.bondTotal - gr.bondTotal);
+      if (relaxedSkeletonMatch(gr, wr, 0)) {
+        if (hDelta !== 0 || chargeDelta !== 0) {
+          return {
+            kind: "protonation_delta", heavyMatch: true, bondDiff: 0,
+            hDelta: hDelta, chargeDelta: chargeDelta,
+            suggestion: hDelta > 0 || chargeDelta > 0 ? "add_protonation" : "add_deprotonation"
+          };
+        }
+        return {
+          kind: "tautomer_or_mark_delta", heavyMatch: true, bondDiff: 0,
+          hDelta: 0, chargeDelta: 0, suggestion: "check_tautomer_or_isotope"
+        };
+      }
+      if (relaxedSkeletonMatch(gr, wr, 1)) {
+        return {
+          kind: "bond_or_tautomer_delta", heavyMatch: true, bondDiff: bondDiff,
+          hDelta: hDelta, chargeDelta: chargeDelta, suggestion: "check_step_type_or_proton_transfer"
+        };
+      }
+      if (gr.atoms.length !== wr.atoms.length) {
+        return {
+          kind: "heavy_atom_mismatch", heavyMatch: false,
+          heavyDelta: wr.atoms.length - gr.atoms.length,
+          hDelta: hDelta, chargeDelta: chargeDelta, suggestion: "check_roles_or_missing_step"
+        };
+      }
+      return {
+        kind: "connectivity_mismatch", heavyMatch: false, bondDiff: bondDiff,
+        hDelta: hDelta, chargeDelta: chargeDelta, suggestion: "check_regio_or_step_order"
+      };
+    }
     /* 给定结构清单里每一项存严格指纹和放宽图：严格对上直接算，
        对不上再走同构，候选打分和最后核对共用这一份口径 */
     function matchesGivenStructure(list, st, allowHydrogenMarkShift) {
@@ -18754,11 +18913,12 @@
     /* 严格对不上再看是不是只差标记氢的位置（DECIMER 两串自己的
        氘位互相矛盾那类，见 relaxedGraphsMatch）：算对上、不挂
        不确定，但 strict 分开记，重试层会先找能严格对上的位点，
-       找不到才用这一稿 */
+       找不到才用这一稿。L2 互变异构与 L3 骨架诊断只在最终返回
+       时算一次，不拖慢搜索热循环。 */
     var hit = strict || from.some(function (g) {
-    return matchesGivenStructure(want, graphToStruct(g), true);
+      return matchesGivenStructure(want, graphToStruct(g), true);
     });
-    givenChecks.push({ id: x.id, role: role, matched: hit, strict: strict});
+    givenChecks.push({ id: x.id, role: role, matched: hit, strict: strict });
     if (!hit && steps.length) {
     issue("程序生成的" + (role === "product"? "最终产物": "中间体") +
     "与图上给定的 " + x.id + "（" + x.smiles + "）对不上：" +
@@ -18884,16 +19044,58 @@
          考点时不能被放宽版提前截胡），试完没有才接受放宽版 */
       if (!firstState.givenTotal ||
           firstState.strictMatched === firstState.givenTotal ||
-          !first.executedSteps) return first;
+          !first.executedSteps) {
+        first.data._lockedDiagnostics = {
+          runs: 1,
+          earlyStopped: false,
+          mismatches: []
+        };
+        return first;
+      }
       var best = first, bestState = firstState, bestChoices = [], perfect = null;
       var runs = 1, tried = { "": 1 }, deadline = Date.now() + 5000;
+      var staleRuns = 0, earlyStopped = false;
+      function diagnoseRun(r) {
+        var list = [];
+        (r.givenChecks || []).forEach(function (g) {
+          if (g.matched) return;
+          var x = ctx.structures.filter(function (s) { return s.id === g.id; })[0];
+          if (!x) return;
+          var pool = g.role === "product" ? ((r.data && r.data.products) || []) : ((r.data && r.precursors) || []);
+          var wantSt = null;
+          try { wantSt = parseSMILES(x.smiles); } catch (e) { wantSt = null; }
+          if (!wantSt || !pool.length) return;
+          var bestDiag = null, taut = false;
+          pool.forEach(function (p) {
+            var ps = null;
+            try { ps = parseSMILES(p.smiles); } catch (e) { return; }
+            if (!taut && tautomersEquivalent(ps, wantSt)) taut = true;
+            var d = diagnoseGivenMismatch(ps, wantSt);
+            if (!bestDiag || (d.heavyMatch && !bestDiag.heavyMatch) ||
+                (d.kind === "protonation_delta" && bestDiag.kind !== "protonation_delta")) {
+              bestDiag = d;
+            }
+          });
+          list.push({ id: g.id, role: g.role, tautomerEquivalent: taut, diagnosis: bestDiag });
+        });
+        return list;
+      }
+      var firstDiags = diagnoseRun(first);
+      var hopelessSkeleton = firstDiags.length > 0 && firstDiags.every(function (item) {
+        var d = item.diagnosis;
+        return d && (d.kind === "protonation_delta" || d.kind === "heavy_atom_mismatch");
+      });
       function choiceKey(choices) {
         return choices.map(function (c, i) {
           return c ? i + ":" + (typeof c === "object" ? c.type + "#" + (c.n || 0) : c) : "";
         }).filter(Boolean).join(",");
       }
       function consider(choices) {
-        if (perfect || runs >= 220 || Date.now() > deadline) return null;
+        if (perfect || earlyStopped || runs >= 220 || Date.now() > deadline) return null;
+        if (hopelessSkeleton && runs >= 48 && staleRuns >= 36 && bestState.givenMatched === 0) {
+          earlyStopped = true;
+          return null;
+        }
         var key = choiceKey(choices);
         if (tried[key]) return null;
         tried[key] = 1;
@@ -18907,6 +19109,9 @@
         if (quality(s) > quality(bestState) ||
             (quality(s) === quality(bestState) && r.score < best.score)) {
           best = r; bestState = s; bestChoices = choices.slice();
+          staleRuns = 0;
+        } else {
+          staleRuns++;
         }
         if (s.givenTotal && s.strictMatched === s.givenTotal) perfect = r;
         return r;
@@ -19083,6 +19288,11 @@
       }
       var out = perfect || best;
       out.data._lockedSiteRuns = runs;
+      out.data._lockedDiagnostics = {
+        runs: runs,
+        earlyStopped: earlyStopped,
+        mismatches: stateOf(out).givenMatched < stateOf(out).givenTotal ? diagnoseRun(out) : []
+      };
       if (stateOf(out).givenMatched < stateOf(out).givenTotal) {
         /* 重试过还对不上，提示要说实话：不是没试，是候选位点都试了 */
         function retriedText(s) {

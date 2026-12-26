@@ -51,3 +51,5 @@ jobs:
         run: node tests/beautify-and-noise.test.js
       - name: Run compound dictionary tests
         run: node tests/compound-dict.test.js
+      - name: Run P1 diagnostics and tautomer tests
+        run: node tests/p1-diagnostics.test.js

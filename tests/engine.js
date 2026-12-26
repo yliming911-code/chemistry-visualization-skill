@@ -72,7 +72,8 @@ function loadEngine() {
     "cleanPhotoPixels, grayscalePhotoPixels, colorArrowSuppressPixels, expandAbbreviationLabel," +
     "ORGANIC_COMPOUND_DICT, lookupCompoundName, resolveChemicalTerm, searchCompoundDict," +
     "applyRDKitVerdicts, validateRecognitionWithRDKitJs, loadRDKitJs," +
-    "LOCKED_STEP_TYPES, LOCKED_REAGENTS, COMPOUNDS, MECHANISMS };";
+    "LOCKED_STEP_TYPES, LOCKED_REAGENTS, COMPOUNDS, MECHANISMS," +
+    "tautomersEquivalent, diagnoseGivenMismatch, tautomerGraphOf };";
 
   const storage = {
     _: {},
