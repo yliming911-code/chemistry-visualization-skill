@@ -87,5 +87,24 @@ check("彩色箭头抑制-黑键保留暗色、白底保持白色、红蓝箭头
   sup[0] < 40 && sup[4] > 245 && sup[8] === 255 && sup[12] === 255,
   [sup[0], sup[4], sup[8], sup[12]].join(","));
 
+/* 7. 用户界面不泄露内部不确定性、组合数、SMILES 原文或请对课本核对 */
+const fs = require("fs");
+const path = require("path");
+const pageSrc = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
+const failHtml = E.mechanismDiagramHTML(out.data, {
+  state: "fail",
+  issues: ["程序生成的中间体与图上给定的 S2（CCO）对不上：程序已自动换候选位点重试（共 110 种组合），仍对不上"]
+});
+check("UI清洁-机理图失败态不显示SMILES/110种组合/请对课本核对",
+  !/校验未通过|种组合|请对课本核对|CCO|分步计划仍有不确定处/.test(failHtml),
+  failHtml.slice(0, 200));
+check("UI清洁-renderPhotoResult不包含分步计划仍有不确定处或双模型分歧提示",
+  !/<b>分步计划仍有不确定处。<\/b>|双模型有 '|个结构看法不一致|DECIMER 没通过校验/.test(pageSrc));
+check("UI清洁-formulaCorrectionHTML不直接输出SMILES和核对警告",
+  /function formulaCorrectionHTML\(data\)\s*\{[\s\S]{0,220}return "";\s*\}/.test(pageSrc));
+check("UI清洁-paintDecimerStructures不暴露双模型分歧内部裁决文案",
+  !pageSrc.includes("双模型分歧，已自动裁决") &&
+  !pageSrc.includes("DECIMER 未过校验，采用 MolScribe"));
+
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);
