@@ -53,3 +53,5 @@ jobs:
         run: node tests/compound-dict.test.js
       - name: Run P1 diagnostics and tautomer tests
         run: node tests/p1-diagnostics.test.js
+      - name: Run Fukuyama textbook core mechanism tests
+        run: node tests/fukuyama-core.test.js

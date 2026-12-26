@@ -98,6 +98,9 @@ const bgOut = E.backgroundTintFlattenPixels(bgPx, 4, 1);
 check("背景漂白压黑-浅绿背景变纯白、粉红Br/蓝HO/绿D全部压黑保留",
   bgOut[0] === 255 && bgOut[4] <= 25 && bgOut[8] <= 25 && bgOut[12] <= 25,
   [bgOut[0], bgOut[4], bgOut[8], bgOut[12]].join(","));
+const bwPx = new Uint8ClampedArray([255, 255, 255, 255, 20, 20, 20, 255, 240, 240, 240, 255, 128, 128, 128, 255]);
+check("彩底检测-纯黑白图返回false不误走彩图漂白", E.hasColorTintPixels(bwPx, 4, 1) === false);
+check("彩底检测-浅彩底色与彩色杂原子返回true自动走背景漂白压黑", E.hasColorTintPixels(bgPx, 4, 1) === true);
 
 /* 7. 用户界面不泄露内部不确定性、组合数、SMILES 原文或请对课本核对 */
 const fs = require("fs");

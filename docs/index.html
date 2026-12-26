@@ -360,6 +360,9 @@
         outline: none; border-color: rgba(103, 232, 249, 0.65);
         box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
       }
+      input[type="text"]:focus-visible, input[type="password"]:focus-visible, textarea:focus-visible, select:focus-visible {
+        outline: none;
+      }
       textarea { min-height: 92px; resize: vertical; line-height: 1.6; }
       /* 试用 / 解锁卡（Quiet Obsidian 紧凑横条） */
       #unlockCard {
@@ -2508,7 +2511,36 @@
       { zh_s: "甲醛", zh_t: "甲醛", en: "Formaldehyde", abbrs: ["HCHO"], smiles: "C=O", cat: "常见底物" },
       { zh_s: "乙醛", zh_t: "乙醛", en: "Acetaldehyde", abbrs: ["MeCHO"], smiles: "CC=O", cat: "常见底物" },
       { zh_s: "甲酸", zh_t: "甲酸", en: "Formic acid", abbrs: ["HCOOH", "FA"], smiles: "O=CO", cat: "常见底物" },
-      { zh_s: "尿素", zh_t: "尿素", en: "Urea", abbrs: [], smiles: "NC(N)=O", cat: "常见底物" }
+      { zh_s: "尿素", zh_t: "尿素", en: "Urea", abbrs: [], smiles: "NC(N)=O", cat: "常见底物" },
+      /* 福山透《通过练习学习有机反应机理》p.7 常见试剂/碱/配体/活化剂补充 */
+      { zh_s: "对甲苯磺酸", zh_t: "對甲苯磺酸", en: "p-Toluenesulfonic acid", abbrs: ["TsOH", "p-TsOH", "PTSA"], smiles: "Cc1ccc(S(=O)(=O)O)cc1", cat: "酸/试剂" },
+      { zh_s: "三氟甲磺酸", zh_t: "三氟甲磺酸", en: "Triflic acid", abbrs: ["TfOH"], smiles: "O=S(=O)(O)C(F)(F)F", cat: "酸/试剂" },
+      { zh_s: "三氟乙酸酐", zh_t: "三氟乙酸酐", en: "Trifluoroacetic anhydride", abbrs: ["TFAA"], smiles: "O=C(OC(=O)C(F)(F)F)C(F)(F)F", cat: "酸/试剂" },
+      { zh_s: "甲磺酸", zh_t: "甲磺酸", en: "Methanesulfonic acid", abbrs: ["MsOH"], smiles: "CS(=O)(=O)O", cat: "酸/试剂" },
+      { zh_s: "樟脑磺酸", zh_t: "樟腦磺酸", en: "Camphorsulfonic acid", abbrs: ["CSA"], smiles: "CC1(C)C2CCC1(CS(=O)(=O)O)C(=O)C2", cat: "酸/试剂" },
+      { zh_s: "1,8-二氮杂双环[5.4.0]十一碳-7-烯", zh_t: "1,8-二氮雜雙環[5.4.0]十一碳-7-烯", en: "1,8-Diazabicyclo[5.4.0]undec-7-ene", abbrs: ["DBU"], smiles: "C1CCC2=NCCCN2CC1", cat: "碱/催化剂" },
+      { zh_s: "三乙烯二胺", zh_t: "三乙烯二胺", en: "1,4-Diazabicyclo[2.2.2]octane", abbrs: ["DABCO"], smiles: "C1CN2CCN1CC2", cat: "碱/催化剂" },
+      { zh_s: "N-甲基吗啉", zh_t: "N-甲基嗎啉", en: "N-Methylmorpholine", abbrs: ["NMM"], smiles: "CN1CCOCC1", cat: "碱/催化剂" },
+      { zh_s: "N-甲基吗啉-N-氧化物", zh_t: "N-甲基嗎啉-N-氧化物", en: "N-Methylmorpholine N-oxide", abbrs: ["NMO"], smiles: "C[N+]1([O-])CCOCC1", cat: "酸/试剂" },
+      { zh_s: "N-氯代丁二酰亚胺", zh_t: "N-氯代丁二醯亞胺", en: "N-Chlorosuccinimide", abbrs: ["NCS"], smiles: "O=C1CCC(=O)N1Cl", cat: "酸/试剂" },
+      { zh_s: "N-碘代丁二酰亚胺", zh_t: "N-碘代丁二醯亞胺", en: "N-Iodosuccinimide", abbrs: ["NIS"], smiles: "O=C1CCC(=O)N1I", cat: "酸/试剂" },
+      { zh_s: "六甲基磷酰胺", zh_t: "六甲基磷醯胺", en: "Hexamethylphosphoramide", abbrs: ["HMPA"], smiles: "CN(C)P(=O)(N(C)C)N(C)C", cat: "溶剂" },
+      { zh_s: "偶氮二甲酸二乙酯", zh_t: "偶氮二甲酸二乙酯", en: "Diethyl azodicarboxylate", abbrs: ["DEAD"], smiles: "CCOC(=O)N=NC(=O)OCC", cat: "酸/试剂" },
+      { zh_s: "1-乙基-3-(3-二甲氨基丙基)碳二亚胺", zh_t: "1-乙基-3-(3-二甲氨基丙基)碳二亞胺", en: "1-Ethyl-3-(3-dimethylaminopropyl)carbodiimide", abbrs: ["EDCI", "EDC"], smiles: "CCN=C=NCCCN(C)C", cat: "碱/催化剂" },
+      { zh_s: "偶氮二异丁腈", zh_t: "偶氮二異丁腈", en: "Azobisisobutyronitrile", abbrs: ["AIBN"], smiles: "CC(C)(C#N)N=NC(C)(C)C#N", cat: "酸/试剂" },
+      { zh_s: "四丁基氟化铵", zh_t: "四丁基氟化銨", en: "Tetrabutylammonium fluoride", abbrs: ["TBAF"], smiles: "CCCC[N+](CCCC)(CCCC)CCCC.[F-]", cat: "酸/试剂" },
+      { zh_s: "双(三甲基硅基)氨基钾", zh_t: "雙(三甲基矽基)氨基鉀", en: "Potassium bis(trimethylsilyl)amide", abbrs: ["KHMDS"], smiles: "[K+].C[Si](C)(C)[N-][Si](C)(C)C", cat: "碱/催化剂" },
+      { zh_s: "三甲基氯硅烷", zh_t: "三甲基氯矽烷", en: "Trimethylsilyl chloride", abbrs: ["TMSCl"], smiles: "C[Si](C)(C)Cl", cat: "酸/试剂" },
+      { zh_s: "叔丁基二甲基氯硅烷", zh_t: "叔丁基二甲基氯矽烷", en: "tert-Butyldimethylsilyl chloride", abbrs: ["TBSCl", "TBDMSCl"], smiles: "CC(C)(C)[Si](C)(C)Cl", cat: "酸/试剂" },
+      { zh_s: "对甲苯磺酰氯", zh_t: "對甲苯磺醯氯", en: "p-Toluenesulfonyl chloride", abbrs: ["TsCl"], smiles: "Cc1ccc(S(=O)(=O)Cl)cc1", cat: "酸/试剂" },
+      { zh_s: "甲磺酰氯", zh_t: "甲磺醯氯", en: "Methanesulfonyl chloride", abbrs: ["MsCl"], smiles: "CS(=O)(=O)Cl", cat: "酸/试剂" },
+      { zh_s: "对甲苯磺酰甲基异腈", zh_t: "對甲苯磺醯甲基異腈", en: "Toluenesulfonylmethyl isocyanide", abbrs: ["TosMIC"], smiles: "Cc1ccc(S(=O)(=O)C[N+]#[C-])cc1", cat: "酸/试剂" },
+      { zh_s: "1,2-双(二苯基膦)乙烷", zh_t: "1,2-雙(二苯基膦)乙烷", en: "1,2-Bis(diphenylphosphino)ethane", abbrs: ["DPPE", "dppe"], smiles: "c1ccc(P(CCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1", cat: "碱/催化剂" },
+      { zh_s: "1,4-双(二苯基膦)丁烷", zh_t: "1,4-雙(二苯基膦)丁烷", en: "1,4-Bis(diphenylphosphino)butane", abbrs: ["dppb", "DPPB"], smiles: "c1ccc(P(CCCCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1", cat: "碱/催化剂" },
+      { zh_s: "三氯氧磷", zh_t: "三氯氧磷", en: "Phosphorus oxychloride", abbrs: ["POCl3"], smiles: "O=P(Cl)(Cl)Cl", cat: "酸/试剂" },
+      { zh_s: "三溴化磷", zh_t: "三溴化磷", en: "Phosphorus tribromide", abbrs: ["PBr3"], smiles: "BrP(Br)Br", cat: "酸/试剂" },
+      { zh_s: "氯磺酰异氰酸酯", zh_t: "氯磺醯異氰酸酯", en: "Chlorosulfonyl isocyanate", abbrs: ["CSI"], smiles: "O=C=NS(=O)(=O)Cl", cat: "酸/试剂" },
+      { zh_s: "硼烷", zh_t: "硼烷", en: "Borane", abbrs: ["BH3"], smiles: "B", cat: "酸/试剂" }
     ];
     var _dictByFp = null;
     function _ensureDictFp() {
@@ -2558,6 +2590,46 @@
         if (e.cat.toLowerCase().indexOf(q) >= 0) return true;
         return (e.abbrs || []).some(function (a) { return a.toLowerCase().indexOf(q) >= 0; });
       });
+    }
+    /* 福山透《通过练习学习有机反应机理》附录表① Pauling 电负性（p.245）与表② pKa（p.248 + 题解补充） */
+    var FUKUYAMA_ELECTRONEGATIVITY = {
+      H: 2.1, Li: 1.0, Be: 1.5, B: 2.0, C: 2.5, N: 3.0, O: 3.5, F: 4.0,
+      Na: 0.9, Mg: 1.2, Al: 1.5, Si: 1.8, P: 2.1, S: 2.5, Cl: 3.0,
+      K: 0.8, Ca: 1.0, Br: 2.8, I: 2.5
+    };
+    var FUKUYAMA_PKA_TABLE = {
+      /* 强酸与质子化官能团（表②） */
+      H2SO4: -10, "R-C(=OH+)-Cl": -9, "R-C(=OH+)-H": -8, "R-C(=OH+)-R": -7,
+      ArSO3H: -6.5, TsOH: -6.5, "ArOH2+": -6.4, MeSO3H: -6, MsOH: -6,
+      "R-C(=OH+)-OH": -6, "ArOH+R": -6, "R2OH+": -3.5, "EtOH2+": -2.4,
+      "H3O+": -1.7, "Ar-C(=OH+)-NH2": -1.5, HNO3: -1.4, "R-C(=OH+)-NH2": -0.5,
+      CF3CO2H: 0.5, TFA: 0.5, PhSO2H: 1.5, "HSO4-": 2.0, H3PO4: 2.2,
+      ClCH2CO2H: 2.9, PhCO2H: 4.2, MeCO2H: 4.8, AcOH: 4.8, H2CO3: 6.4,
+      /* 中性至弱酸与碳氢酸（表② + 题解内补充） */
+      ArSO2NH2: 8.5, RCONHCOR: 9.6, PhOH: 10.0, thiazolium: 10.0,
+      CH3NO2: 10.2, "HCO3-": 10.3, "EtNH3+": 10.6, "HNEt3+": 10.7,
+      H2O2: 11.6, "Me2C=NOH": 12.2, "RO2CCH2CO2R": 13.0, "(CH3CO)2O": 13.5,
+      CHCl3: 13.6, CHBr3: 13.6, MeOH: 15.5, H2O: 15.7, EtOH: 16.0,
+      CH3CHO: 16.7, iPrOH: 17.0, RCONH2: 17.0, indole_NH: 17.0,
+      RCOCH2CO2R: 18.0, tBuOH: 19.0, CH3CO2R: 24.0, "RC#CH": 25.0,
+      CH3CN: 25.0, DMSO: 35.0, H2: 35.0, iPr2NH: 36.0, Et2NH: 36.0,
+      PhCH3: 41.0, nBuH: 50.0
+    };
+    /* 判断 HA + B- <=> A- + HB 质子转移方向：pKeq = pKa(HA) - pKa(HB)；< 0 向右有利 */
+    function pkaFavorability(acidKey, baseConjugateAcidKey) {
+      var pHa = FUKUYAMA_PKA_TABLE[acidKey];
+      var pHb = FUKUYAMA_PKA_TABLE[baseConjugateAcidKey];
+      if (typeof pHa !== "number" || typeof pHb !== "number") return null;
+      var pKeq = Math.round((pHa - pHb) * 100) / 100;
+      return {
+        acid: acidKey,
+        baseConjAcid: baseConjugateAcidKey,
+        pKaAcid: pHa,
+        pKaBaseConj: pHb,
+        pKeq: pKeq,
+        Keq: Math.pow(10, -pKeq),
+        favorable: pKeq < 0
+      };
     }
 
     function renderCompound(i) {
@@ -8453,7 +8525,9 @@
       Ns: "S(=O)(=O)c1ccc([N+](=O)[O-])cc1",
       SiMe3: "[Si](C)(C)C", TMS: "[Si](C)(C)C",
       TBS: "[Si](C)(C)C(C)(C)C", TBDMS: "[Si](C)(C)C(C)(C)C",
-      MOM: "COC", THP: "C1CCCCO1", PMB: "Cc1ccc(OC)cc1",
+      MOM: "COC", MEM: "COCCOC", OMEM: "OCOCCOC",
+      Tr: "C(c1ccccc1)(c2ccccc2)c3ccccc3", OTr: "OC(c1ccccc1)(c2ccccc2)c3ccccc3",
+      THP: "C1CCCCO1", PMB: "Cc1ccc(OC)cc1",
       OPMB: "OCc1ccc(OC)cc1", Alloc: "C(=O)OCC=C",
       N3: "N=[N+]=[N-]", SCN: "SC#N",
       SO3H: "S(=O)(=O)O", SO2Cl: "S(=O)(=O)Cl",
@@ -8941,14 +9015,30 @@
           e.reason = "两份都未过校验";
         }
       });
-      function dualArtifactPenalty(smi) {
+      function dualArtifactPenalty(smi, mentionsRadical) {
         var s = String(smi || "");
         var p = 0;
         if (/\[(?:SiH?\d*|Ge|Se|Te|Sn|Pb|As|Sb|Hg|Tl|Bi|Po|At|U|Th|Tb|Ce|Os|W|Mo|Re|Pt|Ir|Au)(?:[+-]\d*)?\]/.test(s)) p += 20;
         if (/\(=O\)\(=O\)\[O\+\]/.test(s)) p += 15;
         if (/\[(?:13|14|15|16)C\]|\[(?:15|16)N\]|\[(?:66|37)Cl\]|\[(?:76|81)Br\]/.test(s)) p += 10;
+        if (/\*|\[[XY]\]/.test(s)) p += 25;
+        if (!mentionsRadical && /\[C(?:H[0-3]?)?\]/.test(s)) p += 12;
         return p;
       }
+      function ocrElementSupportScore(info, ocrText) {
+        var t = String(ocrText || "");
+        if (!t || !info || !info.counts) return 0;
+        var s = 0, c = info.counts;
+        if (c.Br && /(?:\bBr\b|brom|溴)/i.test(t)) s += 5;
+        if (c.Cl && /(?:\bCl\b|chlor|氯)/i.test(t)) s += 5;
+        if (c.F && /(?:\bF\b|fluor|氟)/i.test(t)) s += 5;
+        if (c.I && /(?:\bI-?\b|iod|碘)/i.test(t)) s += 5;
+        if (c.S && /(?:\bSO[23]|sulfo|sulfon|thiol|磺|硫)/i.test(t)) s += 5;
+        if (c.P && /(?:\bPOCl3|\bPBr3|\bPPh3|phosph|膦|磷)/i.test(t)) s += 5;
+        if (c.N && /(?:\bNO2|\bNH[23]|\bCN\b|nitro|amin|nitril|硝基|胺|腈)/i.test(t)) s += 5;
+        return Math.min(15, s);
+      }
+      var mentionsRadical = /自由基|radical|homolys|均裂|\bhν\b|\bAIBN\b|peroxide|过氧/i.test(String(context.ocrText || ""));
       entries.forEach(function (e) {
         if (e.outcome !== "disagree") return;
         var peerInfos = peers.filter(function (p) {
@@ -8956,8 +9046,10 @@
         }).map(function (p) { return p.info; });
         var decScore = dualEvidenceScore(e.decimer, context, peerInfos);
         var molScore = dualEvidenceScore(e.molscribe, context, peerInfos);
-        var decArt = dualArtifactPenalty(e.decimer.smiles);
-        var molArt = dualArtifactPenalty(e.molscribe.smiles);
+        var decArt = dualArtifactPenalty(e.decimer.smiles, mentionsRadical);
+        var molArt = dualArtifactPenalty(e.molscribe.smiles, mentionsRadical);
+        var decOcr = ocrElementSupportScore(e.decimer, context.ocrText);
+        var molOcr = ocrElementSupportScore(e.molscribe, context.ocrText);
         if (molScore.score > decScore.score) {
           e.outcome = "molscribe"; e.chosen = e.molscribe.smiles;
           e.reason = "分歧裁决：" + molScore.reasons.join("、") +
@@ -8965,7 +9057,10 @@
             " : MolScribe " + molScore.score + "）";
         } else if (molScore.score === decScore.score && decArt > molArt) {
           e.outcome = "molscribe"; e.chosen = e.molscribe.smiles;
-          e.reason = "分歧裁决：DECIMER 含疑似伪影元素/同位素，采用 MolScribe";
+          e.reason = "分歧裁决：DECIMER 含疑似伪影元素/自由基/同位素，采用 MolScribe";
+        } else if (molScore.score === decScore.score && decArt === molArt && molOcr > decOcr) {
+          e.outcome = "molscribe"; e.chosen = e.molscribe.smiles;
+          e.reason = "分歧裁决：OCR 文字杂原子线索支持 MolScribe";
         } else {
           e.outcome = "decimer"; e.chosen = e.decimer.smiles;
           e.reason = decScore.score > molScore.score
@@ -11162,15 +11257,16 @@
       }
       /* 一条原子链，键级依次对上 pattern（共轭体系、[3,3] 重排、
          电环化都靠它认，不靠原子编号） */
-      function chainsOf(g, pattern, ok) {
+      function chainsOf(g, pattern, ok, allowArom) {
         var out = [];
         function walk(chain) {
           if (chain.length === pattern.length + 1) { out.push(chain.slice()); return; }
           graphNbrs(g, chain[chain.length - 1]).forEach(function (e) {
             if (chain.indexOf(e.atom.id) >= 0) return;
             if (e.order !== pattern[chain.length - 1]) return;
-            /* [3,3] 和电环化的链不许穿过苯环的 Kekulé 双键 */
-            if (isAromaticRingBond(g, e.bond)) return;
+            /* 默认不许穿过苯环的 Kekulé 双键，防止把苯环误当普通二烯；
+               芳香 Claisen 等明确允许单侧芳环参与的模板显式传 allowArom=true */
+            if (!allowArom && isAromaticRingBond(g, e.bond)) return;
             if (ok && !ok(e.atom, chain.length)) return;
             walk(chain.concat(e.atom.id));
           });
@@ -15816,6 +15912,21 @@
                         " 走，重新放出路易斯酸。"
                       : protonPartyName(b.g, b.a) + "的孤对夺走 σ 络合物 sp3 环碳上的氢，C–H 电子对回到环内形成双键，恢复芳香性。");
                 });
+                /* 环己二烯酮（如芳香 Claisen 中间体）无需额外碱，直接酮-烯醇互变异构恢复芳香性 */
+                if (ring.length === 6 && !positive &&
+                    ringBonds.filter(function (b) { return b.order === 2; }).length >= 2 &&
+                    isCarbonyl(g, adj.atom)) {
+                  var carbO = graphNbrs(g, adj.atom.id).filter(function (e) {
+                    return e.order === 2 && e.atom.el === "O" && !e.atom.charge;
+                  })[0];
+                  if (carbO) {
+                    add([bondArrowToBond(adj.atom.id, carbO.atom.id, carbO.atom.id, h),
+                      bondArrowToBond(siteId, h, siteId, adj.atom.id)],
+                      260 + hint(g),
+                      "酮-烯醇互变异构恢复芳香性：C=O π 电子对夺取邻位 sp3 环碳上的质子形成 O–H，C–H 键电子对落入环内形成双键，生成芳香酚（净结果一步画）。",
+                      "酚");
+                  }
+                }
               });
             });
           });
@@ -16691,17 +16802,35 @@
         });
       } else if (type === "sigmatropic_33") {
         /* [3,3] σ 键迁移：Cope、Claisen、Ireland–Claisen 同一条
-           六原子链——两根 π 键和中间 σ 键在一个环里同时移动 */
+           六原子链——两根 π 键和中间 σ 键在一个环里同时移动；
+           芳香 Claisen（如烯丙基苯基醚 C=C-C-O-c=c）允许芳环侧
+           一侧的 Kekulé C=C 双键参与（前提：ch[3] 或 ch[2] 为 O/N，
+           且烯丙侧是非芳环 C=C，防止把普通联苯/苯环误认成 Cope）。 */
         pool.forEach(function (g) {
           chainsOf(g, [2, 1, 1, 1, 2], function (a) {
             return ["C", "O", "N", "S"].indexOf(a.el) >= 0 && !a.charge;
-          }).forEach(function (ch) {
+          }, true).forEach(function (ch) {
             if (graphBond(g, ch[0], ch[5])) return;
+            var b01 = graphBond(g, ch[0], ch[1]), b45 = graphBond(g, ch[4], ch[5]);
+            var b12 = graphBond(g, ch[1], ch[2]), b23 = graphBond(g, ch[2], ch[3]), b34 = graphBond(g, ch[3], ch[4]);
+            var a01 = isAromaticRingBond(g, b01), a45 = isAromaticRingBond(g, b45);
+            var aMid = isAromaticRingBond(g, b12) || isAromaticRingBond(g, b23) || isAromaticRingBond(g, b34);
+            var isAromClaisen = false;
+            if (a01 || a45 || aMid) {
+              if (aMid || (a01 && a45)) return;
+              var het = a45 ? graphAtom(g, ch[3]) : graphAtom(g, ch[2]);
+              var orthoC = a45 ? graphAtom(g, ch[5]) : graphAtom(g, ch[0]);
+              if (!het || (het.el !== "O" && het.el !== "N")) return;
+              if (!orthoC || orthoC.el !== "C" || orthoC.h < 1) return;
+              isAromClaisen = true;
+            }
             add([bondArrowToBond(ch[0], ch[1], ch[1], ch[2]),
               bondArrowToBond(ch[2], ch[3], ch[3], ch[4]),
               bondArrowToBond(ch[4], ch[5], ch[5], ch[0])],
-              260 + hint(g),
-              "[3,3] 重排：两根 π 键的电子对和中间 σ 键的电子对在一个六元环里同时移动，旧 σ 键断裂、新 σ 键在另一端形成，双键位置互换。");
+              (isAromClaisen ? 245 : 260) + hint(g),
+              isAromClaisen
+                ? "芳香 Claisen [3,3] 重排：烯丙基 π 键、C–O/N σ 键与芳环邻位 π 键在六元环里协同移动，生成邻烯丙基环己二烯酮中间体（随后互变异构恢复芳香性）。"
+                : "[3,3] 重排：两根 π 键的电子对和中间 σ 键的电子对在一个六元环里同时移动，旧 σ 键断裂、新 σ 键在另一端形成，双键位置互换。");
           });
         });
       } else if (type === "sigmatropic_23") {
@@ -17182,18 +17311,26 @@
                 return e.atom.id !== minus.id && e.order >= 2;
               }).forEach(function (term) {
                 pool.forEach(function (tg) {
-                  if (tg === g) return;
+                  var intra = tg === g;
                   tg.bonds.filter(function (b) {
+                    if (intra && (b.a === minus.id || b.a === mid.atom.id || b.a === term.atom.id ||
+                        b.b === minus.id || b.b === mid.atom.id || b.b === term.atom.id)) return false;
                     var x = graphAtom(tg, b.a).el, y = graphAtom(tg, b.b).el;
                     return b.order >= 2 && ((x === "C" && y === "C") ||
                       (x === "C" && y === "O") || (x === "O" && y === "C"));
                   }).forEach(function (b) {
                     [[b.a, b.b], [b.b, b.a]].forEach(function (ends) {
+                      /* 分子内 Criegee 重组（环烯烃臭氧化）时，偶极负端氧必须攻羰基碳、
+                         羰基氧连向偶极碳，得到 1,2,4-三氧戊烷（避免退回初级臭氧化物） */
+                      if (intra && mid.atom.el === "O" && graphAtom(tg, ends[0]).el !== "C") return;
                       add([loneArrowTo(minus.id, ends[0]),
                         bondArrowToBond(b.a, b.b, ends[1], term.atom.id),
                         bondArrowTo(term.atom.id, mid.atom.id, mid.atom.id)],
-                        260 + hint(g) + hint(tg),
-                        "1,3-偶极的负端孤对连到亲偶极体一端，π 键电子对连到偶极另一端，偶极内部一根 π 键电子对回落到中间原子，生成五元环。");
+                        (intra ? 275 : 260) + hint(g) + (intra ? 0 : hint(tg)),
+                        intra
+                          ? "分子内 1,3-偶极环加成（Criegee 重组）：羰基氧化物负端氧进攻同一分子内的羰基碳，C=O π 键电子对连到偶极碳上，C=O+ π 键电子对回落到中间氧，生成桥环二级臭氧化物（1,2,4-三氧戊烷）。"
+                          : "1,3-偶极的负端孤对连到亲偶极体一端，π 键电子对连到偶极另一端，偶极内部一根 π 键电子对回落到中间原子，生成五元环。",
+                        (intra && mid.atom.el === "O") ? "二级臭氧化物" : undefined);
                     });
                   });
                 });
@@ -17286,7 +17423,8 @@
                 loneArrowToBond(oa, c2, oa),
                 bondArrowTo(ob, oc, ob)],
                 280 + hint(g),
-                "初级臭氧化物碎裂：C–C 键电子对形成一根 C=O，环氧孤对形成另一根 C=O，O–O 键电子对留在末端氧上，生成羰基化合物和羰基氧化物（Criegee 中间体）。");
+                "初级臭氧化物碎裂：C–C 键电子对形成一根 C=O，环氧孤对形成另一根 C=O，O–O 键电子对留在末端氧上，生成羰基化合物和羰基氧化物（Criegee 中间体）。",
+                "羰基氧化物");
             }
           });
         });
@@ -17311,7 +17449,8 @@
                   bondArrowToBond(c2, oc, c2, ob),
                   bondArrowToBond(oa, ob, su.a.id, oa)],
                   280 + hint(g) + hint(su.g),
-                  "二甲硫醚的硫孤对进攻臭氧化物的过氧氧，环上 C–O 键电子对形成两根 C=O，O–O 键电子对形成 S=O，生成两分子羰基化合物和二甲亚砜。");
+                  "二甲硫醚的硫孤对进攻臭氧化物的过氧氧，环上 C–O 键电子对形成两根 C=O，O–O 键电子对形成 S=O，生成两分子羰基化合物和二甲亚砜。",
+                  "羰基产物");
               });
             }
           });
@@ -21755,7 +21894,10 @@
       "\"common_mistake\":\"最常见的错误\",\"self_test\":{\"question\":\"一道自测题\",\"answer\":\"答案\"},\"preset_mechanism\":null," +
       "\"visualization\":{\"type\":\"mechanism 或 molecule\",\"title\":\"标题\",\"stages\":[{\"label\":\"步骤名\",\"description\":\"说明\",\"electron_flow\":\"电子从哪到哪\"}]}}。" +
       STRUCTURE_RULE + STAGES_RULE + PRESET_RULE + CONDITION_RULE + SAFETY_RULE +
-      "化学必须准确：机理箭头从电子对出发；不确定的就说明不确定，不要编造数据、条件或产率；含 R、R2、NR2、CONR2 的结构按硬规则（5）以甲基代替，不算不确定或编造。";
+      "化学必须准确：机理箭头从电子对/π键出发，经电负性极化指向缺电子中心/σ*；" +
+      "按 pKeq = pKa(HA) - pKa(HB) 核对质子转移方向与离去基团能力（pKeq < 0 向右有利）；" +
+      "写全关键中间体绝不从原料直跳产物（酸性酯化/缩醛先质子化羰基氧；氨基醇/半胺醇优先质子化更碱性的 N 或待离去 O；中性酰胺下 O 优先进攻 POCl3；同分子隔 5–6 原子优先考虑 5/6 元环化）；" +
+      "不确定的就说明不确定，不要编造数据、条件或产率；含 R、R2、NR2、CONR2 的结构按硬规则（5）以甲基代替，不算不确定或编造。";
     var BUILDER_SYSTEM =
       "你是一位严谨的化学老师，面向香港副学士/本科一年级学生，用简体中文。用户会给你两个自己搭的结构（分子式、SMILES、电荷）和可选条件，" +
       "你要判断它们会不会反应。你只返回一个 JSON 对象，不要 markdown 代码块，不要 JSON 以外的任何文字。结构必须是：" +
@@ -23017,13 +23159,25 @@
       }
       return out;
     }
-    /* 浅色渐变背景漂白 + 彩色杂原子压黑（2026-12-26 A/B 胜出方案）：
-       真机实测 3 张 LibreTexts 彩色图表明，旧版 colorArrowSuppressPixels
-       会把教材中粉红 Br、蓝 HO、绿 D 等真实杂原子一并擦白（命中 2/6→1/6、
-       OCR 122→92）。本函数改用 min(R,G,B)：浅色渐变背景（mn>=198）
-       漂白至纯白；饱和彩色杂原子与深色键线（mn<=150）统一压暗成锐利深灰
-       （实测保持 2/6 命中、OCR 122→130、总耗时 162.2s→119.7s，03_e2 快 2.5×）。
-       暂不替换线上默认流程，待扩至全 22 张彩色图 A/B 后再定。 */
+    /* 浅色渐变背景漂白 + 彩色杂原子压黑（2026-12-27 全 22 张 LibreTexts 彩色图 A/B 胜出）：
+       旧版 colorArrowSuppressPixels 会擦白粉红 Br/蓝 HO/绿 D 等真实杂原子。
+       本函数改用 min(R,G,B)：浅色渐变背景（mn>=198）漂白至纯白；饱和彩色杂原子
+       与深色键线（mn<=150）统一压暗成锐利深灰。22 图实测：13/44 (29.5%) vs
+       raw_flat 12/44 (27.3%)，总 OCR 词数 833 vs 763 (+9.2%)，中位耗时 20.8s vs 21.2s
+       （1 胜 0 负 21 平，零回归）。已通过 hasColorTintPixels 自动接入彩图灰化备选路。 */
+    function hasColorTintPixels(src, w, h) {
+      var total = w * h;
+      if (!total) return false;
+      var step = total > 40000 ? 8 : 1;
+      var sampled = 0, colored = 0;
+      for (var i = 0; i < total; i += step) {
+        var r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        sampled++;
+        if (mx - mn >= 24) colored++;
+      }
+      return sampled > 0 && (colored / sampled) >= 0.015;
+    }
     function backgroundTintFlattenPixels(src, w, h) {
       var out = new Uint8ClampedArray(src.length);
       for (var i = 0; i < w * h; i++) {
@@ -23162,8 +23316,10 @@
               var gCtx = cv.getContext("2d");
               gCtx.drawImage(src, 0, 0);
               var imgData = gCtx.getImageData(0, 0, cv.width, cv.height);
-              imgData.data.set(grayscalePhotoPixels(
-                imgData.data, cv.width, cv.height));
+              var px = hasColorTintPixels(imgData.data, cv.width, cv.height)
+                ? backgroundTintFlattenPixels(imgData.data, cv.width, cv.height)
+                : grayscalePhotoPixels(imgData.data, cv.width, cv.height);
+              imgData.data.set(px);
               gCtx.putImageData(imgData, 0, 0);
               return cv;
             } catch (err) { return null; }
@@ -23712,7 +23868,13 @@
             /* 双模型裁决：molscribe 在场时两份过校验、规范化比对、
                分歧自动裁决；fast/variant 模式服务端明确 skipped，
                静默只用 DECIMER，不冒充双重校验 */
-            var result = adjudicateDualStructures(list, out.molscribe);
+            var ocrText = Array.isArray(out.ocr_tokens)
+              ? out.ocr_tokens.map(function (t) {
+                  return typeof t === "string" ? t : (t && t.text) || "";
+                }).join(" ")
+              : "";
+            var result = adjudicateDualStructures(list, out.molscribe,
+              ocrText ? { ocrText: ocrText } : undefined);
             var noiseCount = list.filter(function (item) {
               return implausibleSmilesNoise(decimerItemSmiles(item));
             }).length;

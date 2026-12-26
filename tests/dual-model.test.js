@@ -273,5 +273,26 @@ check("分歧伪影平局-DECIMER含孤立[13C]让位给干净MolScribe",
   r.structures[0] === "Cc1ccccc1" && r.dualCheck.items[0].outcome === "molscribe",
   JSON.stringify(r.dualCheck));
 
+/* 15. 伪影扩展与 OCR 杂原子弱证据平局裁决（2026-12-27） */
+r = E.adjudicateDualStructures(["CC(=O)[CH]C"],
+  [mol("CC(=O)CC", "CC(=O)CC", "C4H8O")]);
+check("分歧伪影平局-非自由基题下DECIMER假碳自由基[CH]让位给闭壳MolScribe",
+  r.structures[0] === "CC(=O)CC" && r.dualCheck.items[0].outcome === "molscribe",
+  JSON.stringify(r.dualCheck));
+
+r = E.adjudicateDualStructures(["CC(=O)[CH]C"],
+  [mol("CC(=O)CC", "CC(=O)CC", "C4H8O")],
+  { ocrText: "radical homolysis hν AIBN" });
+check("分歧伪影平局-OCR明写自由基时不误罚[CH]维持DECIMER优先",
+  r.dualCheck.items[0].outcome === "decimer",
+  JSON.stringify(r.dualCheck));
+
+r = E.adjudicateDualStructures(["CC(=O)O"],
+  [mol("CCC(Br)C", "CCC(Br)C", "C4H9Br")],
+  { ocrText: "(S)-2-Bromobutane C-Br bond cleavage" });
+check("分歧OCR线索-无伪影平局下文字含Bromobutane支持含Br的MolScribe",
+  r.structures[0] === "CCC(Br)C" && r.dualCheck.items[0].outcome === "molscribe",
+  JSON.stringify(r.dualCheck));
+
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);

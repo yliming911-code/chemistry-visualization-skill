@@ -69,8 +69,9 @@ function loadEngine() {
     "mechanismDiagramHTML, recognitionQuality," +
     "recognizeSelective, recognitionHighQuality," +
     "decimerReviewHTML, detectPhotoOrientation, orientationScore, rotateGray," +
-    "cleanPhotoPixels, grayscalePhotoPixels, colorArrowSuppressPixels, backgroundTintFlattenPixels, expandAbbreviationLabel," +
+    "cleanPhotoPixels, grayscalePhotoPixels, colorArrowSuppressPixels, hasColorTintPixels, backgroundTintFlattenPixels, expandAbbreviationLabel," +
     "ORGANIC_COMPOUND_DICT, lookupCompoundName, resolveChemicalTerm, searchCompoundDict," +
+    "FUKUYAMA_ELECTRONEGATIVITY, FUKUYAMA_PKA_TABLE, pkaFavorability," +
     "applyRDKitVerdicts, validateRecognitionWithRDKitJs, loadRDKitJs," +
     "LOCKED_STEP_TYPES, LOCKED_REAGENTS, COMPOUNDS, MECHANISMS," +
     "tautomersEquivalent, diagnoseGivenMismatch, tautomerGraphOf };";
