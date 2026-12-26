@@ -260,5 +260,18 @@ check("文字标签嫁接-CH2COOCH3酯产物",
   E.repairLabelStubStructures("产物 CH2COOCH3", ["Cc1ccccc1"])[0] ===
   "COC(=O)Cc1ccccc1");
 
+/* 14. 自检发现：无外部证据平局时，DECIMER 含 [SiH2]/[13C]/异常 [O+] 伪影让位给干净 MolScribe */
+r = E.adjudicateDualStructures(["C[C+](C)(C)C[SiH2]"],
+  [mol("C[C+](C)C", "C[C+](C)C", "C4H9+")]);
+check("分歧伪影平局-DECIMER含[SiH2]让位给干净碳正离子MolScribe",
+  r.structures[0] === "C[C+](C)C" && r.dualCheck.items[0].outcome === "molscribe",
+  JSON.stringify(r.dualCheck));
+
+r = E.adjudicateDualStructures(["C1=CC=C(C=C1)C[13C](=O)C"],
+  [mol("Cc1ccccc1", "Cc1ccccc1", "C7H8")]);
+check("分歧伪影平局-DECIMER含孤立[13C]让位给干净MolScribe",
+  r.structures[0] === "Cc1ccccc1" && r.dualCheck.items[0].outcome === "molscribe",
+  JSON.stringify(r.dualCheck));
+
 console.log("\n共 " + (pass + fail) + " 例：PASS " + pass + "，FAIL " + fail);
 process.exit(fail ? 1 : 0);

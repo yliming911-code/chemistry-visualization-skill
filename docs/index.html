@@ -8941,6 +8941,14 @@
           e.reason = "两份都未过校验";
         }
       });
+      function dualArtifactPenalty(smi) {
+        var s = String(smi || "");
+        var p = 0;
+        if (/\[(?:SiH?\d*|Ge|Se|Te|Sn|Pb|As|Sb|Hg|Tl|Bi|Po|At|U|Th|Tb|Ce|Os|W|Mo|Re|Pt|Ir|Au)(?:[+-]\d*)?\]/.test(s)) p += 20;
+        if (/\(=O\)\(=O\)\[O\+\]/.test(s)) p += 15;
+        if (/\[(?:13|14|15|16)C\]|\[(?:15|16)N\]|\[(?:66|37)Cl\]|\[(?:76|81)Br\]/.test(s)) p += 10;
+        return p;
+      }
       entries.forEach(function (e) {
         if (e.outcome !== "disagree") return;
         var peerInfos = peers.filter(function (p) {
@@ -8948,11 +8956,16 @@
         }).map(function (p) { return p.info; });
         var decScore = dualEvidenceScore(e.decimer, context, peerInfos);
         var molScore = dualEvidenceScore(e.molscribe, context, peerInfos);
+        var decArt = dualArtifactPenalty(e.decimer.smiles);
+        var molArt = dualArtifactPenalty(e.molscribe.smiles);
         if (molScore.score > decScore.score) {
           e.outcome = "molscribe"; e.chosen = e.molscribe.smiles;
           e.reason = "分歧裁决：" + molScore.reasons.join("、") +
             "（证据分 DECIMER " + decScore.score +
             " : MolScribe " + molScore.score + "）";
+        } else if (molScore.score === decScore.score && decArt > molArt) {
+          e.outcome = "molscribe"; e.chosen = e.molscribe.smiles;
+          e.reason = "分歧裁决：DECIMER 含疑似伪影元素/同位素，采用 MolScribe";
         } else {
           e.outcome = "decimer"; e.chosen = e.decimer.smiles;
           e.reason = decScore.score > molScore.score
