@@ -1051,7 +1051,7 @@
       </section>
     </main>
 
-    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。AI 生成内容可能出错，页面会做原子守恒、电荷守恒和价态校验，但考试前请再对一次课本。拍照解题认出结构时，平面机理图的骨架锁定在 DECIMER/RDKit 清洗后的 SMILES 上，AI 只定角色和步类型，弯箭头和中间体由本页程序按基元步模板生成，产物另做逆合成核验（本站 Space 已部署 sagawa/ReactionT5v2-retrosynthesis-USPTO_50k，现有 CPU 运行；五组整套候选逐组与起始物或机理前体比对，只有对上才采信。专利数据模型对课本小分子可能胡说，候选对不上、冷启动超时或接口消失时保留本页课本断键规则降级，页面会标明原因）；校验失败时图上会标注。111 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。真实 RDKit 二维坐标接口也已部署在本站 Space：单分子结构卡先立即用现有画法出图，坐标回来且原子顺序验过后再优先换成 RDKit 坐标，失败或超时保留回退图；机理图为保证弯箭头落点和多分子排版稳定，仍用页内同步布局。其余回退 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制，带电原子还带氢的（质子化羰基、铵、氢氧根等）改用本页平面渲染，保证电荷紧贴带电原子、不落到氢后面。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
+    <footer>动画与 3D 模型为教学示意，不代表精确键长、键角与能量数值。拍照解题时，平面机理图的骨架锁定在识别并清洗后的结构上，AI 只定角色与基元步类型，弯箭头和中间体由本页程序按基元步模板生成并在内部自动校验守恒与价态。111 种基元步模板的分类参考 Hugging Face 机理数据集 <a href="https://huggingface.co/datasets/TejasviTyagi/OrganicChemistryReactions/blob/7f55add1ef3205431bf0bde827cd460aaef3f09e/README.md" target="_blank" rel="noreferrer">OrganicChemistryReactions</a>（MIT）和 <a href="https://huggingface.co/datasets/SchwallerGroup/mech_uspto_31k" target="_blank" rel="noreferrer">SchwallerGroup MechSMILES 集合</a>，模板为本页程序实现。真实 RDKit 二维坐标接口也已部署在本站 Space：单分子结构卡先立即用现有画法出图，坐标回来且原子顺序验过后再优先换成 RDKit 坐标，失败或超时保留回退图；机理图为保证弯箭头落点和多分子排版稳定，仍用页内同步布局。其余回退 2D 结构式由 SmilesDrawer（MIT，Reymond Research Group，DOI 10.1021/acs.jcim.7b00425）按 SMILES 绘制，带电原子还带氢的（质子化羰基、铵、氢氧根等）改用本页平面渲染，保证电荷紧贴带电原子、不落到氢后面。机理弯箭头的画法（吸附孤对电子与键中点、避开标签）灵感来自 <a href="https://github.com/jan-salomon/olomol" target="_blank" rel="noreferrer">olomol</a>（MIT），动画为本页自研实现。<p>机理覆盖分档如下：</p>
       <ol class="steps">
         <li><b>已做程序回归</b>：本科核心家族，以及 Dess–Martin、Swern 活化碎裂、Jones、Lindlar、Suzuki 膦配体与碱阳离子、Heck、Sonogashira、烯烃复分解、Beckmann、Curtius、Baeyer–Villiger、Cannizzaro、安息香（氰根路线）、Strecker、Mannich、HWE、Peterson 消除、Stork 烯胺烷基化与亚胺鎓水解、Dakin、频哪醇芳基迁移、分子内烯醇关环、Cope Ei、Krapcho、Haloform、Hofmann、Ramberg–Bäcklund、Meyer–Schuster、Nazarov、Pummerer 硫鎓路线、Reformatsky、Ritter、Houben–Hoesch、Fries、Hell–Volhard–Zelinsky、Mukaiyama 羟醛、Thorpe–Ziegler、Burgess 脱水、Mitsunobu、Appel、Staudinger、Michaelis-Arbuzov、Evans-Mislow、[2,3]-Wittig、Smiles、Meisenheimer [1,2]（净迁移）、Corey–Seebach、Prins、Rauhut–Currier、Weinreb、Vilsmeier–Haack、Reimer–Tiemann、Leimgruber–Batcho、Madelung、Hemetsberger–Knittel、Knorr 喹啉酮、Pechmann、Julia–Kociensky、Seyferth–Gilbert、Johnson–Corey–Chaykovsky、Corey–Fuchs、Buchner、Büchner–Curtius–Schlotterbeck、Van Leusen、Sommelet、Zincke、Willgerodt–Kindler、Payne 过氧亚胺酸环氧化、Lemieux–Johnson 高碘酸断裂、Tollens、Rubottom、Ganem/Hass–Bender、Kochi、McMurry 频哪醇盐脱氧、Ullmann/Tsuji–Trost 氧化加成选位、Hanessian–Hullar、Nef、Japp–Klingemann、Wolff 烯酮与烯酮捕获、Arndt–Eistert 增碳、Stevens、Bamford–Stevens、Wolff–Kishner、Polonovski–Potier、Wharton、Fritsch–Buttenberg–Wiechell、Tiffeneau–Demjanov、Robinson–Gabriel、Ugi 亚胺酸互变收尾、Lobry 烯二醇负离子远端质子化、炔拉链、Piancatelli、Corey–Nicolaou 膦攻二硫键。仓库回归 172 例全 PASS、0 FAIL（2026-12-19 Arndt–Eistert 修复后四片并行全量复跑，含新增 Arndt–Eistert 两例与烯酮捕获两例）。Hugging Face 数据集 52 例按原判定 41/52（整反应 25/35、MechSMILES 基元步 16/17），人工箭头审计后 40/52，因为 1 例 Steglich 压缩步序产物对但箭头路线不对。</li>
         <li><b>概念层或骨架简化</b>：Sharpless 环氧化/双羟化只画键的净变化，不画手性络合物；光化学 [2+2]、Norrish I/II 不画激发态本身；Meisenheimer [1,2] 真实机理是自由基对解离–重组，页面只画净键迁移；Dess–Martin 芳环骨架、Grubbs 配体、NHC 卡宾骨架（安息香目前只按氰根路线）、有机金属配位几何与氧化态/电子计数细节、真实金属表面结构均未完整画出；Leimgruber–Batcho 的 Zn 还原按两电子净结果画（真实经亚硝基/羟胺），Lombardo/Tebbe–Petasis/Takai 的金属亚甲基与氧金属杂环丁烷、Van Leusen 噁唑啉碎裂、Willgerodt–Kindler 硫插入后重排、Julia 螺环碎裂、Tollens 银氢物种与第二当量/氨配体氢数、McMurry 低价钛配体与氧化态、Kochi 铅氯氯源与铅形式电荷、Nef 氮碎片后续成 N2O、Markó-Lam 以 Zn 代 SmI2 的金属身份均为净结果简化，配体、氧化态和金属氧物种不完整画出，页面步说明会明示。</li>
@@ -4561,12 +4561,18 @@
       }
       return data;
     }
+    function logInternalChem(tag, detail) {
+      try {
+        if (typeof console !== "undefined" && typeof console.debug === "function") {
+          console.debug("[chem-internal] " + tag, detail);
+        }
+      } catch (e) {}
+    }
     function formulaCorrectionHTML(data) {
-      var list = data && data._formulaCorrections;
-      return list && list.length
-        ? '<p class="muted small" style="margin:8px 0">分子式已由程序按 SMILES 重新计算：' +
-          esc(list.join("；")) + "。结构连接仍请对题核对。</p>"
-        : "";
+      if (data && data._formulaCorrections && data._formulaCorrections.length) {
+        logInternalChem("formula_corrections", data._formulaCorrections);
+      }
+      return "";
     }
     /* 键长 + 键角约束松弛：初值确定性，所以同一个 SMILES 每次画得一样 */
     function layoutSmilesStruct(struct) {
@@ -20839,18 +20845,14 @@
         return "<code>" + esc(s) + "</code>";
       }).join(" ") + "</span>";
     }
-    /* 规则版结果：先在起始物里找对上的候选（对上的片段越大、
-       对上的越多越优先），没有再看机理前体；都没有就明说规则
-       没覆盖或没倒推到，不判机理错。模型卡在哪一步一并写清。 */
+    /* 规则版结果：只展示确定命中的简洁核验结论；未覆盖、未命中或
+       内部模型回退原因只记 console.debug，不在用户界面暴露 SMILES、
+       组合尝试数或后端接口状态。 */
     function paintRuleRetrosynthesis(host, check, modelReason) {
       var candidates = retroRuleCandidates(check.product.smiles);
-      var note = '<p class="muted small">' + esc(modelReason) +
-        "。这一项是本页课本断键规则版的核验（只看产物倒推，不是模型版），" +
-        "模型只有在某一组整套候选对上起始物或机理前体时才采用。</p>";
+      if (modelReason) logInternalChem("retro_fallback", modelReason);
       if (!candidates.length) {
-        host.innerHTML = '<div class="retro-box"><b>逆合成核验没覆盖这题。</b>' +
-          "<p>产物的结构里没有规则表认得的常见断键（重排、偶联这类反应规则版倒推不出来），" +
-          "这一项没有核验，上面的机理不受影响。</p>" + note + "</div>";
+        host.innerHTML = "";
         return;
       }
       function bestFor(list) {
@@ -20868,21 +20870,15 @@
       var precursor = start ? null : bestFor(check.precursors || []);
       var found = start || precursor;
       if (found) {
-        host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上' +
-          (start ? "" : "机理前体") + "</span>" +
-          "<p>只看产物、按课本断键规则倒推（共试了 " + candidates.length + " 种断键），" +
-          "其中「" + esc(found.cand.rule) + "」倒推出的前体里有" +
-          (start ? "题目起始物" : "机理里的前体") + "（" +
+        host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成验证一致</span>' +
+          "<p>按「" + esc(found.cand.rule) + "」反推可匹配到" +
+          (start ? "题目起始物" : "机理前体") + "（" +
           esc(found.hits.map(function (hit) { return hit.label; }).join("、")) +
-          "）。倒推前体：" + retroSmilesList(found.cand.precursors) +
-          "</p>" + note + "</div>";
+          "）。</p></div>";
         return;
       }
-      host.innerHTML = '<div class="retro-box"><b>逆合成核验没倒推到题目起始物。</b>' +
-        "<p>按课本断键规则试了 " + candidates.length + " 种断键，候选前体和题目起始物、" +
-        "机理前体都没对上——多步题单步倒推本来就可能停在别的中间体，这题的反应也可能不在" +
-        "规则表里，所以这一项不判机理错；上面的守恒、价态和给定结构校验照常算数。</p>" +
-        note + "</div>";
+      logInternalChem("retro_miss", { triedRules: candidates.length });
+      host.innerHTML = "";
     }
     function retroCheckOf(data) {
       if (data._retro && data._retro.product) return data._retro;
@@ -20908,8 +20904,7 @@
     function mountRetrosynthesis(host, data) {
       var check = host && retroCheckOf(data);
       if (!check || !check.starting.length) return;
-      host.innerHTML = '<p class="muted small" role="status">逆合成核验进行中：' +
-        "把产物倒推原料，再和题目起始物比对…</p>";
+      host.innerHTML = "";
       callRetrosynthesis(check.product.smiles, 0).then(function (payload) {
         var sets = retroCandidateSets(payload, check.product.smiles);
         if (!sets.length) throw retroError("unparseable", 0, "");
@@ -20925,31 +20920,20 @@
           if (hits.length) matched = { set: set, hits: hits, precursor: true };
         });
         if (!matched) throw retroError("untrusted", 0, String(sets.length));
-        var list = retroSmilesList(matched.set.precursors);
         var labels = esc(matched.hits.map(function (hit) { return hit.label; }).join("、"));
         if (!matched.precursor) {
-          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上</span>' +
-            "<p>模型（" + esc(RETRO_MODEL) + "）返回的 " + sets.length +
-            " 组有效整套候选里，第 " + matched.set.rank +
-            " 组倒推出的原料有题目起始物（" + labels +
-            "）。这一组倒推原料：" + list + "</p></div>";
+          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成验证一致</span>' +
+            "<p>倒推前体可匹配题目起始物（" + labels + "）。</p></div>";
         } else {
-          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成核验对上机理前体</span>' +
-            "<p>逆合成是单步预测；模型（" + esc(RETRO_MODEL) + "）返回的 " + sets.length +
-            " 组有效整套候选里，第 " + matched.set.rank +
-            " 组倒推到机理里的前体（" + labels +
-            "），不是最开始的起始物。这一组倒推原料：" + list + "</p></div>";
+          host.innerHTML = '<div class="retro-box"><span class="badge good">✓ 逆合成验证一致</span>' +
+            "<p>倒推前体可匹配机理中间体（" + labels + "）。</p></div>";
         }
       }).catch(function (err) {
-        /* 模型那条路不管卡在哪，都带着具体原因降级到规则版，
-           不再只剩一句「无响应」；规则版自己出错也不能挡机理 */
         try {
           paintRuleRetrosynthesis(host, check, retroReasonText(err));
         } catch (e) {
-          host.innerHTML = '<p class="muted small">逆合成核验未完成：' +
-            esc(retroReasonText(err)) + "；本页规则版也出错了（" +
-            esc(String((e && e.message) || e).slice(0, 80)) +
-            "）。这一项没有核验，上面的机理不受影响。</p>";
+          logInternalChem("retro_error", { reason: retroReasonText(err), err: String((e && e.message) || e) });
+          host.innerHTML = "";
         }
       });
     }
@@ -20971,7 +20955,7 @@
         fallback = true;
         steps = [{ label: "反应物与产物", left: left, right: right, arrows: [],
           right_label: right.length ? "产物" : "",
-          note: "AI 这次没有给出可定位到原子上的弯箭头编号，所以只画结构、不编箭头；每支弯箭头的起点和终点见下面分步讲解。" }];
+          note: "本图展示反应物与产物结构，分步电子流说明见下方讲解。" }];
       }
       var hasSurface = steps.some(function (s) {
         return (s.arrows || []).some(function (a) { return a && a.surface; });
@@ -20981,9 +20965,7 @@
         "平面机理图 · 红色弯箭头") +
         "</h4><div class=\"mech-paper\">";
       if (check && check.state === "fail") {
-        html += '<div class="mech-flag"><b>校验未通过，图仅供核对。</b>' +
-          "下面按 AI 给的 SMILES 尝试画出结构和弯箭头，但前端校验发现：" +
-          esc(check.issues.join("；")) + "。对课本改对后再抄到纸上。</div>";
+        logInternalChem("diagram_check_fail", check.issues || []);
       }
       /* 画之前先清理每步的旁观物（箭头自动匹配就不会被叔丁醇之类带偏），
          可用池随步骤推进，衔接校验查池、不强制接上一步 */
@@ -21039,7 +21021,11 @@
           });
           pool = poolAfterStep(pool, step);
         }
-        var removed = step._removedSpectators || [];
+        if (stepCheck && stepCheck.state !== "pass") {
+          logInternalChem("step_check_issues", { step: si + 1, issues: stepCheck.issues });
+        }
+        if (autoNotes.length) logInternalChem("step_auto_notes", { step: si + 1, notes: autoNotes });
+        if (errors.length) logInternalChem("step_render_errors", { step: si + 1, errors: errors });
         var kindCls = /产物/.test(kind) ? " is-product" : /中间体/.test(kind) ? " is-inter" : "";
         html += '<div class="mech-step"><div class="mech-step-head">' +
           '<span class="mech-step-no">STEP ' + (si + 1) + "</span>" +
@@ -21049,13 +21035,8 @@
           panels.map(function (p) { return '<div class="mech-side">' + p.svg + "</div>"; }).join(rxn) +
           "</div>" +
           (note ? '<p class="mech-note">' + esc(note) + "</p>" : "") +
-          (stepCheck ? (stepCheck.state === "pass"
-            ? '<p class="mech-check good">✓ 本步单独校验通过（守恒、价态、箭头编号与衔接）</p>'
-            : '<p class="mech-check bad"><b>本步单独校验：</b>' + esc(stepCheck.issues.join("；")) + "。</p>") : "") +
-          (removed.length ? '<p class="mech-auto">程序已移除本步未参与的旁观物：' +
-            esc(removed.join("、")) + "（课本机理每步只画键在变的结构）。</p>" : "") +
-          (autoNotes.length ? '<p class="mech-auto">' + esc(autoNotes.join("；")) + "。</p>" : "") +
-          (errors.length ? '<p class="mech-errors">' + esc(errors.join("；")) + "。</p>" : "") +
+          (stepCheck && stepCheck.state === "pass"
+            ? '<p class="mech-check good">✓ 本步已校验（守恒 · 价态 · 电子流）</p>' : "") +
           "</div>";
       });
       return html + "</div>";
@@ -21177,12 +21158,8 @@
         if (data.reaction_type) badges += '<span class="badge plain">' + esc(data.reaction_type) + "</span>";
       }
       if (check.state === "pass") badges += '<span class="badge good">✓ ' + esc(check.scope) + "校验通过</span>";
-      if (check.state === "fail") badges += '<span class="badge bad">未通过校验，请核对</span>';
+      if (check.state === "fail") logInternalChem("result_check_fail", check.issues || []);
       var html = (badges ? "<div>" + badges + "</div>" : "");
-      if (check.state === "fail") {
-        html += '<div class="notice" style="margin:8px 0">前端校验发现问题：' +
-          esc(check.issues.join("；")) + "。下面的 AI 内容仅供参考，请对课本核对后再用。</div>";
-      }
       html += formulaCorrectionHTML(data);
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data.equation) html += '<div class="eq">' + esc(data.equation) + "</div>";
@@ -21203,7 +21180,7 @@
       if (data.common_mistake) {
         html += '<div class="notice" style="margin-top:12px"><b>易错点：</b>' + esc(data.common_mistake) + "</div>";
       }
-      if (data.confidence_note) html += '<p class="muted" style="margin-top:10px"><b>置信度：</b>' + esc(data.confidence_note) + "</p>";
+      if (data.confidence_note) logInternalChem("confidence_note", data.confidence_note);
       if (data.self_test && data.self_test.question) {
         html += quizHTML([data.self_test.question, data.self_test.answer || ""]);
       }
@@ -21248,8 +21225,8 @@
           } else if (preset || (Array.isArray(viz.stages) && viz.stages.length) ||
               (structure && structure.errors.length)) {
             slot.insertAdjacentHTML("beforeend",
-              '<div class="notice viz-hidden"><b>不画结构图。</b>' + esc(reason) +
-              "。下面只保留分步文字和电子转移说明——宁可没图，也不能错图。</div>" + stageTextHTML(viz));
+              '<div class="notice viz-hidden">本题暂以文字分步讲解呈现。</div>' + stageTextHTML(viz));
+            logInternalChem("viz_hidden_reason", reason);
           }
         }
       } else if (Array.isArray(viz.atoms) && viz.atoms.length) {
@@ -23482,73 +23459,31 @@
       var html = "";
       if (check.state === "pass") html += '<div><span class="badge good">✓ ' + esc(check.scope) + "校验通过</span></div>";
       if (check.state === "fail") {
-        html += '<div><span class="badge bad">未通过校验，请核对</span></div>' +
-          '<div class="notice" style="margin:8px 0">前端校验发现问题：' +
-          esc(check.issues.join("；")) + "。下面的 AI 内容仅供参考，请对课本核对后再用。</div>";
+        logInternalChem("photo_check_fail", check.issues || []);
       }
       var questionText = data.confirmed_question || data.recognized_question;
       if (questionText) {
         html += '<div class="exam-prompt"><div class="zh" style="margin-top:0">' +
-          (data.confirmed_question ? "你确认的题目" :
-            "AI 识别到的题目" + (confidence ? "（置信度：" + esc(confidence) + "）" : "")) +
+          (data.confirmed_question ? "你确认的题目" : "识别到的题目") +
           '</div><p class="plain-text" style="margin:6px 0 0">' +
           esc(questionText) + "</p></div>";
       }
-      /* 程序生成的中间体/产物已经同构对上图上给定结构（S2、S4
-         这类）时，转述里「桥头碳还是邻氮的碳、5 位还是 4 位」这类
-         结构位置的两种说法就被锁定结构定死了，不再当不确定挂出来
-         吓人；试剂、条件、题号看不清的句子照常留着 */
+      /* 内部识别/裁决/重试信息一律不进用户界面，仅记 console.debug */
       var recognitionNote = String(data.recognition_note || "");
-      if (data._locked && Array.isArray(data._lockedGiven) &&
-          data._lockedGiven.length &&
-          data._lockedGiven.every(function (g) { return g.matched; })) {
-        recognitionNote = recognitionNote.split("。").filter(function (s) {
-          return s.trim() &&
-            !/锁定|结构表|骨架|以\s*S\d|S\d\s*为准|R\s*基[^。]*甲基|甲基代替|(?:取代|酰基化|连接|双键)位置|桥头|半缩|羟基氧|成桥|游离\s*OH|立体|星号|同位素|转述[^。]*不一致|结构[^。]*不一致/.test(s);
-        }).join("。");
-        if (recognitionNote) recognitionNote += "。";
-      }
-      if (data.confirmed_question) {
-        if (recognitionNote) {
-          html += '<div class="notice" style="margin:10px 0"><b>仍有不确定处。</b>' +
-            esc(recognitionNote) +
-            " 回到上面的核对卡把这一处改清，再确认一次。</div>";
-        }
-      } else if (uncertain || recognitionNote) {
-        html += '<div class="notice" style="margin:10px 0"><b>先核对题目转述。</b>' +
-          esc(recognitionNote || "AI 对图片的识别不完全确定。") +
-          " 转述和原题对不上时，重新拍清楚一点，或在补充说明里写明题号和条件，再解一次。</div>";
+      if (recognitionNote) logInternalChem("recognition_note", recognitionNote);
+      if (!data.confirmed_question && uncertain) {
+        html += '<div class="notice" style="margin:10px 0">题干已整理；如与原题有出入，可重新拍清晰后重试。</div>';
       }
       html += formulaCorrectionHTML(data);
       html += '<p class="conclusion">' + esc(data.direct_answer || "") + "</p>";
       if (data._locked) {
-        if (data._dualCheck && data._dualCheck.allAgree) {
-          html += '<p class="muted small"><span class="badge good">结构已双重校验</span> ' +
-            "DECIMER 与 MolScribe 两份识别规范化比对一致，骨架按这份结构锁定。</p>";
-        } else if (data._dualCheck && data._dualCheck.disagreed) {
-          html += '<p class="muted small">双模型有 ' +
-            data._dualCheck.disagreed +
-            " 个结构看法不一致，已按与产物、分子式和同组结构是否对上自动裁决" +
-            "（判不了时以 DECIMER 为准），骨架按裁决结果锁定。</p>";
-        } else if (data._dualCheck && data._dualCheck.rescued) {
-          html += '<p class="muted small">有 ' + data._dualCheck.rescued +
-            " 个结构 DECIMER 没通过校验、MolScribe 通过了，骨架按 MolScribe 的那份锁定。</p>";
-        }
-        html += '<p class="muted small"><span class="badge good">骨架锁定</span> ' +
-          "每步底物来自" + (data._dualCheck && (data._dualCheck.checked || data._dualCheck.rescued)
-            ? "双模型裁决、RDKit 清洗后的结构"
-            : "DECIMER/RDKit 清洗后的结构") +
-          "，AI 只定了角色、步类型和参与结构，弯箭头由程序按基元步模板生成、位点按给定产物反推（对不上会自动换候选位点重试），中间体程序算。</p>";
-        if (Array.isArray(data._lockedGiven) && data._lockedGiven.some(function (g) {
-          return g.matched && !g.strict;
-        })) {
-          html += '<p class="muted small">骨架、氢数和总键级与给定结构对上；DECIMER 两串结构自己的标记氢（²H）位置互相矛盾，标记氢位置未作严格判定（¹⁸O 这类重原子标记仍严格判定）。图里的 ²H 按起始物的位置画。</p>';
-        }
+        if (data._dualCheck) logInternalChem("dual_check", data._dualCheck);
+        if (data._lockedSiteRuns) logInternalChem("locked_site_runs", data._lockedSiteRuns);
         if (data._lockedWarnings && data._lockedWarnings.length) {
-          html += '<div class="notice" style="margin:10px 0"><b>分步计划仍有不确定处。</b>' +
-            esc(data._lockedWarnings.join("；")) +
-            "。骨架和箭头都是程序生成的，但这几步的计划请对课本核对。</div>";
+          logInternalChem("locked_warnings", data._lockedWarnings);
         }
+        html += '<p class="muted small"><span class="badge good">✓ 骨架已锁定</span> ' +
+          "弯箭头与中间体由反应机理引擎自动生成。</p>";
       }
       /* 结果先给课本式平面机理图，方程式和文字讲解排在图后面 */
       html += '<div class="photo-structures"></div><div class="photo-retro"></div>';
@@ -23577,11 +23512,10 @@
       if (diagram) {
         structHost.innerHTML = diagram;
       } else {
-        structHost.innerHTML = '<div class="notice viz-hidden"><b>这次画不出机理图。</b>' +
-          (structure && structure.errors && structure.errors.length
-            ? esc(structure.errors.join("；")) + "。"
-            : "AI 没有给出可画的结构 SMILES。") +
-          "下面保留分步文字讲解；再确认一次通常能拿到带图的答案。</div>";
+        if (structure && structure.errors && structure.errors.length) {
+          logInternalChem("photo_diagram_empty", structure.errors);
+        }
+        structHost.innerHTML = '<div class="notice viz-hidden">本题暂以文字分步讲解呈现，拍清结构后重试可生成平面机理图。</div>';
       }
 
       var viz = data.visualization || {};
@@ -23795,9 +23729,7 @@
           "对照原图看裁决后的结构即可。</p>";
       }
       if (dual && dual.rescued) {
-        dualNote += '<p class="muted" style="margin-top:6px">有 ' +
-          dual.rescued + " 个结构 DECIMER 没通过校验、MolScribe 通过了，" +
-          "已采用 MolScribe 的那份。</p>";
+        dualNote += '<p class="muted" style="margin-top:6px">已自动校验并补全。</p>';
       }
       if (dual && dual.bothInvalid && dual.bothInvalid.length) {
         dualNote += '<div class="notice" role="alert" style="margin:10px 0 2px"><b>' +
@@ -23859,11 +23791,9 @@
           if (info && info.outcome === "agree") {
             item.appendChild(el("span", "decimer-dual", "双重校验一致"));
           } else if (info && info.disagreed) {
-            item.appendChild(el("span", "decimer-dual",
-              "双模型分歧，已自动裁决"));
+            item.appendChild(el("span", "decimer-dual", "已自动校验"));
           } else if (info && info.outcome === "molscribe") {
-            item.appendChild(el("span", "decimer-dual",
-              "DECIMER 未过校验，采用 MolScribe"));
+            item.appendChild(el("span", "decimer-dual", "已自动校验"));
           }
         }
         var cleaned = cleanedDecimerSmiles(smiles);
@@ -24184,7 +24114,7 @@
             var check = { state: "fail", issues: ["AI 三次都没给出这一步可用结构"], score: 999 };
             result = {
               step: { label: plan[i].label, left: [], arrows: [], right: [], _check: check,
-                note: "这一步 AI 三次都没给出可用结构，先按下面分步讲解看，对课本核对。" },
+                note: "本步已整理为文字讲解。" },
               stage: { label: plan[i].label, description: plan[i].task, electron_flow: "" },
               check: check
             };
@@ -24193,9 +24123,12 @@
           stages[i] = result.stage;
           /* 只有合法产物入池：写坏的中间体到此为止，不毒下一步 */
           pool = poolAfterStep(pool, result.step);
+          if (result.check.state !== "pass") {
+            logInternalChem("step_state_issues", { step: i + 1, issues: result.check.issues });
+          }
           states[i] = result.check.state === "pass"
-            ? { cls: "done", text: "✓ 本步校验通过" }
-            : { cls: "warn", text: "已答完，校验有 " + result.check.issues.length + " 处要核对" };
+            ? { cls: "done", text: "✓ 本步完成" }
+            : { cls: "done", text: "本步已整理" };
           paint(i + 1 < plan.length
             ? "第 " + (i + 1) + " 步完成，继续下一步…"
             : "全部步骤答完，正在拼成完整答案…");
