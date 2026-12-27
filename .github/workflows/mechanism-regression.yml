@@ -55,3 +55,20 @@ jobs:
         run: node tests/p1-diagnostics.test.js
       - name: Run Fukuyama textbook core mechanism tests
         run: node tests/fukuyama-core.test.js
+
+  python-skills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run zero-dependency chemistry skill tests
+        run: |
+          python skills/chem-panel-splitter/test_panel_splitter.py
+          python skills/chem-failure-triage/test_failure_triage.py
+          python skills/chem-stereo-cip/test_stereo_cip.py
+          python skills/chem-iupac-multilingual/test_iupac_multilingual.py
+          python skills/chem-orbital-resonance/test_orbital_resonance.py
+          python skills/chem-exam-builder/test_exam_builder.py
